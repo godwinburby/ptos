@@ -115,6 +115,15 @@
             if (savedViewActive || (changes.hide_routines === false && state.todo.hide_routines_config)) p.set(key, "");
             else p.delete(key);
             state.todo.filters.project = "";
+          } else if (key === "attrs") {
+            var attrsValue = value || {};
+            Object.keys(state.todo.filters.attrs || {}).forEach(function (name) {
+              if (!attrsValue[name]) p.delete("attr_" + name);
+            });
+            Object.keys(attrsValue).forEach(function (name) {
+              if (attrsValue[name]) p.set("attr_" + name, attrsValue[name]);
+            });
+            state.todo.filters.attrs = attrsValue;
           } else {
             if (value) p.set(key, value);
             else if (savedViewActive) p.set(key, "");

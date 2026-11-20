@@ -14,6 +14,22 @@
       esc(label) + "</option>";
   }
 
+  function attrValues(value) {
+    if (value == null || value === "") return [];
+    return (Array.isArray(value) ? value : [value]).filter(function (item) {
+      return item != null && item !== "";
+    });
+  }
+
+  function normalizeAttrs(attrs) {
+    var result = {};
+    Object.keys(attrs || {}).forEach(function (key) {
+      var values = attrValues(attrs[key]);
+      if (values.length) result[key] = values;
+    });
+    return result;
+  }
+
   var GROUP_TABS = [
     ["timeline", "Timeline"], ["priority", "Priority"],
     ["project", "Project"], ["context", "Context"]
@@ -37,6 +53,15 @@
         '</span><b aria-hidden="true">×</b><span class="sr-only">Clear ' +
         labels[key] + ' filter</span></button>';
     }).join("");
+    Object.keys(filters.attrs || {}).forEach(function (key) {
+      if (key === "area" && filters.area) return;
+      attrValues(filters.attrs[key]).forEach(function (value) {
+        chips += '<button type="button" class="todo-shell-chip" ' +
+          'data-todo-remove-attr="' + esc(key) + '"><span>' + esc(key) + ': ' +
+          esc(value) + '</span><b aria-hidden="true">×</b>' +
+          '<span class="sr-only">Clear ' + esc(key) + ' filter</span></button>';
+      });
+    });
     if (hideRoutines) {
       chips += '<button type="button" class="todo-shell-chip" data-todo-show-routines>' +
         '<span>Routines hidden</span><b aria-hidden="true">×</b>' +
@@ -50,9 +75,29 @@
     var filters = Object.assign({
       project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: ""
     }, state.filters || {});
+    var attrOptions = normalizeAttrs(state.attrs);
+    filters.attrs = normalizeAttrs((state.filters && state.filters.attrs) || {});
+    if (filters.area && !filters.attrs.area) {
+      filters.attrs.area = [filters.area];
+    }
     var projects = state.projects || [];
     var contexts = state.contexts || [];
-    var areas = state.areas || [];
+    var activeAttrKeys = Object.keys(filters.attrs);
+    var attrKeys = Object.keys(attrOptions).concat(activeAttrKeys.filter(function (key) {
+      return !(key in attrOptions);
+    })).sort();
+    function optionValues(key) {
+      var values = (attrOptions[key] || []).slice();
+      attrValues(filters.attrs[key]).concat(key === "area" ? attrValues(filters.area) : [])
+        .forEach(function (value) {
+          if (values.indexOf(value) < 0) values.push(value);
+        });
+      return values;
+    }
+    function selectedAttr(key) {
+      if (key === "area" && filters.area) return filters.area;
+      return attrValues(filters.attrs[key])[0] || "";
+    }
     var views = state.views || {};
     var priLabels = Object.assign(defaultPriorityLabels(), state.priority_labels || {});
     var sortChoices = [
@@ -102,10 +147,15 @@
       state.contexts.map(function (c) {
         return '<button class="add-chip" data-token="' + c.replace(/"/g, '&quot;') + ' " data-qp-group="ctx">' + c + '</button>';
       }).join("") + '</div></div>' : '') +
-      (areas.length ? '<div class="chip-group-card full-width"><div class="chip-group-label">Areas</div><div class="chip-row">' +
-      areas.map(function (a) {
-        return '<button class="add-chip" data-token="area:' + esc(a) + ' " data-qp-group="area">' + esc(a) + '</button>';
-      }).join("") + '</div></div>' : '') +
+      attrKeys.map(function (key) {
+        var values = optionValues(key);
+        if (!values.length) return "";
+        return '<div class="chip-group-card full-width"><div class="chip-group-label">' + esc(key) + '</div><div class="chip-row">' +
+          values.map(function (value) {
+            return '<button class="add-chip" data-token="' + esc(key + ':' + value + ' ') +
+              '" data-qp-group="attr:' + esc(key) + '">' + esc(key + ':' + value) + '</button>';
+          }).join("") + '</div></div>';
+      }).join("") +
       '<div class="chip-group-card"><div class="chip-group-label">Threshold</div><div class="chip-row">' +
       '<button class="add-chip" data-token="t:today " data-qp-group="threshold">today</button>' +
       '<button class="add-chip" data-token="t:tomorrow " data-qp-group="threshold">tomorrow</button>' +
@@ -137,10 +187,13 @@
       '<input id="todo-shell-search-input" type="search" data-todo-search value="' +
       esc(filters.search) + '" placeholder="Search tasks; use +Project @context pri:A due:today * for wildcard">' +
       '<button type="submit" class="btn btn-primary btn-sm">Search</button></form>' +
-       '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-       currentChips(filters, state.hide_routines) +
-       (Object.keys(filters).some(function (key) { return filters[key]; }) || state.hide_routines
-         ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "") +
+        '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+         currentChips(filters, state.hide_routines) +
+        ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
+          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }) ||
+          state.hide_routines)
+          ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "") +
+
        '<label class="todo-shell-routines" style="margin-left:auto;"><input type="checkbox" data-todo-hide-routines' +
        (state.hide_routines ? " checked" : "") + '> Hide routines</label>' +
        '</div>' +
@@ -157,11 +210,16 @@
       sortChoices.map(function (entry) {
         return option(entry[0], entry[1], state.sort || "default");
       }).join("") + '</select></label>' +
-      ((areas.length || filters.area) ? '<label class="groupby-sort-wrap"><span class="sr-only">Area</span>' +
-      '<select class="groupby-sort" data-todo-filter="area" aria-label="Filter by area">' +
-      option("", "All areas", filters.area) +
-      areas.map(function (area) { return option(area, area, filters.area); }).join("") +
-      '</select></label>' : '') +
+      attrKeys.map(function (key) {
+        var selected = selectedAttr(key);
+        return '<label class="groupby-sort-wrap"><span class="sr-only">' + esc(key) + '</span>' +
+          '<select class="groupby-sort" data-todo-attr-filter="' + esc(key) +
+          '" aria-label="Filter by ' + esc(key) + '">' +
+          option("", "All " + key, selected) +
+          optionValues(key).map(function (value) {
+            return option(value, value, selected);
+          }).join("") + '</select></label>';
+      }).join("") +
       '<button type="button" class="groupby-sel" onclick="toggleSelectMode()" title="Select multiple tasks">☐ Select</button>' +
       '</div>' +
       '</div>';
@@ -178,6 +236,21 @@
         changes[key] = node.value;
         if (key === "sort") state.sort = node.value;
         else filters[key] = node.value;
+        syncChrome();
+        onChange(changes);
+      });
+    });
+    root.querySelectorAll("[data-todo-attr-filter]").forEach(function (node) {
+      on(node, "change", function () {
+        var key = node.getAttribute("data-todo-attr-filter");
+        var changes = { attrs: normalizeAttrs(Object.assign({}, filters.attrs)) };
+        changes.attrs[key] = node.value ? [node.value] : [];
+        changes.attrs = normalizeAttrs(changes.attrs);
+        filters.attrs = changes.attrs;
+        if (key === "area") {
+          filters.area = node.value || "";
+          changes.area = filters.area;
+        }
         syncChrome();
         onChange(changes);
       });
@@ -247,12 +320,18 @@
     on(root.querySelector("[data-todo-search-form]"), "submit", function (event) {
       event.preventDefault();
       var raw = root.querySelector("[data-todo-search]").value.trim();
-      var params = {};
+      var params = { attrs: {} };
+      var reserved = { due: 1, t: 1, rec: 1, id: 1, links: 1, pri: 1, area: 1 };
       var search = raw.replace(/\+(\S+)/g, function (_, v) { params.project = v; return ''; })
                     .replace(/@(\S+)/g, function (_, v) { params.context = v; return ''; })
                     .replace(/\bdue:(\S+)/gi, function (_, v) { params.due = v; return ''; })
                     .replace(/\bpri:([A-Za-z])/gi, function (_, v) { params.priority = v.toUpperCase(); return ''; })
                     .replace(/\barea:(\S+)/gi, function (_, v) { params.area = v; return ''; })
+                    .replace(/\b([a-z][a-z0-9_-]*):(\S+)/gi, function (match, key, value) {
+                      if (reserved[String(key).toLowerCase()]) return match;
+                      params.attrs[String(key).toLowerCase()] = value;
+                      return '';
+                    })
                     .trim();
       params.search = search;
       // Clear filter tokens from the search input — only the search term remains
@@ -261,7 +340,13 @@
       if (params.context !== undefined) filters.context = params.context;
       if (params.priority !== undefined) filters.priority = params.priority;
       if (params.due !== undefined) filters.due = params.due;
-      if (params.area !== undefined) filters.area = params.area;
+      if (params.area !== undefined) {
+        filters.area = params.area;
+        filters.attrs.area = [params.area];
+      }
+      Object.keys(params.attrs).forEach(function (key) {
+        filters.attrs[key] = [params.attrs[key]];
+      });
       filters.search = search;
       syncChrome();
       onChange(params);
@@ -272,9 +357,12 @@
       var message = root.querySelector("[data-todo-add-error]");
       var text = input.value.trim();
       if (!text) { input.focus(); return; }
-      if (filters.area && !/\barea:\S+/i.test(text)) {
-        text = text + " area:" + filters.area;
-      }
+      Object.keys(filters.attrs).forEach(function (key) {
+        var value = (filters.attrs[key] || [])[0];
+        if (!value) return;
+        var re = new RegExp("\\b" + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":\\S+", "i");
+        if (!re.test(text)) text = text + " " + key + ":" + value;
+      });
       var button = root.querySelector('[data-todo-add-form] [type="submit"]');
       button.disabled = true;
       message.hidden = true;
@@ -318,6 +406,13 @@
       ["project", "context", "priority", "due", "search", "linked_to", "area"].forEach(function (key) {
         if (filters[key]) cfg[key] = filters[key];
       });
+      var attrCfg = {};
+      Object.keys(filters.attrs).forEach(function (key) {
+        if (filters.attrs[key] && filters.attrs[key].length) {
+          attrCfg[key] = filters.attrs[key];
+        }
+      });
+      if (Object.keys(attrCfg).length) cfg.attrs = attrCfg;
       cfg.groupby = state.groupby || "timeline";
       cfg.sort = state.sort || "default";
       cfg.hide_routines = !!state.hide_routines;
@@ -372,6 +467,8 @@
       ["project", "context", "priority", "due", "search", "linked_to", "area"].forEach(function (key) {
         filters[key] = cfg[key] || "";
       });
+      filters.attrs = normalizeAttrs(cfg.attrs || {});
+      if (filters.area && !filters.attrs.area) filters.attrs.area = [filters.area];
       state.groupby = cfg.groupby || "timeline";
       state.sort = cfg.sort || "default";
       state.hide_routines = !!cfg.hide_routines;
@@ -381,6 +478,7 @@
       ["project", "context", "priority", "due", "search", "linked_to", "area"].forEach(function (key) {
         changes[key] = filters[key];
       });
+      changes.attrs = filters.attrs;
       changes.groupby = state.groupby;
       changes.sort = state.sort;
       changes.hide_routines = state.hide_routines;
@@ -498,8 +596,9 @@
         } else if (group === "rec") {
           text = text.replace(/rec:\\S+\\s*/gi, "");
           text = text.trimEnd() + " " + token;
-        } else if (group === "area") {
-          text = text.replace(/area:\\S+\\s*/gi, "");
+        } else if (group.indexOf("attr:") === 0) {
+          var attrKey = group.substring(5);
+          text = text.replace(new RegExp("\\b" + attrKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":\\S+\\s*", "gi"), "");
           text = text.trimEnd() + " " + token;
         } else if (text.indexOf(bare) !== -1) {
           text = text.replace(new RegExp(bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*"), "");
@@ -508,7 +607,7 @@
         }
         input.value = text.replace(/^\s+/, "");
         // Mutual exclusivity: clear selected from siblings in same group
-        if (group === "pri" || group === "due" || group === "threshold" || group === "rec" || group === "area") {
+        if (group === "pri" || group === "due" || group === "threshold" || group === "rec" || group.indexOf("attr:") === 0) {
           qpChips.querySelectorAll(".add-chip[data-qp-group='" + group + "']").forEach(function (c) {
             c.classList.remove("selected");
           });
@@ -536,11 +635,31 @@
         var key = remove.getAttribute("data-todo-remove");
         var wasExclusion = String(filters[key] || "").charAt(0) === "-";
         var changes = {}; changes[key] = ""; filters[key] = "";
+        if (key === "area") {
+          var areaAttrs = Object.assign({}, filters.attrs);
+          delete areaAttrs.area;
+          filters.attrs = areaAttrs;
+          changes.attrs = areaAttrs;
+        }
         if (key === "project" && wasExclusion) {
           changes.hide_routines = false; state.hide_routines = false;
         }
         syncChrome();
         onChange(changes);
+        return;
+      }
+      var removeAttr = event.target.closest && event.target.closest("[data-todo-remove-attr]");
+      if (removeAttr) {
+        var attrKey = removeAttr.getAttribute("data-todo-remove-attr");
+        var attrChanges = { attrs: normalizeAttrs(Object.assign({}, filters.attrs)) };
+        delete attrChanges.attrs[attrKey];
+        filters.attrs = attrChanges.attrs;
+        if (attrKey === "area" && filters.area) {
+          filters.area = "";
+          attrChanges.area = "";
+        }
+        syncChrome();
+        onChange(attrChanges);
         return;
       }
       if (event.target.closest && event.target.closest("[data-todo-show-routines]")) {
@@ -551,22 +670,32 @@
         return;
       }
       if (event.target.closest && event.target.closest("[data-todo-clear]")) {
-        Object.keys(filters).forEach(function (key) { filters[key] = ""; });
+        Object.keys(filters).forEach(function (key) {
+          if (key !== "attrs") filters[key] = "";
+        });
+        filters.attrs = {};
         state.hide_routines = false;
         syncChrome();
         onChange({ project: "", context: "", priority: "", due: "", search: "",
-          linked_to: "", area: "", hide_routines: false });
+          linked_to: "", area: "", attrs: {}, hide_routines: false });
       }
     });
 
     function syncChrome() {
       var active = root.querySelector("[data-todo-active]");
       active.innerHTML = currentChips(filters, state.hide_routines) +
-        (Object.keys(filters).some(function (key) { return filters[key]; }) || state.hide_routines
+        ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
+          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }) ||
+          state.hide_routines)
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "");
       root.querySelectorAll("[data-todo-filter]").forEach(function (node) {
         var key = node.getAttribute("data-todo-filter");
         var value = key === "sort" ? (state.sort || "default") : (filters[key] || "");
+        if (node.value !== value) node.value = value;
+      });
+      root.querySelectorAll("[data-todo-attr-filter]").forEach(function (node) {
+        var key = node.getAttribute("data-todo-attr-filter");
+        var value = selectedAttr(key);
         if (node.value !== value) node.value = value;
       });
       var activeGroup = state.groupby || "timeline";

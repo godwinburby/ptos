@@ -1085,6 +1085,13 @@ def todo_page():
     search = request.args.get("search", saved_view.get("search"))
     linked_to = request.args.get("linked_to", saved_view.get("linked_to"))
     area = request.args.get("area", saved_view.get("area"))
+    attrs_filter = {}
+    saved_attrs = saved_view.get("attrs")
+    if isinstance(saved_attrs, dict):
+        attrs_filter.update(saved_attrs)
+    for arg_key, arg_value in request.args.items():
+        if arg_key.startswith("attr_") and arg_value:
+            attrs_filter[arg_key[5:]] = arg_value
     groupby = request.args.get("groupby", saved_view.get("groupby", "timeline"))
     sort = request.args.get("sort", saved_view.get("sort"))
     todo_cfg = svc.get_config().get("todo", {})
@@ -1093,46 +1100,6 @@ def todo_page():
         not has_prj_param and bool(saved_view.get("hide_routines", hide_routines_cfg)))
 
     priority_labels = todo_cfg.get("priority_labels", {})
-
-    if request.args.get("legacy") == "1":
-        try:
-            buckets = svc.query_todos(
-                project=project, context=context, priority=pri, due=due_filter,
-                search=search, linked_to=linked_to,
-                hide_routines=(not has_prj_param and hide_routines_cfg))
-            projects = svc.get_todo_projects()
-            contexts = svc.get_todo_contexts()
-            error = None
-        except PTOSError as e:
-            buckets = {"overdue": [], "today": [], "tomorrow": [], "upcoming": [], "someday": [], "total_open": 0}
-            projects = []
-            contexts = []
-            error = str(e)
-
-        try:
-            all_done, _ = svc.ptos_todo.load_todos(ptos.DONE_PATH)
-            today_str = dt.date.today().isoformat()
-            done_today = len([t for t in all_done if t.completed_date and t.completed_date.isoformat() == today_str])
-            total_today = len(buckets["overdue"]) + len(buckets["today"]) + done_today
-            done_recent = sorted(all_done, key=lambda t: t.completed_date or dt.date.min, reverse=True)[:50]
-        except Exception:
-            done_today = 0
-            total_today = 0
-            done_recent = []
-
-        all_todos_flat = buckets["overdue"] + buckets["today"] + buckets["upcoming"] + buckets["someday"]
-        all_priorities = sorted(set(t.priority for t in all_todos_flat if t.priority))
-        grouped = svc.group_todos(buckets, groupby, priority_labels)
-        return render_template("todo.html", tab="todo", title="Todos",
-            now=_now_str(), buckets=buckets, projects=projects, contexts=contexts,
-            error=error, selected_project=project, selected_context=context,
-            selected_priority=pri, selected_due=due_filter, selected_search=search,
-            selected_linked_to=linked_to,
-            hide_routines=hide_routines, hide_routines_param=has_prj_param,
-            hide_routines_cfg=hide_routines_cfg,
-            done_today=done_today, total_today=total_today, done_recent=done_recent,
-            all_priorities=all_priorities, priority_labels=priority_labels,
-            grouped=grouped, groupby=groupby)
 
     widget_spec = {
         "view": "todo", "groupby": groupby,
@@ -1149,6 +1116,8 @@ def todo_page():
             widget_spec[key] = request.args.get(key, "")
         elif value and not selected_view:
             widget_spec[key] = value
+    if attrs_filter:
+        widget_spec["attrs"] = attrs_filter
     embed_body = "\n".join(
         key + " = " + ("true" if value is True else
                        "false" if value is False else json.dumps(value))
@@ -1162,7 +1131,7 @@ def todo_page():
 
     projects = []
     contexts = []
-    areas = []
+    attrs = {}
     all_priorities = sorted({
         todo.get("priority", "")
         for group in (page_data or {}).get("groups", [])
@@ -1172,7 +1141,7 @@ def todo_page():
     try:
         projects = svc.get_todo_projects()
         contexts = svc.get_todo_contexts()
-        areas = svc.get_todo_areas_with_fallback()
+        attrs = svc.get_todo_attributes_with_fallback()
     except PTOSError as e:
         if page_error is None:
             page_error = str(e)
@@ -1181,21 +1150,21 @@ def todo_page():
         page_title="Todos", now=_now_str(), configure_url="",
         time_options=[], time_value="", custom_time="", from_date="", to_date="",
         year_range=_YEAR_RANGE, page_data=page_data or {},
-        projects=projects, contexts=contexts, areas=areas,
+        projects=projects, contexts=contexts, attrs=attrs,
         priority_labels=priority_labels,
         show_delete=False,
         page_spec={"body": embed_body, "kind": "todo"},
         page_toolbar="todo", page_state={
             "error": page_error,
             "todo": {
-                "projects": projects, "contexts": contexts, "areas": areas,
+                "projects": projects, "contexts": contexts, "attrs": attrs,
                 "views": saved_views, "selected_view": selected_view,
                 "priorities": all_priorities,
                 "priority_labels": priority_labels,
                 "filters": {"project": project or "", "context": context or "",
                             "priority": pri or "", "due": due_filter or "",
                             "search": search or "", "linked_to": linked_to or "",
-                            "area": area or ""},
+                            "area": area or "", "attrs": attrs_filter},
                 "groupby": groupby, "sort": sort or "default",
                 "include_done": bool(saved_view.get("include_done", True)),
                 "hide_routines": bool(hide_routines),
@@ -1504,9 +1473,11 @@ def routines_page():
                            first_hour=first_hour, last_hour=last_hour,
                            hour_px=hour_px, total_height=total_height,
                            now_top=now_top, show_now=show_now,
-                           projects=svc.get_todo_projects(),
-                           contexts=svc.get_todo_contexts(),
-                           priority_labels=svc.get_config().get("todo", {}).get("priority_labels", {}))
+                            projects=svc.get_todo_projects(),
+                            contexts=svc.get_todo_contexts(),
+                            attrs=svc.get_todo_attributes_with_fallback(),
+                            priority_labels=svc.get_config().get("todo", {}).get("priority_labels", {}))
+
 
 
 # ══════════════════════════════════════════════════════════════════════════════

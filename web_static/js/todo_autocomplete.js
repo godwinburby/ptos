@@ -16,13 +16,18 @@
     var priLabels = (state && state.priority_labels) || {};
     var projects = (state && state.projects) || [];
     var contexts = (state && state.contexts) || [];
-    var areas = (state && state.areas) || [];
+    var attrs = (state && state.attrs) ||
+      (state && state.filters && state.filters.attrs) || {};
     var ac = {};
     ac["+"] = projects.map(function (p) { return { l: p, v: p + " " }; });
     ac["@"] = contexts.map(function (c) { return { l: c, v: c + " " }; });
-    if (areas.length) {
-      ac["area:"] = areas.map(function (a) { return { l: a, v: "area:" + a + " " }; });
-    }
+    Object.keys(attrs).sort().forEach(function (key) {
+      var values = attrs[key] || [];
+      if (!values.length) return;
+      ac[key + ":"] = values.map(function (value) {
+        return { l: key + ":" + value, v: key + ":" + value + " " };
+      });
+    });
     ac["due:"] = [
       { l: "today", v: "due:today " }, { l: "tomorrow", v: "due:tomorrow " },
       { l: "this week", v: "due:this_week " }, { l: "next week", v: "due:next_week " },

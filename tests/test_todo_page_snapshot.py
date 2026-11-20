@@ -13,6 +13,7 @@ import pytest
 import tomli_w
 
 import ptos
+import ptos_service as svc
 import ptos_todo
 
 TODAY = dt.date.today()
@@ -52,26 +53,44 @@ def _seed(tmp_path):
     ptos_todo._TODO_LOAD_CACHE.clear()
 
 
+def _hide_routines(args):
+    if "hide_routines" in args:
+        return str(args["hide_routines"]).lower() not in ("0", "false", "no")
+    return not args.get("project") and bool(
+        ptos.get_config().get("todo", {}).get("hide_routines", False))
+
+
+def _query(args=None):
+    args = args or {}
+    attrs = {key[5:]: value for key, value in args.items()
+             if key.startswith("attr_") and value}
+    return svc.query_todos(
+        project=args.get("project") or None,
+        context=args.get("context") or None,
+        priority=args.get("priority") or None,
+        due=args.get("due") or None,
+        search=args.get("search") or None,
+        linked_to=args.get("linked_to") or None,
+        hide_routines=_hide_routines(args),
+        include_done=True,
+        groupby=args.get("groupby") or "timeline",
+        sort=args.get("sort") or None,
+        area=args.get("area") or None,
+        attrs=attrs,
+    )
+
+
 def _todo_context(args=None):
-    from flask import template_rendered
-    from ptos_web import app
-    captured = {}
-
-    def _capture(sender, template, context, **extra):
-        if template.name == "todo.html":
-            captured.update(context)
-
-    template_rendered.connect(_capture)
-    try:
-        client = app.test_client()
-        query = dict(args or {})
-        query["legacy"] = "1"
-        resp = client.get("/todo", query_string=query)
-        assert resp.status_code == 200
-    finally:
-        template_rendered.disconnect(_capture)
-    assert captured, "todo.html did not render"
-    return captured
+    args = args or {}
+    buckets = _query(args)
+    return {
+        "buckets": buckets,
+        "grouped": buckets.get("grouped", []),
+        "selected_project": args.get("project") or None,
+        "groupby": args.get("groupby") or "timeline",
+        "hide_routines": _hide_routines(args),
+        "done_recent": buckets.get("done", []),
+    }
 
 
 def _descs(buckets, key):
@@ -184,22 +203,21 @@ class TestTodoPageShell:
         assert len(data["groups"]) == 1
         assert data["groups"][0]["todos"][0]["description"] == "Buy milk"
 
-    def test_todo_shell_filtered_rows_match_legacy_page(self):
+    def test_todo_shell_filtered_rows_match_query_service(self):
         args = {"project": "home", "context": "shop", "search": "milk",
                 "groupby": "priority"}
         _html, data, _spec = self._shell_data(args)
-        legacy = _todo_context(args)
-        expected = [todo.description for _key, _label, _color, todos in legacy["grouped"]
-                    for todo in todos]
+        expected = [todo.description for _key, _label, _color, todos
+                    in _todo_context(args)["grouped"] for todo in todos]
         actual = [todo["description"] for group in data["groups"]
                   for todo in group["todos"]]
         assert actual == expected
 
-    def test_todo_legacy_page_remains_available(self):
+    def test_todo_legacy_param_uses_shared_shell(self):
         from ptos_web import app
         response = app.test_client().get("/todo?legacy=1")
-        assert b"id=\"page-widget-toolbar\"" not in response.data
-        assert b"groupby-bar" in response.data
+        assert response.status_code == 200
+        assert b'id="page-widget-toolbar"' in response.data
 
     def test_todo_shell_node_suite(self):
         node = shutil.which("node")
@@ -260,3 +278,98 @@ class TestTodoPageShell:
         ctx = _todo_context()
         assert _descs(ctx["buckets"], "overdue") == ["Call supplier",
                                                      "Urgent fix"]
+
+
+class TestTodoRowMobileMarkup:
+    def test_shared_css_owns_mobile_row_actions(self):
+        with open(os.path.join(REPO, "web_static/css/components.css"),
+                  encoding="utf-8") as f:
+            css = f.read()
+        assert "min-width:40px; min-height:40px" in css
+        assert "min-width:30px; min-height:30px" not in css
+
+    def test_done_row_keeps_actions_inside_row(self):
+        with open(os.path.join(REPO, "web_static/js/widgets.js"),
+                  encoding="utf-8") as f:
+            js = f.read()
+        render = js[js.index("function renderTodoRow("):]
+        render = render[:render.index("function renderTodoGroup(")]
+        assert 'data-todo-act="' in render
+        assert '<div class="todo-actions">' in render
+        assert render.index('<div class="todo-check') < render.index('<div class="todo-actions">')
+
+
+class TestBottomNav:
+    def test_bottom_nav_markup_and_stack(self):
+        with open(os.path.join(REPO, "web_templates/base.html"),
+                  encoding="utf-8") as f:
+            base = f.read()
+        with open(os.path.join(REPO, "web_static/css/base.css"),
+                  encoding="utf-8") as f:
+            css = f.read()
+        assert '<nav class="bottom-nav">' in base
+        for href, label in (("/", "Home"), ("/queries", "Queries"),
+                            ("/todo", "Todo"), ("/browse", "Browse")):
+            assert 'href="' + href + '"' in base
+            assert "<span>" + label + "</span>" in base
+        assert 'id="more-btn"' in base
+        assert "display: flex; z-index: 300" in css
+        assert "calc(var(--nav-h) + var(--safe-b) + 8px)" in css
+        desktop = css[css.index("@media (min-width: 768px)"):]
+        assert ".bottom-nav { display: none; }" in desktop
+
+    def test_quick_edit_mode_is_cleared(self):
+        with open(os.path.join(REPO, "web_static/js/record_table.js"),
+                  encoding="utf-8") as f:
+            js = f.read()
+        assert 'document.body.classList.add("quick-edit-mode")' in js
+        assert 'document.body.classList.remove("quick-edit-mode")' in js
+        assert 'e.key === "Escape"' in js
+        assert 'window.addEventListener("pagehide", _closeQuickEdit)' in js
+        assert "e.persisted" in js
+
+
+class TestTodoAttributeModal:
+    @staticmethod
+    def _read(rel):
+        with open(os.path.join(REPO, rel), encoding="utf-8") as f:
+            return f.read()
+
+    def test_modal_has_single_select_attr_chips(self):
+        modal = self._read("web_templates/_todo_modal.html")
+        start = modal.index('id="modal-attr-{{ key }}-chips"')
+        chips = modal[start:
+                      modal.index('<div class="modal-field modal-field-bulk-hide">', start)]
+        assert 'data-value=""' in chips
+        assert "selectModalAttr(this)" in chips
+        assert "toggleOtherInput(this, 'attr-{{ key }}')" in chips
+        assert "for key, values in attrs.items()" in modal
+
+    def test_modal_wires_attrs_into_save_paths(self):
+        modal = self._read("web_templates/_todo_modal.html")
+        assert "var _attrTouched = {};" in modal
+        assert "function _selectedAttrs()" in modal
+        assert "updates.attrs[key] = attrs[key] || null;" in modal
+        assert "attrs: attrs" in modal
+        assert "line += ' ' + key + ':' + attrs[key];" in modal
+
+    def test_attrs_reach_modal_from_all_edit_paths(self):
+        modal = self._read("web_templates/_todo_modal.html")
+        assert ("function openTodoModal(mode, lineNo, desc, pri, due, dueTime, "
+                "threshold, thresholdTime, projects, contexts, rec, id, links, "
+                "raw, attrs)") in modal
+        assert ("function openEdit(lineNo, desc, pri, due, dueTime, threshold, "
+                "thresholdTime, projects, contexts, rec, id, links, attrs, el)") in modal
+        assert ("function openEditDone(lineNo, desc, pri, due, dueTime, threshold, "
+                "thresholdTime, projects, contexts, rec, id, links, attrs, el)") in modal
+        host = self._read("web_static/js/widget_host.js")
+        assert 'var attrs = attrsFromRow(row);' in host
+        assert "links, attrs, row)" in host
+        web = self._read("ptos_web.py")
+        assert "attrs=svc.get_todo_attributes_with_fallback()" in web
+        routines = self._read("web_templates/routines.html")
+        assert "'1d', '', '', '', {});" in routines
+
+    def test_attr_row_chip_shows_the_token_prefix(self):
+        js = self._read("web_static/js/widgets.js")
+        assert "key + ':' + value" in js

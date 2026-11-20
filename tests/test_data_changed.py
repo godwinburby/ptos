@@ -8,7 +8,7 @@ already re-baselines around PTOS's own writes).
 
 Client side is static-pinned (no JS runner): sse.js relays the event as
 ``ptos:data-changed``, widget_host.js debounces a scoped refresh (500 ms,
-visibilitychange/pageshow, no polling), and todo.html reloads guarded against
+visibilitychange/pageshow, no polling), and the shared Todo widget refreshing on scope
 typing focus.
 """
 
@@ -356,11 +356,11 @@ class TestClientStaticPins:
         assert "_live.splice" in src
         assert "handle._phScopes" in src
 
-    def test_todo_page_listens_for_changes(self):
-        src = self._read("web_templates", "todo.html")
-        assert "'ptos:data-changed'" in src
-        assert "_todoScheduleReload" in src
-        assert "_todoReloadArmed" in src
+    def test_todo_widget_refreshes_on_todo_scope(self):
+        src = self._read("web_static", "js", "widget_host.js")
+        assert '"ptos:data-changed"' in src
+        assert 'kind === "todo" || kind === "todo_summary"' in src
+        assert 'return ["todo"]' in src
 
     def test_no_widget_script_uses_element_ids(self):
         src = self._read("web_static", "js", "widget_host.js")

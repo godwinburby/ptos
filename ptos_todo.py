@@ -10,7 +10,7 @@ Run:  python ptos_todo.py              (list open todos)
 
 import os, re, sys, time, calendar, datetime as dt
 from dataclasses import dataclass, field
-from typing import Optional, List
+from typing import Dict, List, Optional
 
 from ptos import (TODO_PATH, DONE_PATH, append_line_fast,
                   file_lock, _make_temp_file, _fsync_dir, replace_with_retry)
@@ -40,8 +40,19 @@ class Todo:
     rec: Optional[str] = None               # "1w", "+1m", "3d", etc.
     id: Optional[str] = None                # "t7c2b8" or None
     links: List[str] = field(default_factory=list)  # ["expense:k3f9a1", ...]
-    area: Optional[str] = None              # slug like "work", "health"
+    attrs: Dict[str, str] = field(default_factory=dict)
     line_no: int = 0
+
+    @property
+    def area(self):
+        return self.attrs.get("area")
+
+    @area.setter
+    def area(self, value):
+        if value:
+            self.attrs["area"] = value
+        else:
+            self.attrs.pop("area", None)
 
 # ── date resolution ─────────────────────────────────────────────────────────
 
@@ -166,11 +177,42 @@ def _add_months(d, n):
     return dt.date(year, month, min(d.day, max_day))
 
 
+_TODO_RESERVED_KEYS = {
+    "due", "due_time", "t", "t_time", "rec", "pri", "id", "links",
+}
+_ATTR_KEY_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
+_ATTR_VALUE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
+def _is_valid_attr_key(key):
+    return bool(_ATTR_KEY_RE.match(key)) and key not in _TODO_RESERVED_KEYS
+
+
+def _is_valid_attr_value(value):
+    return bool(_ATTR_VALUE_RE.match(value))
+
+
+def _parse_attr_token(token):
+    key, sep, value = token.partition(":")
+    key = key.lower()
+    if not sep or not _is_valid_attr_key(key) or not _is_valid_attr_value(value):
+        return None
+    return key, value
+
+
 def _is_valid_area_slug(s):
-    """Validate an area slug: lowercase letters, digits, underscore, hyphen only."""
-    if not s:
-        return False
-    return all(c.islower() or c.isdigit() or c in "_-" for c in s)
+    return bool(s) and bool(_ATTR_VALUE_RE.match(s))
+
+
+def collect_todo_attributes(todos):
+    """Generic key:value todo attributes, with sorted discovered values."""
+    collected = {}
+    for todo in todos:
+        for key, value in getattr(todo, "attrs", {}).items():
+            values = collected.setdefault(key, [])
+            if value not in values:
+                values.append(value)
+    return {key: sorted(values) for key, values in sorted(collected.items())}
 
 # ── parsing ─────────────────────────────────────────────────────────────────
 
@@ -223,7 +265,7 @@ def parse_todo_line(line, line_no=0):
     rec = None
     todo_id = None
     links = []
-    area = None
+    attrs = {}
     desc_parts = []
 
     for token in remaining.split():
@@ -253,16 +295,14 @@ def parse_todo_line(line, line_no=0):
             todo_id = token[3:] if len(token) > 3 else None
         elif token.lower().startswith("links:") and len(token) > 6:
             links = [t for t in token[6:].split(",") if t.strip()]
-        elif token.lower().startswith("area:"):
-            val = token[5:]
-            # Always preserve area tokens in description
-            desc_parts.append(token)
-            if _is_valid_area_slug(val):
-                area = val
         elif token.lower().startswith("pri:") and len(token) == 5 and token[4].isalpha() and priority is None:
             priority = token[4].upper()
         else:
-            desc_parts.append(token)
+            attr = _parse_attr_token(token)
+            if attr:
+                attrs[attr[0]] = attr[1]
+            else:
+                desc_parts.append(token)
 
     description = " ".join(desc_parts)
 
@@ -282,7 +322,7 @@ def parse_todo_line(line, line_no=0):
         rec=rec,
         id=todo_id,
         links=links,
-        area=area,
+        attrs=attrs,
         line_no=line_no,
     )
 
@@ -353,8 +393,8 @@ def format_line(todo):
     if todo.links:
         parts.append("links:" + ",".join(todo.links))
 
-    if todo.area:
-        parts.append(f"area:{todo.area}")
+    for key, value in getattr(todo, "attrs", {}).items():
+        parts.append(f"{key}:{value}")
 
     return " ".join(parts)
 
@@ -744,6 +784,12 @@ def edit_todo(todo_path, line_no, updates):
                     t.id = val if val else None
                 elif key == "links":
                     t.links = val if isinstance(val, list) else ([val] if val else [])
+                elif key == "attrs":
+                    for attr_key, attr_value in (val or {}).items():
+                        if not attr_value:
+                            t.attrs.pop(attr_key, None)
+                        elif _is_valid_attr_key(attr_key) and _is_valid_attr_value(attr_value):
+                            t.attrs[attr_key] = attr_value
                 elif key == "area":
                     if val and _is_valid_area_slug(val):
                         t.area = val
@@ -751,6 +797,12 @@ def edit_todo(todo_path, line_no, updates):
                         t.area = None
                 elif key == "done":
                     t.done = bool(val)
+                elif _is_valid_attr_key(str(key).lower()):
+                    attr_key = str(key).lower()
+                    if val in (None, ""):
+                        t.attrs.pop(attr_key, None)
+                    elif _is_valid_attr_value(str(val)):
+                        t.attrs[attr_key] = str(val)
             break
 
     if not found:
@@ -800,12 +852,25 @@ def batch_edit_todos(todo_path, line_nos, updates):
                         t.id = val if val else None
                     elif key == "links":
                         t.links = val if isinstance(val, list) else ([val] if val else [])
+                    elif key == "attrs":
+                        for attr_key, attr_value in (val or {}).items():
+                            if not attr_value:
+                                t.attrs.pop(attr_key, None)
+                            elif _is_valid_attr_key(attr_key) and _is_valid_attr_value(attr_value):
+                                t.attrs[attr_key] = attr_value
                     elif key == "area":
                         if val and _is_valid_area_slug(val):
                             t.area = val
                         else:
                             t.area = None
+                    elif _is_valid_attr_key(str(key).lower()):
+                        attr_key = str(key).lower()
+                        if val in (None, ""):
+                            t.attrs.pop(attr_key, None)
+                        elif _is_valid_attr_value(str(val)):
+                            t.attrs[attr_key] = str(val)
                 matched.append(t)
+
                 break
         if not found:
             raise TodoParseError(f"Todo at line {ln} not found")
@@ -818,7 +883,7 @@ def batch_edit_todos(todo_path, line_nos, updates):
 
 def filter_todos(todos, project=None, context=None, priority=None,
                  due_before=None, threshold_before=None, include_done=False,
-                 linked_to=None, area=None):
+                 linked_to=None, area=None, attrs=None):
     """Filter a list of Todo objects by various criteria.
 
     project, context, priority can be a single value or a list.
@@ -826,7 +891,8 @@ def filter_todos(todos, project=None, context=None, priority=None,
     Project values with a leading `-` EXCLUDE that project (e.g. '-routine'
     drops '+routine' todos); can be mixed with includes in one list.
     linked_to is a 'type:id' target — matches todos whose links contain it.
-    area matches the area: slug exactly (case-sensitive).
+    area matches the area: slug exactly (case-sensitive). attrs matches
+    generic key:value attributes (OR within a key, AND across keys).
     """
     def _norm(p):
         return p if p.startswith("+") else "+" + p
@@ -858,6 +924,15 @@ def filter_todos(todos, project=None, context=None, priority=None,
         if area:
             area_list = area if isinstance(area, list) else [area]
             if t.area not in area_list:
+                continue
+        if attrs:
+            attr_match = True
+            for attr_key, expected in attrs.items():
+                values = expected if isinstance(expected, list) else [expected]
+                if t.attrs.get(attr_key) not in values:
+                    attr_match = False
+                    break
+            if not attr_match:
                 continue
         if due_before and (t.due is None or t.due > due_before):
             continue

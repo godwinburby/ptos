@@ -351,18 +351,16 @@ class TestTodoArea:
         _clean()
         _seed_todos(["Water plants area:home", "Ship invoice area:work",
                      "No area task"])
-        # Area token preserved in description
-        assert self._descs(svc.query_todos(area="work")) == ["Ship invoice area:work"]
+        assert self._descs(svc.query_todos(area="work")) == ["Ship invoice"]
         assert svc.query_todos(area="work")["total_open"] == 1
 
     def test_query_todos_area_empty_or_none_is_unfiltered(self):
         _clean()
         _seed_todos(["Water plants area:home", "Ship invoice area:work"])
-        # Area token preserved in description
         assert sorted(self._descs(svc.query_todos(area=None))) == [
-            "Ship invoice area:work", "Water plants area:home"]
+            "Ship invoice", "Water plants"]
         assert sorted(self._descs(svc.query_todos(area=""))) == [
-            "Ship invoice area:work", "Water plants area:home"]
+            "Ship invoice", "Water plants"]
 
     def test_query_todos_rejects_bad_area_slug(self):
         _clean()
@@ -377,8 +375,7 @@ class TestTodoArea:
         _set_queries({"todo.work": {"area": "work"}})
         _seed_todos(["Water plants area:home", "Ship invoice area:work"])
         r = svc.resolve_embed({"view": "todo", "name": "work"})
-        # Area token preserved in description
-        assert _flat_descriptions(r) == ["Ship invoice area:work"]
+        assert _flat_descriptions(r) == ["Ship invoice"]
         assert r["filters"] == {"area": "work"}
         assert "area=work" in r["link"]
 
@@ -388,8 +385,7 @@ class TestTodoArea:
         _seed_todos(["Water plants area:home", "Ship invoice area:work"])
         r = svc.resolve_embed({"view": "todo", "name": "home_stuff",
                                "area": "work"})
-        # Area token preserved in description
-        assert _flat_descriptions(r) == ["Ship invoice area:work"]
+        assert _flat_descriptions(r) == ["Ship invoice"]
 
     def test_areas_fallback_merges_schema_and_in_use(self, monkeypatch):
         _clean()
@@ -478,25 +474,91 @@ class TestTodoPageArea:
         _seed_todos(["Ship invoice area:work", "Water plants area:home"])
         _html, spec, data, state = self._page({"area": "work"})
         assert 'area = "work"' in spec["body"]
-        # Area token preserved in description
         descriptions = [todo["description"] for group in data["groups"]
                         for todo in group["todos"]]
-        assert descriptions == ["Ship invoice area:work"]
+        assert descriptions == ["Ship invoice"]
         assert state["todo"]["filters"]["area"] == "work"
 
-    def test_page_exposes_the_list_of_areas(self):
+    def test_page_exposes_the_list_of_area_attributes(self):
         _clean()
         _seed_todos(["Ship invoice area:work", "Water plants area:home"])
-        # Schema options first (in order), then in-use areas not in the
-        # schema, sorted.
         _html, _spec, _data, state = self._page()
-        assert state["todo"]["areas"] == ["work", "finance", "relationship", "health", "spirituality", "career", "business", "family", "home"]
+        assert state["todo"]["attrs"]["area"] == ["work", "finance", "relationship", "health", "spirituality", "career", "business", "family", "home"]
 
     def test_invalid_area_slug_is_reported_not_silently_ignored(self):
         _clean()
         _seed_todos(["Ship invoice area:work"])
         _html, _spec, _data, state = self._page({"area": "Bad Area"})
         assert "area" in (state["error"] or "").lower()
+
+
+class TestTodoAttributes:
+    def test_query_todos_filters_by_attrs(self):
+        _clean()
+        _seed_todos(["Ship phase:build", "Invoice phase:ship"])
+        result = svc.query_todos(attrs={"phase": "build"})
+        assert [t.description for t in result["overdue"]] == []
+        assert [t.description for t in result["someday"]] == ["Ship"]
+
+    def test_query_todo_dicts_include_attrs(self):
+        _clean()
+        _seed_todos(["Ship client:acme"])
+        result = svc.resolve_embed({"view": "todo"})
+        todo = [t for group in result["groups"] for t in group["todos"]][0]
+        assert todo["attrs"] == {"client": "acme"}
+
+    def test_query_todos_accepts_attr_chips(self):
+        _clean()
+        _seed_todos(["Ship phase:build", "Invoice phase:ship"])
+        result = svc.query_todos(attrs=["phase:build", "phase:ship"])
+        assert sorted(t.description for t in result["someday"]) == ["Invoice", "Ship"]
+
+    def test_query_todos_normalizes_attr_key_case(self):
+        _clean()
+        _seed_todos(["Ship phase:build"])
+        result = svc.query_todos(attrs={"PHASE": "build"})
+        assert [t.description for t in result["someday"]] == ["Ship"]
+
+    def test_get_todo_attributes_with_fallback(self):
+        _clean()
+        _seed_todos(["One phase:build", "Two client:acme"])
+        attrs = svc.get_todo_attributes_with_fallback()
+        assert attrs["phase"] == ["build"]
+        assert attrs["client"] == ["acme"]
+        assert "area" in attrs
+
+    def test_get_todo_attributes_ignores_schema_fields_without_todo_tokens(self):
+        _clean()
+        _seed_todos(["One phase:build"])
+        attrs = svc.get_todo_attributes_with_fallback()
+        assert attrs["phase"] == ["build"]
+        assert "area" in attrs
+        for key in ("activity", "context", "domain", "category", "status"):
+            assert key not in attrs
+
+    def test_page_does_not_expose_schema_only_attrs(self):
+        _clean()
+        _seed_todos(["Ship client:acme"])
+        _html, _spec, _data, state = TestTodoPageArea._page()
+        attrs = state["todo"]["attrs"]
+        assert attrs["client"] == ["acme"]
+        assert "area" in attrs
+        for key in ("activity", "context", "domain", "category", "status"):
+            assert key not in attrs
+
+    def test_page_separates_attr_catalog_from_active_filters(self):
+        _clean()
+        _seed_todos(["Ship invoice area:work"])
+        _html, _spec, _data, state = TestTodoPageArea._page()
+        assert "area" in state["todo"]["attrs"]
+        assert state["todo"]["filters"]["attrs"] == {}
+
+    def test_page_exposes_attrs_to_shell_and_modal(self):
+        _clean()
+        _seed_todos(["Ship client:acme"])
+        _html, _spec, _data, state = TestTodoPageArea._page()
+        assert state["todo"]["attrs"]["client"] == ["acme"]
+        assert 'data-attr-key="' in _html
 
 
 def _flat_descriptions(result):

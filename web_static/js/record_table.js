@@ -226,14 +226,27 @@ function RecordTable(opts) {
         try {
           if (quickModal.style.display !== "flex") return;
           if (quickFrame.contentWindow.location.pathname !== "/edit") {
-            quickModal.style.display = "none";
-            quickFrame.src = "about:blank";
+            _closeQuickEdit();
             onRefresh();
+          }
+          var innerDoc = quickFrame.contentDocument;
+          if (innerDoc && !innerDoc._ptosQuickEsc) {
+            innerDoc._ptosQuickEsc = true;
+            innerDoc.addEventListener("keydown", function (e) {
+              if (e.key === "Escape") _closeQuickEdit();
+            });
           }
         } catch (e) {}
       });
       quickModal.addEventListener("click", function (e) {
         if (e.target === quickModal) _closeQuickEdit();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && quickModal.style.display === "flex") _closeQuickEdit();
+      });
+      window.addEventListener("pagehide", _closeQuickEdit);
+      window.addEventListener("pageshow", function (e) {
+        if (e.persisted) _closeQuickEdit();
       });
     }
 
@@ -253,6 +266,7 @@ function RecordTable(opts) {
       quick_edit: "1"
     });
     modal.style.display = "flex";
+    document.body.classList.add("quick-edit-mode");
     frame.src = "/edit?" + qs.toString();
   }
 
@@ -261,6 +275,7 @@ function RecordTable(opts) {
     var frame = ge(M.quickFrame);
     if (modal) modal.style.display = "none";
     if (frame) frame.src = "about:blank";
+    document.body.classList.remove("quick-edit-mode");
   }
 
   // ── summary bar ────────────────────────────────────────────────────────────

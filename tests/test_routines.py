@@ -54,6 +54,17 @@ class TestRoutinesPage:
         html = resp.get_data(as_text=True)
         assert "No routine todos found" in html
 
+    def test_generic_attr_chips_render_in_modal(self, tmp_path, monkeypatch):
+        todo_path = tmp_path / "todo" / "todo.txt"
+        monkeypatch.setattr(ptos, "TODO_PATH", str(todo_path))
+        monkeypatch.setattr(ptos_todo, "TODO_PATH", str(todo_path))
+        _write_todo(str(todo_path), [])
+        resp = app.test_client().get("/routines")
+        assert resp.status_code == 200
+        html = resp.get_data(as_text=True)
+        assert 'id="modal-attr-area-chips"' in html
+        assert 'data-attr-key="area"' in html
+
     def test_cards_grouped_by_context(self, tmp_path, monkeypatch):
         todo_path = tmp_path / "todo" / "todo.txt"
         monkeypatch.setattr(ptos, "TODO_PATH", str(todo_path))
@@ -916,6 +927,24 @@ class TestRoutinesDayView:
         html = resp.get_data(as_text=True)
         assert "No routine todos found." in html
         assert 'class="rv-legend"' not in html
+
+
+class TestRoutinesCardCheckboxVisibility:
+    def test_todo_check_uses_visible_tokens_and_tap_area(self):
+        components = _repo_text("web_static/css/components.css")
+        assert "border:2px solid var(--sub); background:var(--bg)" in components
+        assert ".todo-check::before" in components
+        assert "inset:-11px" in components
+        base = _repo_text("web_static/css/base.css")
+        assert ".todo-row .todo-check" not in base
+
+    def test_routine_fades_text_not_the_checkbox(self):
+        html = _repo_text("web_templates/routines.html")
+        assert ".routine-item.past { opacity" not in html
+        assert ".routine-item.completed { opacity" not in html
+        assert ".routine-item.past .routine-desc" in html
+        assert ".routine-item.completed .routine-desc" in html
+        assert ".rv-block-check" in html
 
 
 class TestTodoPageHideRoutines:

@@ -35,6 +35,15 @@
     habit: 1, calendar: 1, records: 1
   };
 
+  function attrsFromRow(row) {
+    var out = {};
+    (row.getAttribute("data-attrs") || "").split(/\s+/).forEach(function (token) {
+      var i = token.indexOf(":");
+      if (i > 0) out[token.slice(0, i)] = token.slice(i + 1);
+    });
+    return out;
+  }
+
   function timeWindowLabel(context) {
     context = context || {};
     var from = context.from_date || "";
@@ -564,10 +573,15 @@
         if (!input) return;
         var text = (input.value || "").trim();
         if (!text) { input.focus(); return; }
-        var area = (data && data.filters && data.filters.area) || "";
-        if (area && !/\barea:\S+/i.test(text)) {
-          text = text + " area:" + area;
-        }
+        var attrs = (data && data.filters && data.filters.attrs) || {};
+        Object.keys(attrs).forEach(function (key) {
+          var value = attrs[key];
+          if (!value) return;
+          var escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (!new RegExp("\\b" + escaped + ":\\S+", "i").test(text)) {
+            text = text + " " + key + ":" + value;
+          }
+        });
         _post("/todo/add", { text: text }).then(function (res) {
           if (!res || !res.ok) {
             ctx.toast((res && res.error) || "Could not add", { error: true });
@@ -640,10 +654,12 @@
             if (!isNaN(linkLineNo)) _linkTodoRow(linkLineNo, row);
             return;
           }
-if (act === "edit") {
+          if (act === "edit") {
             var editLineNo = parseInt(row.getAttribute("data-line"), 10);
+            var attrs = attrsFromRow(row);
             if (!isNaN(editLineNo)) {
               var editDone = row.classList.contains("completed");
+
               var descEl = row.querySelector(".todo-desc");
               var desc = descEl ? descEl.textContent : "";
               var pri = row.getAttribute("data-pri") || "";
@@ -657,9 +673,9 @@ if (act === "edit") {
               var id = row.getAttribute("data-id") || "";
               var links = row.getAttribute("data-links") || "";
               if (editDone) {
-                openEditDone(editLineNo, desc, pri, due, dueTime, threshold, thresholdTime, projects, contexts, rec, id, links, row);
+                openEditDone(editLineNo, desc, pri, due, dueTime, threshold, thresholdTime, projects, contexts, rec, id, links, attrs, row);
               } else {
-                openEdit(editLineNo, desc, pri, due, dueTime, threshold, thresholdTime, projects, contexts, rec, id, links, row);
+                openEdit(editLineNo, desc, pri, due, dueTime, threshold, thresholdTime, projects, contexts, rec, id, links, attrs, row);
               }
             }
             return;
@@ -716,6 +732,15 @@ if (act === "edit") {
         if (badge && el.contains(badge)) {
           var filterKey = badge.getAttribute("data-todo-filter-badge");
           var filterVal = badge.getAttribute("data-value") || "";
+          if (filterKey === "attrs") {
+            var attrKey = badge.getAttribute("data-attr-key") || "";
+            var attrSel = document.querySelector('select[data-todo-attr-filter="' + attrKey + '"]');
+            if (attrSel) {
+              attrSel.value = String(attrSel.value) === String(filterVal) && filterVal ? "" : filterVal;
+              attrSel.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            return;
+          }
           var sel = document.querySelector('select[data-todo-filter="' + filterKey + '"]');
           if (sel) {
             // Toggle: if already filtered by this value, clear it

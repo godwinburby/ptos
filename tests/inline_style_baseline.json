@@ -665,12 +665,6 @@
     "radius": 1,
     "shadow": 0
   },
-  "web_templates/todo.html": {
-    "fontsize": 35,
-    "hex": 4,
-    "radius": 23,
-    "shadow": 1
-  },
   "web_templates/types.html": {
     "fontsize": 40,
     "hex": 2,

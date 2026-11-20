@@ -80,33 +80,35 @@ test("renderDue row has separate name, due-gap, due-open children", () => {
   assert.ok(open.textContent.trim().includes("Open"));
 });
 
-test("renderTodoRow shows an area chip only when the task has an area", () => {
+test("renderTodoRow shows generic attribute chips only when the task has attrs", () => {
   const win = setup();
-  const withArea = win.renderTodoRow(
-    { description: "Review roster", area: "work", raw_line: "x", projects: [], contexts: [], links: [] },
-    { area: "work" }
+  const withAttr = win.renderTodoRow(
+    { description: "Review roster", attrs: { area: "work" }, raw_line: "x", projects: [], contexts: [], links: [] },
+    { attrs: { area: ["work"] } }
   );
   const root = win.document.createElement("div");
-  root.innerHTML = withArea;
-  const chip = root.querySelector(".todo-area");
-  assert.ok(chip, "row has an area chip");
-  assert.strictEqual(chip.getAttribute("data-todo-filter-badge"), "area");
+  root.innerHTML = withAttr;
+  const chip = root.querySelector(".todo-attr");
+  assert.ok(chip, "row has an attribute chip");
+  assert.strictEqual(chip.getAttribute("data-todo-filter-badge"), "attrs");
+  assert.strictEqual(chip.getAttribute("data-attr-key"), "area");
   assert.strictEqual(chip.getAttribute("data-value"), "work");
-  assert.strictEqual(chip.getAttribute("style"), null, "area chip uses a class, not an inline style");
-  assert.ok(chip.classList.contains("active"), "area chip is marked active for the current filter");
-  assert.strictEqual(root.querySelector(".todo-row").getAttribute("data-area"), "work");
+  assert.strictEqual(chip.textContent, "area:work", "chip shows the key:value token");
+  assert.strictEqual(chip.getAttribute("style"), null, "chip uses a class, not an inline style");
+  assert.ok(chip.classList.contains("active"), "chip is active for the current filter");
+  assert.strictEqual(root.querySelector(".todo-row").getAttribute("data-attrs"), "area:work");
 
   const other = win.renderTodoRow(
-    { description: "Review roster", area: "home", raw_line: "x", projects: [], contexts: [], links: [] },
-    { area: "work" }
+    { description: "Review roster", attrs: { area: "home" }, raw_line: "x", projects: [], contexts: [], links: [] },
+    { attrs: { area: ["work"] } }
   );
   const otherRoot = win.document.createElement("div");
   otherRoot.innerHTML = other;
-  assert.ok(!otherRoot.querySelector(".todo-area").classList.contains("active"),
-    "area chip of another area is not active");
+  assert.ok(!otherRoot.querySelector(".todo-attr").classList.contains("active"),
+    "chip of another value is not active");
 });
 
-test("renderTodoRow shows no area chip when the task has no area", () => {
+test("renderTodoRow shows no attribute chip when the task has no attrs", () => {
   const win = setup();
   const html = win.renderTodoRow(
     { description: "Call supplier", raw_line: "x", projects: [], contexts: [], links: [] },
@@ -114,6 +116,6 @@ test("renderTodoRow shows no area chip when the task has no area", () => {
   );
   const root = win.document.createElement("div");
   root.innerHTML = html;
-  assert.strictEqual(root.querySelector(".todo-area"), null);
-  assert.strictEqual(root.querySelector(".todo-row").getAttribute("data-area"), "");
+  assert.strictEqual(root.querySelector(".todo-attr"), null);
+  assert.strictEqual(root.querySelector(".todo-row").getAttribute("data-attrs"), "");
 });

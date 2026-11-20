@@ -2846,7 +2846,7 @@ def _w_project(spec, name, time, from_date, to_date):
 
 TODO_VIEW_FILTERS = ("project", "context", "priority", "due", "search",
                      "linked_to", "include_done", "hide_routines", "groupby",
-                     "sort", "add", "area")
+                     "sort", "add", "area", "attrs")
 TODO_VIEW_KEYS = TODO_VIEW_FILTERS + ("title", "limit")
 TODO_DUE_VALUES = ("overdue", "today", "tomorrow", "upcoming",
                    "someday", "none", "week")
@@ -2880,6 +2880,46 @@ def _area_slug(value):
     return s
 
 
+def _attr_filters(attrs):
+    """Validate generic attribute filters for query_todos.
+
+    Accepts an inline TOML object (`{ area = "work" }`) or widget chips
+    (`["area:work"]`); both normalize to `{key: [value, ...]}`.
+    """
+    if not attrs:
+        return {}
+    if isinstance(attrs, (list, tuple)):
+        pairs = []
+        for item in attrs:
+            parsed = ptos_todo._parse_attr_token(str(item))
+            if not parsed:
+                raise PTOSError(
+                    f"Invalid value for todo attribute: {item}")
+            pairs.append(parsed)
+        result = {}
+        for key, value in pairs:
+            result.setdefault(key, [])
+            if value not in result[key]:
+                result[key].append(value)
+        return result
+    if not isinstance(attrs, dict):
+        raise PTOSError("`attrs` must be an object of key:value filters")
+    result = {}
+    for key, value in attrs.items():
+        key = str(key).strip().lower()
+        if not ptos_todo._is_valid_attr_key(key):
+            raise PTOSError(f"Invalid todo attribute key: {key}")
+        values = value if isinstance(value, (list, tuple)) else [value]
+        cleaned = []
+        for item in values:
+            if not ptos_todo._is_valid_attr_value(str(item)):
+                raise PTOSError(f"Invalid value for todo attribute {key}: {item}")
+            if str(item) not in cleaned:
+                cleaned.append(str(item))
+        result[key] = cleaned
+    return result
+
+
 def _todo_json(t):
     """Serialize a Todo for widget payloads (raw_line drives expect)."""
     return {
@@ -2896,6 +2936,7 @@ def _todo_json(t):
         "contexts": list(t.contexts),
         "id": t.id or "",
         "links": list(t.links),
+        "attrs": dict(getattr(t, "attrs", {})),
         "area": t.area or "",
         "done": bool(t.done),
         "completed_date": (t.completed_date.isoformat()
@@ -2970,6 +3011,7 @@ def _w_todo(spec, name, time, from_date, to_date):
         hide = (not project) and bool(todo_cfg.get("hide_routines", False))
 
     area = _area_slug(filters.get("area"))
+    attrs = _attr_filters(filters.get("attrs"))
 
     buckets = query_todos(
         project=project,
@@ -2985,6 +3027,7 @@ def _w_todo(spec, name, time, from_date, to_date):
         limit=limit,
         priority_labels=todo_cfg.get("priority_labels", {}),
         area=area,
+        attrs=attrs,
     )
 
     groups = [{"key": k, "label": l, "color": c,
@@ -2998,15 +3041,18 @@ def _w_todo(spec, name, time, from_date, to_date):
 
     counts = {k: len(buckets.get(k) or [])
               for k in ("overdue", "today", "tomorrow", "upcoming", "someday")}
+    result_filters = {k: filters[k] for k in ("project", "context", "priority",
+                                              "area")
+                      if filters.get(k)}
+    if attrs:
+        result_filters["attrs"] = attrs
     result = {
         "kind": "todo",
         "groups": groups,
         "counts": counts,
         "total_open": buckets.get("total_open", sum(counts.values())),
         "add": bool(add),
-        "filters": {k: filters[k] for k in ("project", "context", "priority",
-                                            "area")
-                    if filters.get(k)},
+        "filters": result_filters,
         "title": saved.get("title") or None,
     }
 
@@ -3021,6 +3067,10 @@ def _w_todo(spec, name, time, from_date, to_date):
                      ("groupby", groupby if groupby != "timeline" else None)):
         if val:
             params.append(f"{key}={urllib.parse.quote(str(val))}")
+    for key, values in sorted(attrs.items()):
+        for value in values:
+            params.append(
+                f"attr_{urllib.parse.quote(key)}={urllib.parse.quote(str(value))}")
     link = "/todo" + ("?" + "&".join(params) if params else "")
     return result, link
 
@@ -3322,6 +3372,9 @@ starters=({"id": "due_default", "label": "Overdue records",
                 _wf("area", "Area", "chips",
                     options_from="todo.areas",
                     help="Only this area (empty = all)."),
+                _wf("attrs", "Attributes", "chips",
+                    options_from="todo.attrs",
+                    help="Generic key:value todo attributes to filter by."),
             )))
     reg("query", _w_query, views=("group", "pivot", "trend"),
         keys=("chart",), infer_order=90,
@@ -3677,8 +3730,8 @@ _SAVED_KIND_KEY = {
 def get_widget_options(source):
     """Values for a gallery field's options_from source string.
 
-    Sources: todo.projects, todo.contexts, todo.areas, todo.priorities,
-    time, schema.types, schema.fields (union across all allowed types,
+    Sources: todo.projects, todo.contexts, todo.areas, todo.attrs,
+    todo.priorities, time, schema.types, schema.fields (union across all allowed types,
     for expression autocomplete), schema.fields:<type>, saved.<kind>
     (dashboard, metric, threshold, board, habit, calendar, due, project,
     query, todo). Unknown sources raise PTOSError so a typo surfaces
@@ -3691,6 +3744,11 @@ def get_widget_options(source):
         return list(get_todo_contexts())
     if source == "todo.areas":
         return list(get_todo_areas())
+    if source == "todo.attrs":
+        attrs = get_todo_attributes()
+        return [f"{key}:{value}"
+                for key in sorted(attrs)
+                for value in sorted(attrs[key])]
     if source == "todo.priorities":
         try:
             labels = (get_config().get("todo") or {}).get("priority_labels")
@@ -8752,7 +8810,7 @@ def get_todos_bucketed():
 def query_todos(project=None, context=None, priority=None, due=None,
                 search=None, linked_to=None, hide_routines=False,
                 include_done=False, groupby=None, sort=None, limit=None,
-                priority_labels=None, area=None):
+                priority_labels=None, area=None, attrs=None):
     """Open todos bucketed + filtered — the /todo page's query, shared
     with the todo widget so the two can never drift.
 
@@ -8760,8 +8818,9 @@ def query_todos(project=None, context=None, priority=None, due=None,
     tests/test_todo_page_snapshot.py): project/context/priority/search/
     linked_to are single values (priority also accepts a list); a `-`
     project prefix excludes; project and context are normalized on input
-    (`+`/`@` optional, matched case-insensitively); search is a glob
-    over the description; hide_routines drops `+routine` when no
+    (`+`/`@` optional, matched case-insensitively); attrs filters generic
+    `key:value` todo attributes; search is a glob over the description;
+    hide_routines drops `+routine` when no
     explicit project is given; `due` must be one of `overdue`/`today`/
     `tomorrow`/`upcoming`/`someday`/`none`/`week` and `priority` a
     single A–Z letter — any other value raises `PTOSError` naming the
@@ -8803,6 +8862,7 @@ def query_todos(project=None, context=None, priority=None, due=None,
             pri_list.append(s.upper())
 
     area = _area_slug(area)
+    attrs = _attr_filters(attrs)
 
     def _filter_list(todos):
         result = todos
@@ -8832,6 +8892,9 @@ def query_todos(project=None, context=None, priority=None, due=None,
             result = [t for t in result if linked_to in t.links]
         if area:
             result = [t for t in result if t.area == area]
+        if attrs:
+            for key, values in attrs.items():
+                result = [t for t in result if t.attrs.get(key) in values]
         return result
 
     for key in ("overdue", "today", "tomorrow", "upcoming", "someday"):
@@ -9165,6 +9228,43 @@ def get_todo_projects():
         raise PTOSError(str(e))
 
 
+def get_todo_attributes():
+    """Get generic key:value attributes from open and done todos."""
+    try:
+        todos, _ = ptos_todo.load_todos(ptos.TODO_PATH)
+        done, _ = ptos_todo.load_todos(ptos.DONE_PATH)
+        return ptos_todo.collect_todo_attributes(todos + done)
+    except Exception as e:
+        raise PTOSError(str(e))
+
+
+def _schema_area_options():
+    try:
+        schema = ptos.get_schema()
+    except Exception:
+        return []
+    area_field = (schema.get("global_fields") or {}).get("area", {}) or {}
+    return [a for a in (area_field.get("options") or []) if a]
+
+
+def get_todo_attributes_with_fallback():
+    """Schema-defined area values first, then any in-use attribute values."""
+    try:
+        in_use = get_todo_attributes()
+    except Exception:
+        in_use = {}
+    area_options = _schema_area_options()
+    schema_values = {"area": area_options} if area_options else {}
+    merged = {}
+    for key in sorted(set(schema_values) | set(in_use)):
+        values = list(schema_values.get(key, []))
+        for value in in_use.get(key, []):
+            if value not in values:
+                values.append(value)
+        merged[key] = values
+    return merged
+
+
 def get_todo_areas():
     """Get all unique area: slugs from open and done todos, sorted."""
     try:
@@ -9177,20 +9277,7 @@ def get_todo_areas():
 
 def get_todo_areas_with_fallback():
     """Schema-defined areas first, then any in-use todo areas not in the schema."""
-    options = []
-    try:
-        schema = ptos.get_schema()
-        area_field = (schema.get("global_fields") or {}).get("area", {}) or {}
-        options = [a for a in (area_field.get("options") or []) if a]
-    except Exception:
-        options = []
-    try:
-        in_use = get_todo_areas()
-    except Exception:
-        in_use = []
-    seen = set(options)
-    extras = sorted({a for a in in_use if a and a not in seen})
-    return options + extras
+    return get_todo_attributes_with_fallback().get("area", [])
 
 
 def get_areas_with_counts():

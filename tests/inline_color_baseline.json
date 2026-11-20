@@ -51,6 +51,7 @@
   "web_templates/_time_picker.html": 0,
   "web_templates/_todo_modal.html": 0,
   "web_templates/add.html": 2,
+  "web_templates/areas.html": 0,
   "web_templates/backup.html": 0,
   "web_templates/base.html": 2,
   "web_templates/board.html": 0,
@@ -68,6 +69,7 @@
   "web_templates/habits.html": 1,
   "web_templates/home.html": 2,
   "web_templates/icons/add.html": 1,
+  "web_templates/icons/areas.html": 0,
   "web_templates/icons/backup.html": 4,
   "web_templates/icons/board.html": 6,
   "web_templates/icons/browse.html": 3,
@@ -108,6 +110,5 @@
   "web_templates/search.html": 0,
   "web_templates/settings.html": 0,
   "web_templates/thresholds.html": 0,
-  "web_templates/todo.html": 2,
   "web_templates/types.html": 0
 }

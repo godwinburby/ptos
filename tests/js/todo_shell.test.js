@@ -46,7 +46,7 @@ test("todo toolbar changes filters and group mode through the controller", () =>
   search.value = "call*";
   win.document.querySelector("[data-todo-search-form]").dispatchEvent(
     new win.Event("submit", { bubbles: true, cancelable: true }));
-  assert.deepEqual(changes[1], { search: "call*" });
+  assert.deepEqual(changes[1], { attrs: {}, search: "call*" });
 
   win.document.querySelector('[data-todo-remove="project"]').click();
   assert.deepEqual(changes[2], { project: "" });
@@ -298,7 +298,7 @@ test("todo toolbar without hide-routines checkbox: clear filters no throw", () =
   dom.window.close();
 });
 
-test("todo toolbar shows an area filter only when areas exist and sends area changes", () => {
+test("todo toolbar shows an attribute filter only when attrs exist and sends attr changes", () => {
   const dom = new JSDOM("<!doctype html><body><div id='toolbar'></div></body>", {
     url: "http://ptos.test/todo", runScripts: "outside-only"
   });
@@ -307,21 +307,22 @@ test("todo toolbar shows an area filter only when areas exist and sends area cha
   load(win, "todo_toolbar.js");
   const changes = [];
   win.PtosTodoToolbar.mount(win.document.getElementById("toolbar"), {
-    projects: [], contexts: [], priorities: [], areas: ["home", "work"],
-    filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: "" },
+    projects: [], contexts: [], priorities: [],
+    attrs: { phase: ["build", "ship"] },
+    filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "" },
     groupby: "timeline", sort: "default"
   }, value => changes.push(value));
 
-  const select = win.document.querySelector('select[data-todo-filter="area"]');
-  assert.ok(select, "area filter select is rendered when areas exist");
-  assert.deepEqual(Array.from(select.options).map(o => o.value), ["", "home", "work"]);
-  select.value = "work";
+  const select = win.document.querySelector('select[data-todo-attr-filter="phase"]');
+  assert.ok(select, "attribute filter select is rendered when attrs exist");
+  assert.deepEqual(Array.from(select.options).map(o => o.value), ["", "build", "ship"]);
+  select.value = "ship";
   select.dispatchEvent(new win.Event("change", { bubbles: true }));
-  assert.deepEqual(changes[0], { area: "work" });
+  assert.deepEqual(changes[0], { attrs: { phase: ["ship"] } });
   dom.window.close();
 });
 
-test("todo toolbar has no area filter when no task has an area", () => {
+test("todo toolbar treats the attribute catalog as options, not active filters", () => {
   const dom = new JSDOM("<!doctype html><body><div id='toolbar'></div></body>", {
     url: "http://ptos.test/todo", runScripts: "outside-only"
   });
@@ -329,11 +330,60 @@ test("todo toolbar has no area filter when no task has an area", () => {
   load(win, "todo_controller.js");
   load(win, "todo_toolbar.js");
   win.PtosTodoToolbar.mount(win.document.getElementById("toolbar"), {
-    projects: [], contexts: [], priorities: [], areas: [],
+    projects: [], contexts: [], priorities: [],
+    attrs: { area: ["work", "home", "personal", "health", "family"] },
     filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: "" },
     groupby: "timeline", sort: "default"
   }, () => {});
-  assert.equal(win.document.querySelector('select[data-todo-filter="area"]'), null);
+
+  const active = win.document.querySelector("[data-todo-active]");
+  assert.equal(active.querySelector('[data-todo-remove-attr="area"]'), null);
+  assert.ok(!active.textContent.includes("work,home"));
+  const select = win.document.querySelector('select[data-todo-attr-filter="area"]');
+  assert.ok(select, "catalog values still render the area select");
+  assert.equal(select.value, "");
+  assert.deepEqual(Array.from(select.options).map(o => o.value),
+    ["", "work", "home", "personal", "health", "family"]);
+  assert.ok(win.document.querySelector('[data-qp-group="attr:area"][data-token="area:work "]'));
+  dom.window.close();
+});
+
+test("todo toolbar renders one active attribute chip per selected value", () => {
+  const dom = new JSDOM("<!doctype html><body><div id='toolbar'></div></body>", {
+    url: "http://ptos.test/todo", runScripts: "outside-only"
+  });
+  const win = dom.window;
+  load(win, "todo_controller.js");
+  load(win, "todo_toolbar.js");
+  win.PtosTodoToolbar.mount(win.document.getElementById("toolbar"), {
+    projects: [], contexts: [], priorities: [],
+    attrs: { area: ["work", "home", "personal"] },
+    filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: "",
+      attrs: { area: ["work", "home"] } },
+    groupby: "timeline", sort: "default"
+  }, () => {});
+
+  const chips = win.document.querySelectorAll('[data-todo-remove-attr="area"]');
+  assert.equal(chips.length, 2);
+  assert.deepEqual(Array.from(chips).map(chip => chip.querySelector("span").textContent),
+    ["area: work", "area: home"]);
+  assert.equal(win.document.querySelector('select[data-todo-attr-filter="area"]').value, "work");
+  dom.window.close();
+});
+
+test("todo toolbar has no attribute filter when no task has an attribute", () => {
+  const dom = new JSDOM("<!doctype html><body><div id='toolbar'></div></body>", {
+    url: "http://ptos.test/todo", runScripts: "outside-only"
+  });
+  const win = dom.window;
+  load(win, "todo_controller.js");
+  load(win, "todo_toolbar.js");
+  win.PtosTodoToolbar.mount(win.document.getElementById("toolbar"), {
+    projects: [], contexts: [], priorities: [], attrs: {},
+    filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "" },
+    groupby: "timeline", sort: "default"
+  }, () => {});
+  assert.equal(win.document.querySelector("[data-todo-attr-filter]"), null);
   dom.window.close();
 });
 
@@ -346,7 +396,7 @@ test("todo toolbar parses an area: token from the search box into the area filte
   load(win, "todo_toolbar.js");
   const changes = [];
   win.PtosTodoToolbar.mount(win.document.getElementById("toolbar"), {
-    projects: [], contexts: [], priorities: [], areas: ["work"],
+    projects: [], contexts: [], priorities: [], attrs: { area: ["work"] },
     filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: "" },
     groupby: "timeline", sort: "default"
   }, value => changes.push(value));
@@ -358,18 +408,18 @@ test("todo toolbar parses an area: token from the search box into the area filte
   assert.equal(changes[0].area, "work");
   assert.equal(changes[0].search, "dentist");
   assert.equal(search.value, "dentist");
-  assert.equal(win.document.querySelector('select[data-todo-filter="area"]').value, "work");
+  assert.equal(win.document.querySelector('select[data-todo-attr-filter="area"]').value, "work");
   dom.window.close();
 });
 
-test("todo toolbar keeps the area filter in saved views", async () => {
+test("todo toolbar keeps generic attribute filters in saved views", async () => {
   const dom = new JSDOM("<!doctype html><body><div id='toolbar'></div></body>", {
     url: "http://ptos.test/todo", runScripts: "outside-only"
   });
   const win = dom.window;
   load(win, "todo_controller.js");
   load(win, "todo_toolbar.js");
-  win.prompt = () => "work_area";
+  win.prompt = () => "phase_view";
   const requests = [];
   win.fetch = (url, options) => {
     requests.push({ url, options });
@@ -377,24 +427,24 @@ test("todo toolbar keeps the area filter in saved views", async () => {
   };
   const changes = [];
   const state = {
-    views: { work_area: { area: "work" } },
-    areas: ["work"],
-    filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: "" },
+    views: { phase_view: { attrs: { phase: ["work"] } } },
+    attrs: { phase: ["work"] },
+    filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "" },
     groupby: "timeline", sort: "default"
   };
   win.PtosTodoToolbar.mount(win.document.getElementById("toolbar"), state,
     value => changes.push(value));
 
   const picker = win.document.querySelector("[data-todo-saved-view]");
-  picker.value = "work_area";
+  picker.value = "phase_view";
   picker.dispatchEvent(new win.Event("change", { bubbles: true }));
-  assert.equal(changes[0].area, "work");
-  assert.equal(win.document.querySelector('select[data-todo-filter="area"]').value, "work");
+  assert.equal(changes[0].attrs.phase[0], "work");
+  assert.equal(win.document.querySelector('select[data-todo-attr-filter="phase"]').value, "work");
 
   win.document.querySelector("[data-todo-save-view]").click();
   await new Promise(resolve => setTimeout(resolve, 0));
   const saved = JSON.parse(requests[0].options.body);
-  assert.equal(saved.cfg.area, "work");
+  assert.equal(saved.cfg.attrs.phase[0], "work");
   dom.window.close();
 });
 
@@ -446,20 +496,20 @@ test("todo quick add does not add an area when no area filter is active", async 
   dom.window.close();
 });
 
-test("todo quick pick offers an Areas group that writes an area token", () => {
+test("todo quick pick offers generic attribute chips that write key:value tokens", () => {
   const dom = new JSDOM("<!doctype html><body><div id='toolbar'></div></body>", {
     url: "http://ptos.test/todo", runScripts: "outside-only"
   });
   const win = dom.window;
   load(win, "todo_toolbar.js");
   win.PtosTodoToolbar.mount(win.document.getElementById("toolbar"), {
-    areas: ["work", "home"],
-    filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: "" },
+    attrs: { phase: ["build", "ship"] },
+    filters: { project: "", context: "", priority: "", due: "", search: "", linked_to: "" },
     groupby: "timeline", sort: "default"
   }, () => {});
-  const chip = win.document.querySelector('[data-qp-group="area"][data-token="area:work "]');
-  assert.ok(chip, "area quick pick chip exists");
+  const chip = win.document.querySelector('[data-qp-group="attr:phase"][data-token="phase:build "]');
+  assert.ok(chip, "attribute quick pick chip exists");
   chip.click();
-  assert.equal(win.document.querySelector("[data-todo-add-input]").value, "area:work ");
+  assert.equal(win.document.querySelector("[data-todo-add-input]").value, "phase:build ");
   dom.window.close();
 });

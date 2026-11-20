@@ -140,8 +140,7 @@ class TestParseTodoLine:
         assert t.area == "work"
         assert t.projects == ["+Home"]
         assert t.contexts == ["@phone"]
-        # Area token preserved in description
-        assert t.description == "Task area:work"
+        assert t.description == "Task"
 
     def test_parse_area_with_underscore_and_hyphen(self):
         t = parse_todo_line("Task area:work_life")
@@ -151,39 +150,36 @@ class TestParseTodoLine:
 
     def test_parse_area_invalid_value_preserved(self):
         t = parse_todo_line("Task area:Work")
-        assert t.area is None  # uppercase not valid
-        assert t.description == "Task area:Work"  # preserved in description
+        assert t.area is None
+        assert t.description == "Task area:Work"
 
     def test_parse_area_empty_value_preserved(self):
         t = parse_todo_line("Task area:")
         assert t.area is None
         assert t.description == "Task area:"
 
-    # AF2: last wins behavior for duplicate area tags
     def test_parse_multiple_area_last_wins(self):
         t = parse_todo_line("Task area:work area:health")
-        # Last valid area: wins
         assert t.area == "health"
-        # Other area tokens preserved in description
-        assert "area:work" in t.description
+        assert "area:work" not in t.description
+        assert "area:health" not in t.description
 
     def test_parse_multiple_area_last_wins_with_invalid_first(self):
         t = parse_todo_line("Task area:Work area:health")
-        # First is invalid (uppercase), last valid wins
         assert t.area == "health"
         assert "area:Work" in t.description
+        assert "area:health" not in t.description
 
     def test_parse_multiple_area_last_wins_at_start(self):
         t = parse_todo_line("area:work Task area:health")
         assert t.area == "health"
-        assert "area:work" in t.description
-        assert t.description == "area:work Task area:health"
+        assert t.description == "Task"
 
     def test_parse_multiple_area_invalid_last_keeps_first(self):
         t = parse_todo_line("Task area:work area:Health")
-        # Last is invalid, first valid wins
         assert t.area == "work"
         assert "area:Health" in t.description
+        assert "area:work" not in t.description
 
     def test_parse_multiple_area_all_invalid(self):
         t = parse_todo_line("Task area:Work area:Health")
@@ -194,82 +190,165 @@ class TestParseTodoLine:
         raw = "Task area:work area:health"
         t = parse_todo_line(raw)
         formatted = format_line(t)
+        assert formatted == "Task area:health"
         t2 = parse_todo_line(formatted)
         assert t2.area == "health"
-        assert "area:work" in t2.description
+        assert "area:work" not in t2.description
+        assert t2.description == "Task"
 
     def test_round_trip_multiple_area_completed_last_wins(self):
         raw = "x 2026-07-11 2026-07-09 Fix printer +Home @office area:work area:health"
         t = parse_todo_line(raw)
         formatted = format_line(t)
+        assert formatted == "x 2026-07-11 2026-07-09 Fix printer +Home @office area:health"
         t2 = parse_todo_line(formatted)
         assert t2.area == "health"
-        assert "area:work" in t2.description
+        assert "area:work" not in t2.description
+        assert "Fix printer" in t2.description
 
     def test_parse_multiple_area_mixed_valid_invalid(self):
         t = parse_todo_line("Task area:Work area:health area:fitness")
-        # Last valid wins (fitness)
         assert t.area == "fitness"
         assert "area:Work" in t.description
-        assert "area:health" in t.description
+        assert "area:health" not in t.description
+        assert "area:fitness" not in t.description
 
     def test_parse_area_at_different_positions(self):
-        # area at start, middle, end
         t1 = parse_todo_line("area:work Task")
         assert t1.area == "work"
+        assert t1.description == "Task"
         t2 = parse_todo_line("Task area:work")
         assert t2.area == "work"
+        assert t2.description == "Task"
         t3 = parse_todo_line("Task +Home area:work @phone")
         assert t3.area == "work"
+        assert t3.description == "Task"
 
     def test_parse_area_mixed_with_other_tokens(self):
         t = parse_todo_line("area:work +Home @phone Task area:health due:2026-07-12")
         assert t.area == "health"
-        assert "area:work" in t.description
-        # Projects and contexts are extracted to their own fields, not in description
+        assert "area:work" not in t.description
         assert t.projects == ["+Home"]
         assert t.contexts == ["@phone"]
         assert t.due == dt.date(2026, 7, 12)
 
-    def test_format_line_preserves_area_token_order(self):
-        # format_line should preserve all area tokens in description
+    def test_format_line_keeps_only_canonical_area_token(self):
         raw = "Task area:work area:health area:fitness"
         t = parse_todo_line(raw)
         formatted = format_line(t)
+        assert formatted == "Task area:fitness"
         t2 = parse_todo_line(formatted)
-        # All area tokens preserved in description (in original order)
-        assert "area:work" in t2.description
-        assert "area:health" in t2.description
-        assert "area:fitness" in t2.description
-        # Last valid wins
         assert t2.area == "fitness"
+        assert t2.description == "Task"
 
     def test_parse_area_case_insensitive_key(self):
         t = parse_todo_line("Task AREA:work")
         assert t.area == "work"
+        assert t.description == "Task"
         t2 = parse_todo_line("Task Area:work")
         assert t2.area == "work"
+        assert t2.description == "Task"
 
     def test_round_trip_with_area(self):
         raw = "Task +Home @phone area:work due:2026-07-12"
         t = parse_todo_line(raw)
         formatted = format_line(t)
-        # format_line normalizes token order; verify parsed fields survive
+        assert formatted == "Task +Home @phone due:2026-07-12 area:work"
         t2 = parse_todo_line(formatted)
         assert t2.area == "work"
         assert t2.due == dt.date(2026, 7, 12)
         assert t2.projects == ["+Home"]
         assert t2.contexts == ["@phone"]
+        assert t2.description == "Task"
 
     def test_round_trip_completed_with_area(self):
         raw = "x 2026-07-11 2026-07-09 Fix printer +Home @office area:work"
         t = parse_todo_line(raw)
         formatted = format_line(t)
+        assert formatted == "x 2026-07-11 2026-07-09 Fix printer +Home @office area:work"
         t2 = parse_todo_line(formatted)
         assert t2.done is True
         assert t2.area == "work"
         assert t2.completed_date == dt.date(2026, 7, 11)
         assert t2.created_date == dt.date(2026, 7, 9)
+        assert t2.description == "Fix printer"
+
+    def test_area_round_trip_is_stable(self):
+        once = format_line(parse_todo_line("Task area:work"))
+        twice = format_line(parse_todo_line(once))
+        assert once == twice == "Task area:work"
+
+
+class TestTodoAttributes:
+    def test_parse_generic_attrs(self):
+        t = parse_todo_line("Task client:acme phase:build +Home @phone")
+        assert t.attrs == {"client": "acme", "phase": "build"}
+        assert t.description == "Task"
+        assert t.projects == ["+Home"]
+        assert t.contexts == ["@phone"]
+
+    def test_reserved_tokens_are_not_attrs(self):
+        t = parse_todo_line("Task due:2026-07-12 t:2026-07-13 rec:1w id:t1 links:expense:x")
+        assert t.attrs == {}
+
+    def test_time_and_url_stay_in_description(self):
+        t = parse_todo_line("Meeting at 14:30 see http://example.com")
+        assert t.attrs == {}
+        assert t.description == "Meeting at 14:30 see http://example.com"
+
+    def test_invalid_attr_stays_in_description(self):
+        t = parse_todo_line("Task phase:Build")
+        assert t.attrs == {}
+        assert t.description == "Task phase:Build"
+
+    def test_attr_key_is_case_insensitive(self):
+        t = parse_todo_line("Task CLIENT:acme")
+        assert t.attrs == {"client": "acme"}
+        assert t.description == "Task"
+
+    def test_last_valid_attr_wins(self):
+        t = parse_todo_line("Task phase:build phase:ship phase:Bad")
+        assert t.attrs == {"phase": "ship"}
+        assert t.description == "Task phase:Bad"
+
+    def test_round_trip_is_stable(self):
+        raw = "Task client:acme phase:build"
+        once = format_line(parse_todo_line(raw))
+        assert once == raw
+        assert format_line(parse_todo_line(once)) == once
+
+    def test_edit_attrs_and_clear(self, tmpdir):
+        path = _write_todo(tmpdir, ["Task client:acme phase:build"])
+        todos, _ = load_todos(path)
+        t = edit_todo(path, todos[0].line_no, {"attrs": {"phase": None, "owner": "sam"}})
+        assert t.attrs == {"client": "acme", "owner": "sam"}
+        assert "phase:" not in format_line(t)
+
+    def test_edit_attr_as_key_value(self, tmpdir):
+        path = _write_todo(tmpdir, ["Task"])
+        todos, _ = load_todos(path)
+        t = edit_todo(path, todos[0].line_no, {"client": "acme"})
+        assert t.attrs == {"client": "acme"}
+
+    def test_batch_edit_attrs_as_key_value(self, tmpdir):
+        path = _write_todo(tmpdir, ["Task 1", "Task 2"])
+        updated = batch_edit_todos(path, [1, 2], {"client": "acme"})
+        assert [t.attrs for t in updated] == [{"client": "acme"}, {"client": "acme"}]
+
+    def test_collect_attributes(self):
+        todos = [
+            parse_todo_line("One area:work phase:build"),
+            parse_todo_line("Two area:home phase:build"),
+        ]
+        assert ptos_todo.collect_todo_attributes(todos) == {
+            "area": ["home", "work"],
+            "phase": ["build"],
+        }
+
+    def test_filter_by_attrs(self):
+        todos = [parse_todo_line("One phase:build"), parse_todo_line("Two phase:ship")]
+        assert [t.description for t in filter_todos(todos, attrs={"phase": "build"})] == ["One"]
+        assert [t.description for t in filter_todos(todos, attrs={"phase": ["build", "ship"]})] == ["One", "Two"]
 
 
 class TestSafeParseTodoLine:
@@ -513,6 +592,21 @@ class TestEditTodo:
         t = edit_todo(path, line_no, {"description": "New description"})
         assert t.description == "New description"
 
+    def test_edit_area_sets_area_token(self, tmpdir):
+        path = _write_todo(tmpdir)
+        todos, _ = load_todos(path)
+        line_no = todos[0].line_no
+        t = edit_todo(path, line_no, {"area": "work"})
+        assert t.area == "work"
+        assert "area:work" in format_line(t)
+
+    def test_edit_area_clears_area_token(self, tmpdir):
+        path = _write_todo(tmpdir, lines=["Task area:work"])
+        todos, _ = load_todos(path)
+        t = edit_todo(path, todos[0].line_no, {"area": None})
+        assert t.area is None
+        assert "area:" not in format_line(t)
+
     def test_edit_nonexistent_raises(self, tmpdir):
         path = _write_todo(tmpdir)
         with pytest.raises(TodoParseError):
@@ -617,6 +711,24 @@ class TestBatchEditTodo:
         for t in reloaded:
             if t.line_no in line_nos:
                 assert t.contexts == ["@test"]
+
+    def test_batch_edit_area(self, tmpdir):
+        path = _write_todo(tmpdir)
+        todos, _ = load_todos(path)
+        line_nos = [t.line_no for t in todos[:2]]
+        batch_edit_todos(path, line_nos, {"area": "work"})
+        reloaded, _ = load_todos(path)
+        for t in reloaded:
+            if t.line_no in line_nos:
+                assert t.area == "work"
+
+    def test_batch_edit_area_clear(self, tmpdir):
+        path = _write_todo(tmpdir, lines=["One area:work", "Two area:work"])
+        todos, _ = load_todos(path)
+        line_nos = [t.line_no for t in todos]
+        batch_edit_todos(path, line_nos, {"area": None})
+        reloaded, _ = load_todos(path)
+        assert all(t.area is None for t in reloaded)
 
     def test_batch_edit_nonexistent_line_no_raises(self, tmpdir):
         path = _write_todo(tmpdir)

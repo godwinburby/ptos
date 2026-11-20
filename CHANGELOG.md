@@ -5,6 +5,47 @@ Format: `[version or date] — description`
 
 ---
 
+## 2026-11-20
+
+### Todo mobile navigation
+
+- **Bottom nav stays above page chrome** — the fixed bar now uses `z-index: 300`, between the floating add button and the more menu, with the stack documented next to the rule; desktop keeps the nav hidden and the main-area bottom padding unchanged.
+- **Quick edit restores the shell** — opening a table quick-edit modal adds `quick-edit-mode` to `body`, and Cancel, Close, backdrop click, Escape (in the parent or iframe), successful save navigation, `pagehide` and bfcache `pageshow` all remove it.
+
+### Todo area tokens
+
+- **Structured field only** — valid `area:<slug>` tokens set the todo's `area` but no longer remain in the description, so `format_line` emits exactly one canonical token and repeated parse/edit/save cycles are stable.
+- **Invalid tokens stay prose** — `area:Work` and `area:` remain description text without inventing an area; the last valid slug still wins.
+- **Tests updated** — parse/format and widget/page assertions now expect descriptions without valid area tokens, plus a stable round-trip pin.
+
+### Todo mobile rows
+
+- **Round checkboxes** — removed the 44px `min-height` that stretched 22px `.todo-check` controls into ovals; the visual stays round with a transparent 44px tap area and token-based contrast.
+- **Visible dark-theme checks** — unchecked controls use `var(--sub)` on `var(--bg)`, checked control colour uses `--text-on-accent`, and routine cards no longer fade the whole row for past/completed items.
+- **Actions wrap below the row** — mobile `.todo-actions` move to a full-width second line with 40px targets, duplicate rules removed from `todo.html`, and the Done section's stray `</div>` no longer pushes priority/body/actions outside `.todo-row`.
+- **Tests** — static pins cover the checkbox target/contrast, routine row fading, shared action CSS, Done-row structure, nav markup/stack, and quick-edit lifecycle.
+
+### Generic Todo attributes
+
+- **Any lowercase `key:value` token is structured** — Todo parsing stores arbitrary attributes on `Todo.attrs`, renders them once as `key:value` badges, and leaves invalid/reserved tokens in the description; `area:<slug>` remains a compatibility alias.
+- **Generic filters and editing** — the shell and Todo widget discover attribute values from saved tasks plus the schema's area options, filter with `attr_<key>=<value>` URLs and `attrs` view specs, and edit attributes via single-select chips in the shared modal; saved views round-trip them through TOML.
+- **Tests** — engine, service, widget, shell, modal, and JS pins cover attribute parsing, case-normalized filters, chip payloads, generic badges, and area back-compat.
+
+### Todo attribute discovery
+
+- **Schema fields stay out of the toolbar** — generic Todo attribute discovery now uses only `global_fields.area.options` plus attributes actually present in `todo.txt`, so record schema options no longer appear as filter selects or quick-pick chips.
+- **Regression tests** — service and page tests pin that schema-only fields stay hidden while in-use attributes and the area fallback remain visible.
+
+### Todo attribute filters
+
+- **Catalog values stay inactive** — the attribute catalog now supplies dropdown and quick-pick options only; it no longer seeds active filters, so the group bar defaults to "All area" and no comma-joined `area:work,home,...` chip appears.
+- **Active values render individually** — selected attributes produce one chip per value, and changing the area dropdown clears the legacy `area` filter with it; JS and page-state regressions pin the catalog/filter split.
+
+### Legacy Todo page removed
+
+- **One Todo surface** — `/todo` now always renders the shared page shell/widget Todo view; the old `web_templates/todo.html` page and its duplicate markup/scripts are gone.
+- **Tests and baselines retargeted** — page, data-changed, routines, node, and inline-ratchet checks now read the shared shell/widget assets instead of the deleted template.
+
 ## 2026-11-14
 
 ### Areas shortcut is G A again
