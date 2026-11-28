@@ -313,7 +313,16 @@ class TestBottomNav:
             assert 'href="' + href + '"' in base
             assert "<span>" + label + "</span>" in base
         assert 'id="more-btn"' in base
-        assert "display: flex; z-index: 300" in css
+        main_start = css.index("    .main {")
+        main_block = css[main_start:css.index("    /* ── Bottom nav ── */", main_start)]
+        assert "flex: 1;" in main_block
+        assert "min-height: 0;" in main_block
+        assert "overflow-y: auto;" in main_block
+        nav_start = css.index("    .bottom-nav {")
+        nav_block = css[nav_start:css.index("    .nav-item {", nav_start)]
+        assert "position: sticky;" in nav_block
+        assert "bottom: 0;" in nav_block
+        assert "display: flex; z-index: 300" in nav_block
         assert "calc(var(--nav-h) + var(--safe-b) + 8px)" in css
         desktop = css[css.index("@media (min-width: 768px)"):]
         assert ".bottom-nav { display: none; }" in desktop

@@ -12,6 +12,12 @@ Format: `[version or date] — description`
 - **Range groups work again** — `get_group()` now scans records for explicit `from_date`/`to_date` windows as well as named time codes, so Browse grouped by month/day/year over a date range renders rows instead of an `UnboundLocalError`.
 - **Regression test** — `/browse/run` pins a type-filtered `2026-04-01`–`2026-11-28` range grouped by month.
 
+### Todo mobile navigation layout
+
+- **Bottom nav stays pinned to the viewport** — the mobile bar is sticky instead of fixed, so a long Todo list no longer pushes it below the visible area.
+- **Scroll container stays bounded** — `.main` gets `min-height: 0` so its flex item scrolls internally instead of stretching the page height.
+- **Regression test** — static pins cover the sticky bar and bounded scroll area.
+
 ## 2026-11-20
 
 ### Todo mobile navigation
