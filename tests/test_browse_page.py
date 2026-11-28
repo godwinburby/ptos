@@ -7,6 +7,7 @@ import os
 
 import pytest
 
+import ptos
 from ptos_web import app
 
 
@@ -77,6 +78,24 @@ class TestBrowseRunPost:
         d = r.get_json()
         assert d["ok"] is True
         assert d["data"]["kind"] == "group"
+
+    def test_group_path_with_date_range(self, client):
+        for date in ("2026-04-15", "2026-11-20"):
+            ptos.append_record(ptos.build_record_line(date, {"type": "fitting"}))
+        ptos._invalidate_all()
+        r = client.post("/browse/run", json={
+            "time": "range",
+            "from_date": "2026-04-01",
+            "to_date": "2026-11-28",
+            "where": ["type=fitting"],
+            "group": "month",
+        })
+        assert r.status_code == 200
+        d = r.get_json()
+        assert d["ok"] is True, d.get("error")
+        assert d["data"]["kind"] == "group"
+        assert [row["key"] for row in d["data"]["rows"]] == ["2026-04", "2026-11"]
+        assert d["data"]["grand_count"] == 2
 
     def test_expr_where_combination(self, client):
         r = client.post("/browse/run", json={"time": "tm", "expr": "type=expense", "where": ["tag=food"]})

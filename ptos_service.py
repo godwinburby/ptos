@@ -1322,9 +1322,9 @@ def get_group(filters, time="tm", group_fields=None,
         else:
             start, end = _resolve_time(time)
             time_label = ptos._TIME_ALIASES.get(time, time)
-            raw, total = ptos.scan_records(start, end, filters, None,
-                                           from_file=from_file, sum_field=sum_field,
-                                           include_demo=True)
+        raw, total = ptos.scan_records(start, end, filters, None,
+                                       from_file=from_file, sum_field=sum_field,
+                                       include_demo=True)
     except PTOSError:
         raise
     except Exception as e:

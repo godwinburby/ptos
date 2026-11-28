@@ -5,6 +5,13 @@ Format: `[version or date] — description`
 
 ---
 
+## 2026-11-28
+
+### Browse date-range groups
+
+- **Range groups work again** — `get_group()` now scans records for explicit `from_date`/`to_date` windows as well as named time codes, so Browse grouped by month/day/year over a date range renders rows instead of an `UnboundLocalError`.
+- **Regression test** — `/browse/run` pins a type-filtered `2026-04-01`–`2026-11-28` range grouped by month.
+
 ## 2026-11-20
 
 ### Todo mobile navigation
