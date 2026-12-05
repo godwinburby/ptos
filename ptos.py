@@ -137,13 +137,18 @@ def get_log_files():
 
 
 def find_sync_conflicts():
-    """Scan records/, todo/, journal/, notes/ for sync conflict files.
-    Detects any file with 'conflict' in the name (case-insensitive),
-    excluding .trashed-* prefix files and .stversions/ directories.
-    Works with any sync tool (Syncthing, Nextcloud, etc.).
+    """Scan records/, todo/, journal/, notes/ for sync conflict siblings.
+
+    Pass A flags files with 'conflict' in the name (Syncthing, Nextcloud,
+    rclone, any generic name) and keeps their parsed metadata. Pass B adds
+    generic same-folder/same-extension pairs whose name is another file's
+    name plus decoration (device name, timestamp, 'conflicted copy', ...),
+    so OneDrive-style `2026-DESKTOP-ABC123.log` is caught without a vendor
+    list. .trashed-* prefix files and .stversions/ directories are skipped.
     Returns list of dicts with keys: original_path, conflict_path,
     file_type (records|todo|done|notes|journal), device, detected_at."""
     results = []
+    seen = {}
     dirs_to_scan = [
         (RECORDS_DIR, "records", {".log"}),
         (TODO_DIR, "todo", {".txt"}),
@@ -155,6 +160,7 @@ def find_sync_conflicts():
             continue
         for root, dirs, files in os.walk(scan_dir):
             dirs[:] = [d for d in dirs if d != ".stversions"]
+
             for fname in files:
                 if "conflict" not in fname.lower():
                     continue
@@ -165,21 +171,26 @@ def find_sync_conflicts():
                 is_conflict_ext = ext.startswith(".conflict") and ext[9:].isdigit()
                 if ext not in extensions and not is_conflict_ext:
                     continue
-                fpath = os.path.join(root, fname)
-                rel = os.path.relpath(fpath, BASE_DIR).replace("\\", "/")
                 # derive the original filename by stripping the conflict pattern
-                orig_name = _strip_conflict_suffix(fname)
-                orig_path = os.path.relpath(
-                    os.path.join(root, orig_name), BASE_DIR
-                ).replace("\\", "/")
-                device, detected = _parse_conflict_meta(fname)
-                results.append({
-                    "original_path": orig_path,
-                    "conflict_path": rel,
-                    "file_type": _classify_conflict(file_type, fname),
-                    "device": device,
-                    "detected_at": detected,
-                })
+                entry = _conflict_entry(
+                    root, file_type, _strip_conflict_suffix(fname), fname)
+                if entry["conflict_path"] in seen:
+                    continue
+                seen[entry["conflict_path"]] = len(results)
+                results.append(entry)
+
+            for orig_name, conf_name in _pair_similar_siblings(files, extensions):
+                entry = _conflict_entry(root, file_type, orig_name, conf_name)
+                idx = seen.get(entry["conflict_path"])
+                if idx is not None:
+                    # Pass A can only recover itself for a recognised word
+                    # without a known pattern (e.g. "todo (conflicted copy)");
+                    # replace that useless self-pair with the real sibling.
+                    if results[idx]["original_path"] == entry["conflict_path"]:
+                        results[idx] = entry
+                    continue
+                seen[entry["conflict_path"]] = len(results)
+                results.append(entry)
     return results
 
 
@@ -236,6 +247,122 @@ def _classify_conflict(file_type, fname):
     if file_type == "todo" and fname.startswith("done"):
         return "done"
     return file_type
+
+
+def _conflict_entry(root, file_type, original_name, conflict_name):
+    """Build the public conflict dict for one original/conflict pair."""
+    def rel(name):
+        return os.path.relpath(
+            os.path.join(root, name), BASE_DIR
+        ).replace("\\", "/")
+    device, detected = _parse_conflict_meta(conflict_name)
+    return {
+        "original_path": rel(original_name),
+        "conflict_path": rel(conflict_name),
+        "file_type": _classify_conflict(file_type, conflict_name),
+        "device": device,
+        "detected_at": detected,
+    }
+
+
+_CONFLICT_SEPARATORS = frozenset("-_. (")
+_SAFE_CONFLICT_SUFFIXES = frozenset({
+    "summary", "archive", "backup", "bak", "old", "draft", "copy",
+})
+
+
+def _name_parts(fname):
+    """Logical (stem, extension) used for same-directory conflict grouping.
+
+    rclone's `2026.log.conflict1` reports the original stem and `.log`
+    extension so it groups with `2026.log`."""
+    base, ext = os.path.splitext(fname)
+    if ext.lower().startswith(".conflict") and ext[9:].isdigit():
+        base, ext = os.path.splitext(base)
+    return base, ext.lower()
+
+
+def _decoration_noise(canonical_stem, candidate_stem):
+    """The decoration `candidate_stem` adds to `canonical_stem`, or None.
+
+    `2026-DESKTOP-X` against `2026` → `-DESKTOP-X`. Requires a separator
+    and a non-empty remainder."""
+    if candidate_stem == canonical_stem:
+        return None
+    if not candidate_stem.startswith(canonical_stem):
+        return None
+    noise = candidate_stem[len(canonical_stem):]
+    if not noise or noise[0] not in _CONFLICT_SEPARATORS:
+        return None
+    return noise
+
+
+def _is_safe_suffix(noise):
+    """True when decoration starts with an intentional-name word.
+
+    `Home (backup 2026-11-03 2240)` is a backup, not a conflict, even
+    though a date follows. `conflicted copy` is not safe."""
+    head = noise.lstrip("-_ .(")
+    word = re.split(r"[\s()_.\-]+", head, maxsplit=1)[0].lower()
+    return word in _SAFE_CONFLICT_SUFFIXES
+
+
+def _has_conflict_signal(noise):
+    """Structural decoration check — no vendor names.
+
+    True when the decoration says conflict/copy, carries a date/time, or
+    looks like a machine name (6+ chars with a digit or uppercase letter,
+    e.g. `DESKTOP-ABC123`)."""
+    low = noise.lower()
+    if "conflict" in low or "copy" in low:
+        return True
+    if re.search(r"\d{4}-\d{2}-\d{2}|\d{8}", noise):
+        return True
+    for token in re.split(r"[\s()]+", noise):
+        token = token.strip("-_ .")
+        if len(token) < 6 or not re.fullmatch(r"[A-Za-z0-9-]+", token):
+            continue
+        if any(ch.isdigit() for ch in token) or any(ch.isupper() for ch in token):
+            return True
+    return False
+
+
+def _pair_similar_siblings(files, extensions):
+    """(original_name, conflict_name) sibling pairs in one directory.
+
+    For each file, walk its separators from the longest prefix to the
+    shortest and pair with the first real file that its name extends with
+    a conflict-looking decoration. Same directory and logical extension
+    only; `.trashed-*` files are skipped."""
+    entries = []
+    for fname in files:
+        if fname.startswith(".trashed-"):
+            continue
+        stem, ext = _name_parts(fname)
+        if ext in extensions:
+            entries.append((stem, fname))
+    names_by_stem = {}
+    for stem, fname in entries:
+        # Prefer the shortest name when two files share a logical stem
+        # (e.g. `2026.log` over `2026.log.conflict1`).
+        existing = names_by_stem.get(stem)
+        if existing is None or len(fname) < len(existing):
+            names_by_stem[stem] = fname
+    pairs = []
+    for stem, fname in entries:
+        for i in range(len(stem) - 1, 0, -1):
+            if stem[i] not in _CONFLICT_SEPARATORS:
+                continue
+            prefix = stem[:i]
+            if prefix not in names_by_stem:
+                continue
+            noise = _decoration_noise(prefix, stem)
+            if not noise or _is_safe_suffix(noise):
+                continue
+            if _has_conflict_signal(noise):
+                pairs.append((names_by_stem[prefix], fname))
+                break
+    return pairs
 
 
 def _record_id_of(line):

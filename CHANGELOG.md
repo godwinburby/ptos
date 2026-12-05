@@ -7,6 +7,13 @@ Format: `[version or date] — description`
 
 ## 2026-12-05
 
+### Generic sync conflict detection
+
+- **OneDrive-style siblings are detected** — `find_sync_conflicts()` gained a second pass (`_pair_similar_siblings`) that pairs a same-folder, same-extension file with the file whose name it extends with a conflict-looking decoration, so `2026-DESKTOP-ABC123.log` beside `2026.log` is caught without a vendor list. Pass A (`"conflict" in name`) still runs first and keeps its parsed device/timestamp metadata.
+- **False positives guarded** — a decoration must contain `conflict`/`copy`, a date, or a machine-name token (6+ chars with a digit or uppercase); decorations beginning with an intentional-name word (`summary`, `archive`, `backup`, `bak`, `old`, `draft`, bare `copy`) never pair, so `Home (backup 2026-11-03 2240).md` stays a backup and `meeting-minutes.md` is not a conflict.
+- **Real canonical required, no duplicates** — a sibling only counts when the original still exists; results dedupe by `conflict_path`, and a Pass A self-pair (e.g. `todo (conflicted copy).txt`) is replaced by the real canonical from Pass B. `.trashed-*` files and `.stversions/` directories remain excluded.
+- **Tests** — `tests/test_sync_conflicts.py` covers the helpers, spec acceptance cases, and the backup/lowercase-suffix negatives.
+
 ### Launcher setup parity (Windows, Linux, Termux)
 
 - **Windows dependency probe no longer kills the launcher** — `run_ptos.ps1` ran `import flask, tomli_w` with `2>$null` under `$ErrorActionPreference = "Stop"`; Windows PowerShell 5.1 turns redirected native stderr into a terminating `NativeCommandError`, so the expected `ModuleNotFoundError` on a fresh machine aborted the script before the pip install block ever ran (no flask, no tomli-w). A new `Invoke-Quiet` helper (scoped `Continue`, restored in `finally`) wraps every intentionally failing probe: both `Test-PythonLauncher` calls, `Test-PtosDeps`, `--sync-check`, and the winget/ensurepip runs.

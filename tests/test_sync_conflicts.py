@@ -3,7 +3,9 @@ import pytest
 import ptos
 from ptos import (find_sync_conflicts, diff_records_conflict,
                   diff_todos_conflict, _strip_conflict_suffix,
-                  _parse_conflict_meta, _classify_conflict)
+                  _parse_conflict_meta, _classify_conflict,
+                  _name_parts, _decoration_noise, _is_safe_suffix,
+                  _has_conflict_signal, _pair_similar_siblings)
 
 
 class TestStripConflictSuffix:
@@ -57,6 +59,107 @@ class TestClassifyConflict:
 
     def test_records(self):
         assert _classify_conflict("records", "2026.sync-conflict-20260911.log") == "records"
+
+
+class TestNameParts:
+    def test_normal(self):
+        assert _name_parts("2026.log") == ("2026", ".log")
+
+    def test_rclone_logical_extension(self):
+        assert _name_parts("2026.log.conflict1") == ("2026", ".log")
+
+    def test_uppercase_extension(self):
+        assert _name_parts("todo.TXT") == ("todo", ".txt")
+
+
+class TestDecorationNoise:
+    def test_onedrive(self):
+        assert _decoration_noise(
+            "2026", "2026-DESKTOP-ABC123") == "-DESKTOP-ABC123"
+
+    def test_space_before_parenthesis(self):
+        assert _decoration_noise(
+            "Home", "Home (backup 2026-11-03 2240)") == \
+            " (backup 2026-11-03 2240)"
+
+    def test_identical_stem(self):
+        assert _decoration_noise("2026", "2026") is None
+
+    def test_not_a_prefix(self):
+        assert _decoration_noise("2026", "2025") is None
+
+    def test_needs_separator(self):
+        assert _decoration_noise("2026", "2026backup") is None
+
+
+class TestSafeSuffix:
+    @pytest.mark.parametrize("noise", [
+        "-summary", "-archive", "-backup", "-bak", "-old", "-draft", "-copy",
+        " (backup 2026-11-03 2240)", " (copy)", "_summary_2026",
+    ])
+    def test_safe(self, noise):
+        assert _is_safe_suffix(noise)
+
+    @pytest.mark.parametrize("noise", [
+        "-DESKTOP-ABC123", " (conflicted copy)",
+        ".sync-conflict-20261203-120000-ABCDEFG", "-2026-12-03",
+    ])
+    def test_not_safe(self, noise):
+        assert not _is_safe_suffix(noise)
+
+
+class TestConflictSignal:
+    @pytest.mark.parametrize("noise", [
+        "-DESKTOP-ABC123", "-LAPTOP", " (conflicted copy)",
+        ".sync-conflict-20261203-120000-ABCDEFG", "-2026-12-03", "-20261203",
+    ])
+    def test_signals(self, noise):
+        assert _has_conflict_signal(noise)
+
+    @pytest.mark.parametrize("noise", [
+        "-summary", "-notes", "-report", " (1)", "-2025", "-laptop",
+    ])
+    def test_non_signals(self, noise):
+        assert not _has_conflict_signal(noise)
+
+
+class TestPairSimilarSiblings:
+    def test_pairs_onedrive(self):
+        assert _pair_similar_siblings(
+            ["2026.log", "2026-DESKTOP-ABC123.log"], {".log"}) == [
+            ("2026.log", "2026-DESKTOP-ABC123.log")]
+
+    def test_ignores_safe_suffix(self):
+        assert _pair_similar_siblings(
+            ["2026.log", "2026-summary.log"], {".log"}) == []
+
+    def test_ignores_lowercase_word_suffix(self):
+        assert _pair_similar_siblings(
+            ["meeting.md", "meeting-minutes.md"], {".md"}) == []
+
+    def test_no_canonical(self):
+        assert _pair_similar_siblings(
+            ["2026-DESKTOP-ABC123.log"], {".log"}) == []
+
+    def test_wrong_extension(self):
+        assert _pair_similar_siblings(
+            ["2026.log", "2026-DESKTOP.toml"], {".log"}) == []
+
+    def test_prefers_most_specific_canonical(self):
+        assert _pair_similar_siblings(
+            ["2026-12-05.md", "2026-12-05-DESKTOP-XYZ.md", "2026.md"],
+            {".md"}) == [("2026-12-05.md", "2026-12-05-DESKTOP-XYZ.md")]
+
+    def test_skips_trashed(self):
+        assert _pair_similar_siblings(
+            ["2026.log", ".trashed-123-2026-DESKTOP.log"], {".log"}) == []
+
+    def test_prefers_plain_file_when_stems_collide(self):
+        # rclone's `2026.log.conflict1` shares the logical stem `2026`;
+        # another sibling must pair with `2026.log`, not the conflict file.
+        assert _pair_similar_siblings(
+            ["2026.log", "2026.log.conflict1", "2026 (conflicted copy).log"],
+            {".log"}) == [("2026.log", "2026 (conflicted copy).log")]
 
 
 class TestFindSyncConflicts:
@@ -152,6 +255,130 @@ class TestFindSyncConflicts:
         conflicts = find_sync_conflicts()
         assert len(conflicts) == 1
         assert conflicts[0]["file_type"] == "notes"
+
+    def test_detects_onedrive_style_record_conflict(self):
+        records_dir = ptos.RECORDS_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        with open(os.path.join(records_dir, "2026.log"), "w") as f:
+            f.write("2026-01-01 type=expense amount=10\n")
+        with open(os.path.join(records_dir,
+                 "2026-DESKTOP-ABC123.log"), "w") as f:
+            f.write("2026-01-02 type=income amount=20\n")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 1
+        c = conflicts[0]
+        assert c["original_path"].endswith("records/2026.log")
+        assert c["conflict_path"].endswith("records/2026-DESKTOP-ABC123.log")
+        assert c["file_type"] == "records"
+        assert c["device"] is None
+        assert c["detected_at"] is None
+
+    def test_detects_journal_onedrive_style_conflict(self):
+        journal_dir = ptos.JOURNAL_DIR
+        os.makedirs(journal_dir, exist_ok=True)
+        with open(os.path.join(journal_dir, "2026-12-05.md"), "w") as f:
+            f.write("today\n")
+        with open(os.path.join(journal_dir,
+                 "2026-12-05-DESKTOP-ABC123.md"), "w") as f:
+            f.write("today again\n")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 1
+        assert conflicts[0]["original_path"].endswith(
+            "journal/2026-12-05.md")
+        assert conflicts[0]["file_type"] == "journal"
+
+    def test_detects_conflicted_copy_todo(self):
+        todo_dir = ptos.TODO_DIR
+        os.makedirs(todo_dir, exist_ok=True)
+        with open(os.path.join(todo_dir, "todo.txt"), "w") as f:
+            f.write("(A) Buy milk\n")
+        with open(os.path.join(todo_dir,
+                 "todo (conflicted copy).txt"), "w") as f:
+            f.write("(B) Buy eggs\n")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 1
+        assert conflicts[0]["original_path"].endswith("todo/todo.txt")
+        assert conflicts[0]["file_type"] == "todo"
+
+    def test_generic_conflict_word_recovers_real_original(self):
+        records_dir = ptos.RECORDS_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        with open(os.path.join(records_dir, "2026.log"), "w") as f:
+            f.write("")
+        with open(os.path.join(records_dir,
+                 "2026-conflict copy.log"), "w") as f:
+            f.write("")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 1
+        assert conflicts[0]["original_path"].endswith("records/2026.log")
+        assert conflicts[0]["conflict_path"].endswith(
+            "records/2026-conflict copy.log")
+
+    def test_no_duplicate_when_both_passes_match_one_file(self):
+        records_dir = ptos.RECORDS_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        for name in ("2026.log",
+                     "2026.sync-conflict-20261203-120000-ABCDEFG.log",
+                     "2026-DESKTOP-ABC123.log"):
+            with open(os.path.join(records_dir, name), "w") as f:
+                f.write("")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 2
+        assert len({c["conflict_path"] for c in conflicts}) == 2
+        by_path = {c["conflict_path"]: c for c in conflicts}
+        syncthing = by_path["records/2026.sync-conflict-20261203-120000-ABCDEFG.log"]
+        assert syncthing["device"] == "ABCDEFG"
+        assert syncthing["original_path"] == "records/2026.log"
+
+    def test_safe_suffix_is_not_a_conflict(self):
+        records_dir = ptos.RECORDS_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        for name in ("2026.log", "2026-summary.log"):
+            with open(os.path.join(records_dir, name), "w") as f:
+                f.write("")
+        assert find_sync_conflicts() == []
+
+    def test_backup_note_with_date_is_not_a_conflict(self):
+        notes_dir = ptos.NOTES_DIR
+        os.makedirs(notes_dir, exist_ok=True)
+        for name in ("Home.md", "Home (backup 2026-11-03 2240).md"):
+            with open(os.path.join(notes_dir, name), "w") as f:
+                f.write("# Home\n")
+        assert find_sync_conflicts() == []
+
+    def test_lowercase_word_suffix_is_not_a_conflict(self):
+        notes_dir = ptos.NOTES_DIR
+        os.makedirs(notes_dir, exist_ok=True)
+        for name in ("meeting.md", "meeting-minutes.md"):
+            with open(os.path.join(notes_dir, name), "w") as f:
+                f.write("# Meeting\n")
+        assert find_sync_conflicts() == []
+
+    def test_onedrive_style_alone_is_not_a_conflict(self):
+        records_dir = ptos.RECORDS_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        with open(os.path.join(records_dir, "2026-DESKTOP-X.log"), "w") as f:
+            f.write("")
+        assert find_sync_conflicts() == []
+
+    def test_different_folder_is_not_a_pair(self):
+        records_dir = ptos.RECORDS_DIR
+        sub = os.path.join(records_dir, "other")
+        os.makedirs(sub, exist_ok=True)
+        with open(os.path.join(records_dir, "2026.log"), "w") as f:
+            f.write("")
+        with open(os.path.join(sub, "2026-DESKTOP-X.log"), "w") as f:
+            f.write("")
+        assert find_sync_conflicts() == []
+
+    def test_wrong_extension_is_not_a_pair(self):
+        records_dir = ptos.RECORDS_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        with open(os.path.join(records_dir, "2026.log"), "w") as f:
+            f.write("")
+        with open(os.path.join(records_dir, "2026-DESKTOP.toml"), "w") as f:
+            f.write("")
+        assert find_sync_conflicts() == []
 
 
 class TestDiffRecordsConflict:
