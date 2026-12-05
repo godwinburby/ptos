@@ -146,7 +146,7 @@ class TestHousekeepingLogic:
         assert len(due) == 0
 
     def test_threshold_todo_hidden(self):
-        self._write_todo("future task due:2026-07-20 t:2026-12-01")
+        self._write_todo("future task due:2026-07-20 t:2099-01-01")
         todos, _ = todo_mod.load_todos(ptos.TODO_PATH)
         due = todo_mod.get_due_todos(todos, lookahead_days=1)
         assert len(due) == 0
