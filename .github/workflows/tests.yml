@@ -29,6 +29,17 @@ jobs:
             exit 1
           fi
 
+      - name: Windows scripts must check out as CRLF
+        run: |
+          bad=$(git ls-files --eol -- '*.ps1' '*.bat' '*.cmd' | grep -v 'w/crlf' || true)
+          if [ -n "$bad" ]; then
+            echo "$bad"
+            echo ""
+            echo "Windows scripts must be checked out with CRLF endings."
+            echo "Check the *.ps1/*.bat/*.cmd rules in .gitattributes; see docs/specs/ptos-line-endings-spec.md."
+            exit 1
+          fi
+
   changelog:
     name: CHANGELOG check
     runs-on: ubuntu-latest

@@ -87,6 +87,7 @@ hidden/detached window may misreport — use the whole-suite command.
 - **Write files with LF endings.** Never convert a file's line endings as a side effect of an edit (this repo is edited from Windows IDEs/agents that default to CRLF).
 - `.gitattributes` (`* text=auto eol=lf`; `.bat`/`.cmd`/`.ps1` stay CRLF in the working tree) normalizes on stage, `.editorconfig` and `.vscode/settings.json` set the editor default, and CI's `line-endings` job rejects a CRLF/mixed file in the index. See `docs/specs/ptos-line-endings-spec.md`.
 - **Before committing, compare `git diff --stat` with `git diff --stat --ignore-space-at-eol`.** If they differ materially, stop and fix the endings rather than committing whole-file churn.
+- **A `.ps1`/`.bat`/`.cmd` showing as modified with an empty `git diff` is stale stat data, not a content change** — the index cached the CRLF checkout size while a tool wrote the LF form. `git restore <file>` (or `git update-index --refresh`) clears it; never `git add` it into an unrelated commit. `.vscode/settings.json` overrides `files.eol` back to CRLF for `[powershell]`/`[bat]`, and CI's `line-endings` job asserts both the LF index and the CRLF checkout for Windows scripts (`tests/test_line_endings.py` pins all of it).
 - **Prefer targeted edits over whole-file rewrites.**
 
 ### File naming
