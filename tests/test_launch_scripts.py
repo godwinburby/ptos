@@ -3,14 +3,17 @@ launcher behaviour that was fixed (see SPEC-ptos-hardening Phase 3) by
 asserting on the script text, and syntax-check them with bash where available.
 """
 import os
+import re
 import shutil
 import subprocess
+import sys
 
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "run_ptos_android.sh")
 LINUX = os.path.join(ROOT, "run_ptos_linux.sh")
+BAT = os.path.join(ROOT, "run_ptos.bat")
 
 requires_bash = pytest.mark.skipif(shutil.which("bash") is None,
                                    reason="bash not available")
@@ -19,6 +22,18 @@ requires_bash = pytest.mark.skipif(shutil.which("bash") is None,
 def _read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+def _extract_function(text, name):
+    match = re.search(r"(?ms)^function " + re.escape(name) + r"\b.*?^}", text)
+    assert match, "function %s not found in run_ptos.ps1" % name
+    return match.group(0)
+
+
+def _ps_exe():
+    if sys.platform != "win32":
+        return None
+    return shutil.which("powershell") or shutil.which("pwsh")
 
 
 class TestScriptSyntax:
@@ -65,6 +80,31 @@ class TestAndroidLauncher:
 
     def test_force_pip_env_is_honored(self):
         assert "PTOS_FORCE_PIP" in self.text
+
+    def test_git_is_installed_before_the_clone(self):
+        assert "pkg install -y git" in self.text
+        assert self.text.index("pkg install -y git") < self.text.index("git clone")
+        assert "Install it manually:  pkg install git" in self.text
+
+    def test_clone_failure_is_fatal(self):
+        assert "if ! git clone" in self.text
+        assert "Could not clone PTOS from GitHub" in self.text
+
+    def test_init_failure_is_fatal(self):
+        assert "if ! python ptos.py --init" in self.text
+        assert "ERROR: ptos --init failed." in self.text
+
+    def test_pip_bootstrap_fallback(self):
+        assert "python -m ensurepip --upgrade" in self.text
+
+    def test_first_run_installs_deps_unconditionally(self):
+        assert 'FRESH_INSTALL=1' in self.text
+        assert '[ "$FRESH_INSTALL" = "1" ]' in self.text
+
+    def test_update_check_precedes_dependencies_and_init(self):
+        update = self.text.index("Checking for updates...")
+        assert update < self.text.index("Install runtime dependencies")
+        assert update < self.text.index("Initialising PTOS")
 
     def test_widget_shortcut_wrapper(self):
         assert ".shortcuts/run_ptos.sh" in self.text
@@ -136,6 +176,36 @@ class TestLinuxLauncher:
 
     def test_force_pip_env_is_honored(self):
         assert "PTOS_FORCE_PIP" in self.text
+
+    def test_git_is_installed_before_the_clone(self):
+        assert "Git not found. Installing..." in self.text
+        assert self.text.index("command -v git") < self.text.index("git clone")
+        assert "Install it manually, e.g.:  sudo apt install git" in self.text
+
+    def test_clone_failure_is_fatal(self):
+        assert "if ! git clone" in self.text
+        assert "Could not clone PTOS from GitHub" in self.text
+
+    def test_init_failure_is_fatal(self):
+        assert "if ! $PYTHON ptos.py --init" in self.text
+        assert "ERROR: ptos --init failed." in self.text
+
+    def test_break_system_packages_only_when_supported(self):
+        assert "pip install --help" in self.text
+        assert 'PIP_EXTRA=" --break-system-packages"' in self.text
+        assert "--break-system-packages --quiet" not in self.text
+
+    def test_pip_bootstrap_fallback(self):
+        assert '$PYTHON -m ensurepip --upgrade' in self.text
+
+    def test_first_run_installs_deps_unconditionally(self):
+        assert "FRESH_INSTALL=1" in self.text
+        assert '[ "$FRESH_INSTALL" = "1" ]' in self.text
+
+    def test_update_check_precedes_dependencies_and_init(self):
+        update = self.text.index("Checking for updates...")
+        assert update < self.text.index("Install runtime dependencies")
+        assert update < self.text.index("Initialising PTOS")
 
     def test_no_hardcoded_port(self):
         assert "localhost:5000" not in self.text
@@ -215,7 +285,8 @@ class TestWindowsLauncher:
         assert "winget install -e --id Python.Python.3.13" in self.text
 
     def test_dependency_gate_covers_flask_and_tomli_w(self):
-        assert "import flask, tomli_w" in self.text
+        assert 'import $Modules' in self.text
+        assert '[string]$Modules = "flask, tomli_w"' in self.text
         assert 'import flask" 2>$null' not in self.text
 
     def test_dependency_failure_is_fatal(self):
@@ -231,6 +302,102 @@ class TestWindowsLauncher:
         gate = self.text.index("PTOS dependencies are missing (flask / tomli-w).")
         assert gate < launch
 
+    def test_redirected_probes_run_through_invoke_quiet(self):
+        """PS 5.1 turns redirected native stderr into a terminating error under
+        $ErrorActionPreference = "Stop". Every call that expects to fail must be
+        wrapped, or the launcher dies before its recovery code runs."""
+        assert "function Invoke-Quiet" in self.text
+        assert '$ErrorActionPreference = "Continue"' in self.text
+        sites = []
+        in_git_block = False
+        for line in self.text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("$prevEap = $ErrorActionPreference"):
+                in_git_block = True
+            elif stripped.startswith("$ErrorActionPreference = $prevEap"):
+                in_git_block = False
+                continue
+            if stripped.startswith("#"):
+                continue
+            if "2>$null" in stripped or "2>&1" in stripped:
+                sites.append((stripped, in_git_block or "Invoke-Quiet" in stripped))
+        assert len(sites) >= 6
+        for line, guarded in sites:
+            assert guarded, line
+
+    def test_first_run_installs_deps_unconditionally(self):
+        assert "$freshInstall = -not (Test-Path $configDir)" in self.text
+        assert "if ($forcePip -or $freshInstall -or -not (Test-PtosDeps $pythonExe))" in self.text
+
+    def test_pip_bootstrap_fallback(self):
+        assert "function Test-Pip" in self.text
+        assert "-m ensurepip --upgrade" in self.text
+
+    def test_git_known_location_fallback(self):
+        assert "function Add-GitFromKnownLocations" in self.text
+        assert 'Join-Path $env:ProgramFiles "Git\\cmd"' in self.text
+        assert 'Join-Path $env:LocalAppData "Programs\\Git\\cmd"' in self.text
+
+    def test_update_check_precedes_dependencies_and_init(self):
+        update = self.text.index("Checking for updates...")
+        assert update < self.text.index("Install runtime dependencies")
+        assert update < self.text.index("Initialising PTOS")
+
+    def test_dependency_probe_does_not_abort_launcher(self, tmp_path):
+        ps = _ps_exe()
+        if ps is None:
+            pytest.skip("powershell not available")
+        funcs = "\n".join([
+            _extract_function(self.text, "Invoke-Quiet"),
+            _extract_function(self.text, "Test-PtosDeps"),
+        ])
+        script = tmp_path / "probe.ps1"
+        script.write_text(
+            '$ErrorActionPreference = "Stop"\n'
+            + funcs
+            + "\n$exe = '" + sys.executable.replace("'", "''") + "'\n"
+            + "if (Test-PtosDeps $exe 'ptos_module_that_does_not_exist_xyz') {\n"
+            + "    Write-Output 'UNEXPECTED-TRUE'\n"
+            + "} else {\n"
+            + "    Write-Output 'PROBE-SURVIVED'\n"
+            + "}\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+            capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "PROBE-SURVIVED" in result.stdout
+
+    def test_python_launcher_probe_does_not_abort_launcher(self, tmp_path):
+        ps = _ps_exe()
+        if ps is None:
+            pytest.skip("powershell not available")
+        cmd = tmp_path / "fail_probe.cmd"
+        cmd.write_bytes(b"@echo off\r\necho probe boom 1>&2\r\nexit /b 1\r\n")
+        funcs = "\n".join([
+            _extract_function(self.text, "Invoke-Quiet"),
+            _extract_function(self.text, "Test-PythonLauncher"),
+        ])
+        script = tmp_path / "launcher.ps1"
+        script.write_text(
+            '$ErrorActionPreference = "Stop"\n'
+            + funcs
+            + "\n$launcher = '" + str(cmd).replace("'", "''") + "'\n"
+            + "$exe = Test-PythonLauncher @($launcher)\n"
+            + "if ($exe) {\n"
+            + "    Write-Output 'UNEXPECTED-TRUE'\n"
+            + "} else {\n"
+            + "    Write-Output 'LAUNCHER-PROBE-SURVIVED'\n"
+            + "}\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+            capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "LAUNCHER-PROBE-SURVIVED" in result.stdout
+
     def test_ps1_parses(self):
         ps = shutil.which("powershell") or shutil.which("pwsh")
         if ps is None:
@@ -245,3 +412,25 @@ class TestWindowsLauncher:
         result = subprocess.run([ps, "-NoProfile", "-Command", script],
                                 capture_output=True, text=True)
         assert result.returncode == 0, result.stdout + result.stderr
+
+
+class TestBatLauncher:
+    @pytest.fixture(autouse=True)
+    def _text(self):
+        self.text = _read(BAT)
+
+    def test_launcher_is_refreshed_every_launch(self):
+        # The old bootstrap downloaded run_ptos.ps1 only when missing, so a
+        # .bat-only user could never receive a launcher fix.
+        assert 'if not exist "%PS1_PATH%" (\n    echo Downloading' not in self.text
+        assert "curl.exe -fsSL" in self.text
+        assert 'move /y "%PS1_NEW%" "%PS1_PATH%"' in self.text
+
+    def test_offline_launch_keeps_the_saved_copy(self):
+        assert 'if not exist "%PS1_PATH%" (' in self.text
+        assert "using the saved copy." in self.text
+
+    def test_download_fails_on_http_errors(self):
+        # -f turns a 404 body into a non-zero exit instead of saving it as the
+        # launcher; -sS keeps the error message while staying quiet otherwise.
+        assert "-fsSL" in self.text

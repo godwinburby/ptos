@@ -5,6 +5,18 @@ Format: `[version or date] — description`
 
 ---
 
+## 2026-12-05
+
+### Launcher setup parity (Windows, Linux, Termux)
+
+- **Windows dependency probe no longer kills the launcher** — `run_ptos.ps1` ran `import flask, tomli_w` with `2>$null` under `$ErrorActionPreference = "Stop"`; Windows PowerShell 5.1 turns redirected native stderr into a terminating `NativeCommandError`, so the expected `ModuleNotFoundError` on a fresh machine aborted the script before the pip install block ever ran (no flask, no tomli-w). A new `Invoke-Quiet` helper (scoped `Continue`, restored in `finally`) wraps every intentionally failing probe: both `Test-PythonLauncher` calls, `Test-PtosDeps`, `--sync-check`, and the winget/ensurepip runs.
+- **Fresh installs install requirements unconditionally** — when `config/` is absent the launchers run pip without first interpreting a probe (daily launches keep the fast probe), and a pip missing for the chosen interpreter is bootstrapped with `ensurepip` on all three platforms.
+- **Git is ensured before the clone on Linux and Termux** — Linux never installed git (README claimed it did) and Termux installed it after cloning, so a fresh device ended half-set-up on the first run; git is now detected/installed before `git clone`, and clone, `cd` and `--init` failures exit 1 with a clear message instead of continuing.
+- **`--break-system-packages` only when pip supports it** — Linux pip < 23.0.1 (Ubuntu 22.04) rejected the flag as unknown, failing both install attempts where a plain install works; it is now detected from `pip install --help`.
+- **The update check runs before dependencies and init on every platform** — a launcher that died before its own `git pull` could never receive a fix.
+- **`run_ptos.bat` refreshes `run_ptos.ps1` on every launch** — the bootstrap only downloaded it when missing, so `.bat`-only users kept a stale launcher forever. It downloads to a side file and keeps the saved copy when offline.
+- **Tests** — `tests/test_launch_scripts.py` executes the extracted `Invoke-Quiet`/`Test-PtosDeps` and `Test-PythonLauncher` under PowerShell to prove a failing probe cannot abort the launcher, and pins the redirection sites, git-before-clone ordering, unconditional first-run pip, `ensurepip`, the conditional `--break-system-packages`, and the `.bat` refresh.
+
 ## 2026-11-28
 
 ### Browse date-range groups

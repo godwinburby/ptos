@@ -14,17 +14,79 @@ echo "  PTOS"
 echo "=========================================="
 echo ""
 
+# ── Git (needed to clone, and for the update check below) ────────────────────
+# This runs before the clone: on a minimal box git is absent, so cloning first
+# failed, then `cd` failed, and the script carried on pointing PTOS_DIR at a
+# directory with no ptos.py. Install it first, and stop clearly if we can't.
+if ! command -v git >/dev/null 2>&1; then
+    echo "Git not found. Installing..."
+    if command -v apt &>/dev/null; then
+        sudo apt update -qq && sudo apt install -y git 2>/dev/null
+    elif command -v dnf &>/dev/null; then
+        sudo dnf install -y git 2>/dev/null
+    elif command -v pacman &>/dev/null; then
+        sudo pacman -Sy --noconfirm git 2>/dev/null
+    elif command -v zypper &>/dev/null; then
+        sudo zypper install -y git 2>/dev/null
+    fi
+fi
+
+if ! command -v git >/dev/null 2>&1; then
+    echo ""
+    echo "ERROR: Git is required to install and update PTOS."
+    echo "Install it manually, e.g.:  sudo apt install git"
+    exit 1
+fi
+
 # ── Locate PTOS directory ─────────────────────────────────────────────────────
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 
 if [ ! -f "$SCRIPT_DIR/ptos.py" ]; then
     echo "ptos.py not found here — cloning from GitHub..."
-    git clone https://github.com/godwinburby/ptos.git "$SCRIPT_DIR/ptos"
-    cd "$SCRIPT_DIR/ptos"
+    if ! git clone https://github.com/godwinburby/ptos.git "$SCRIPT_DIR/ptos"; then
+        echo ""
+        echo "ERROR: Could not clone PTOS from GitHub. Check your internet connection."
+        exit 1
+    fi
+    cd "$SCRIPT_DIR/ptos" || { echo "ERROR: Could not enter $SCRIPT_DIR/ptos"; exit 1; }
 else
-    cd "$SCRIPT_DIR"
+    cd "$SCRIPT_DIR" || { echo "ERROR: Could not enter $SCRIPT_DIR"; exit 1; }
 fi
 PTOS_DIR="$(pwd)"
+
+# ── Git pull (if repo) — checked on every launch, BEFORE dependencies and
+# first-time init, so a launcher fix can reach an install whose launcher would
+# otherwise fail before it ever got here ─────────────────────────────────────
+if [ -d ".git" ]; then
+    echo "Checking for updates..."
+    # Bound the check so a dead network can't stall the launcher. Without
+    # timeout we skip the check entirely rather than fetch unbounded.
+    if command -v timeout >/dev/null 2>&1; then
+        # Distinguish a failed fetch from a genuine "up to date": comparing
+        # HEAD against a stale origin/main after a silent fetch failure used
+        # to print "Already on latest version." while the remote had moved.
+        if GIT_TERMINAL_PROMPT=0 timeout 8 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 fetch --quiet origin main 2>/dev/null; then
+            LOCAL=$(git rev-parse HEAD 2>/dev/null)
+            REMOTE=$(git rev-parse origin/main 2>/dev/null)
+            if [ "$LOCAL" = "$REMOTE" ]; then
+                echo "Already on latest version."
+            else
+                echo "Updating..."
+                if timeout 30 git pull --ff-only origin main; then
+                    echo "Updated to latest version."
+                else
+                    echo "Could not reach GitHub — continuing with local version."
+                fi
+            fi
+        else
+            echo "Update check failed (offline?) — continuing with local version."
+        fi
+    else
+        echo "Skipping update check ('timeout' not available)."
+    fi
+else
+    echo "Not a git repo — skipping update check."
+fi
 
 # ── Find Python 3.11+ ─────────────────────────────────────────────────────────
 PYTHON=""
@@ -102,18 +164,42 @@ if [ ! -d "$DATA_DIR/config" ]; then
     fi
 fi
 
+# ── Ensure pip works for THIS interpreter ───────────────────────────────────
+# The distro packages above usually install pip for the system python, but the
+# interpreter we picked (python3.11, pyenv, ...) may not have it. ensurepip
+# ships with CPython, so it needs no network and no package manager.
+if ! $PYTHON -m pip --version >/dev/null 2>&1; then
+    echo "pip not found for $PYTHON — bootstrapping with ensurepip..."
+    $PYTHON -m ensurepip --upgrade >/dev/null 2>&1 || true
+fi
+
+# Old pip (< 23.0.1, e.g. Ubuntu 22.04) rejects --break-system-packages as an
+# unknown option, so pass it only when this pip actually understands it.
+PIP_EXTRA=""
+if $PYTHON -m pip install --help 2>/dev/null | grep -q -- '--break-system-packages'; then
+    PIP_EXTRA=" --break-system-packages"
+fi
+
+# On a fresh install (no config/ yet) install requirements unconditionally, so a
+# first run never depends on interpreting a failed probe. Daily launches keep
+# the fast probe.
+FRESH_INSTALL=0
+if [ ! -d "$DATA_DIR/config" ]; then
+    FRESH_INSTALL=1
+fi
+
 # ── Install runtime dependencies if missing ──────────────────────────────────
-if [ "${PTOS_FORCE_PIP:-0}" = "1" ] || ! $PYTHON -c "import flask, tomli_w" 2>/dev/null; then
+if [ "${PTOS_FORCE_PIP:-0}" = "1" ] || [ "$FRESH_INSTALL" = "1" ] || ! $PYTHON -c "import flask, tomli_w" 2>/dev/null; then
     echo ""
     echo "--- Installing runtime dependencies (flask, tomli-w) ---"
-    if ! $PYTHON -m pip install -r "$PTOS_DIR/requirements.txt" --break-system-packages --quiet; then
+    if ! $PYTHON -m pip install -r "$PTOS_DIR/requirements.txt"$PIP_EXTRA --quiet; then
         echo "Retrying with full pip output..."
-        if ! $PYTHON -m pip install -r "$PTOS_DIR/requirements.txt" --break-system-packages; then
+        if ! $PYTHON -m pip install -r "$PTOS_DIR/requirements.txt"$PIP_EXTRA; then
             echo ""
             echo "ERROR: Could not install Python packages required by PTOS."
             echo "Run this exact command, then re-run the launcher:"
             echo ""
-            echo "  \"$PYTHON\" -m pip install -r \"$PTOS_DIR/requirements.txt\" --break-system-packages"
+            echo "  \"$PYTHON\" -m pip install -r \"$PTOS_DIR/requirements.txt\"$PIP_EXTRA"
             exit 1
         fi
     fi
@@ -122,7 +208,7 @@ if [ "${PTOS_FORCE_PIP:-0}" = "1" ] || ! $PYTHON -c "import flask, tomli_w" 2>/d
         echo "ERROR: PTOS dependencies are missing (flask / tomli-w)."
         echo "Run this exact command, then re-run the launcher:"
         echo ""
-        echo "  \"$PYTHON\" -m pip install -r \"$PTOS_DIR/requirements.txt\" --break-system-packages"
+        echo "  \"$PYTHON\" -m pip install -r \"$PTOS_DIR/requirements.txt\"$PIP_EXTRA"
         exit 1
     fi
     echo "Dependencies ready."
@@ -132,50 +218,22 @@ fi
 if [ ! -d "$DATA_DIR/config" ]; then
     echo ""
     echo "--- Initialising PTOS ---"
-    $PYTHON ptos.py --init
+    if ! $PYTHON ptos.py --init; then
+        echo ""
+        echo "ERROR: ptos --init failed. See the messages above."
+        exit 1
+    fi
 
     echo ""
     echo "--- Your Name ---"
     echo "Enter your name (leave blank for 'User'):"
     read -r USER_NAME
     if [ -n "$USER_NAME" ]; then
-        $PYTHON ptos.py --set-name "$USER_NAME"
+        $PYTHON ptos.py --set-name "$USER_NAME" || echo "Warning: could not set name."
     fi
 
     echo ""
     echo "PTOS initialised."
-fi
-
-# ── Git pull (if repo) — checked on every launch ────────────────────────────
-if [ -d ".git" ]; then
-    echo "Checking for updates..."
-    # Bound the check so a dead network can't stall the launcher. Without
-    # timeout we skip the check entirely rather than fetch unbounded.
-    if command -v timeout >/dev/null 2>&1; then
-        # Distinguish a failed fetch from a genuine "up to date": comparing
-        # HEAD against a stale origin/main after a silent fetch failure used
-        # to print "Already on latest version." while the remote had moved.
-        if GIT_TERMINAL_PROMPT=0 timeout 8 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 fetch --quiet origin main 2>/dev/null; then
-            LOCAL=$(git rev-parse HEAD 2>/dev/null)
-            REMOTE=$(git rev-parse origin/main 2>/dev/null)
-            if [ "$LOCAL" = "$REMOTE" ]; then
-                echo "Already on latest version."
-            else
-                echo "Updating..."
-                if timeout 30 git pull --ff-only origin main; then
-                    echo "Updated to latest version."
-                else
-                    echo "Could not reach GitHub — continuing with local version."
-                fi
-            fi
-        else
-            echo "Update check failed (offline?) — continuing with local version."
-        fi
-    else
-        echo "Skipping update check ('timeout' not available)."
-    fi
-else
-    echo "Not a git repo — skipping update check."
 fi
 
 # ── Port (ask ptos.py, which reads [server] port the same way) ──────────────
@@ -205,7 +263,7 @@ if ! $PYTHON -c "import flask, tomli_w" 2>/dev/null; then
     echo "ERROR: PTOS dependencies are missing (flask / tomli-w)."
     echo "Run this exact command, then re-run the launcher:"
     echo ""
-    echo "  \"$PYTHON\" -m pip install -r \"$PTOS_DIR/requirements.txt\" --break-system-packages"
+    echo "  \"$PYTHON\" -m pip install -r \"$PTOS_DIR/requirements.txt\"$PIP_EXTRA"
     exit 1
 fi
 

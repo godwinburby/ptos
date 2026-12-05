@@ -14,6 +14,23 @@ echo "  PTOS"
 echo "=========================================="
 echo ""
 
+# ── Git (needed to clone, and for the update check below) ────────────────────
+# This runs before the clone: on a fresh Termux git is absent, so cloning first
+# failed, then `pkg install git` ran too late and the next launch worked. One
+# launch should be enough.
+if ! command -v git &>/dev/null; then
+    echo "Installing git..."
+    pkg update -y
+    pkg install -y git
+fi
+
+if ! command -v git &>/dev/null; then
+    echo ""
+    echo "ERROR: Git is required to install and update PTOS."
+    echo "Install it manually:  pkg install git"
+    exit 1
+fi
+
 # ── Locate PTOS directory ─────────────────────────────────────────────────────
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -23,12 +40,50 @@ fi
 
 if [ ! -f "$SCRIPT_DIR/ptos.py" ]; then
     echo "ptos.py not found — cloning from GitHub..."
-    git clone https://github.com/godwinburby/ptos.git "$HOME/ptos"
-    cd "$HOME/ptos"
+    if ! git clone https://github.com/godwinburby/ptos.git "$HOME/ptos"; then
+        echo ""
+        echo "ERROR: Could not clone PTOS from GitHub. Check your internet connection."
+        exit 1
+    fi
+    cd "$HOME/ptos" || { echo "ERROR: Could not enter $HOME/ptos"; exit 1; }
 else
-    cd "$SCRIPT_DIR"
+    cd "$SCRIPT_DIR" || { echo "ERROR: Could not enter $SCRIPT_DIR"; exit 1; }
 fi
 PTOS_DIR="$(pwd)"
+
+# ── Git pull (if repo) — checked on every launch, BEFORE dependencies and
+# first-time init, so a launcher fix can reach an install whose launcher would
+# otherwise fail before it ever got here ─────────────────────────────────────
+if [ -d ".git" ]; then
+    echo "Checking for updates..."
+    # Bound the check so a dead network can't stall the launcher. Without
+    # timeout we skip the check entirely rather than fetch unbounded.
+    if command -v timeout >/dev/null 2>&1; then
+        # Distinguish a failed fetch from a genuine "up to date": comparing
+        # HEAD against a stale origin/main after a silent fetch failure used
+        # to print "Already on latest version." while the remote had moved.
+        if GIT_TERMINAL_PROMPT=0 timeout 8 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 fetch --quiet origin main 2>/dev/null; then
+            LOCAL=$(git rev-parse HEAD 2>/dev/null)
+            REMOTE=$(git rev-parse origin/main 2>/dev/null)
+            if [ "$LOCAL" = "$REMOTE" ]; then
+                echo "Already on latest version."
+            else
+                echo "Updating..."
+                if timeout 30 git pull --ff-only origin main; then
+                    echo "Updated to latest version."
+                else
+                    echo "Could not reach GitHub — continuing with local version."
+                fi
+            fi
+        else
+            echo "Update check failed (offline?) — continuing with local version."
+        fi
+    else
+        echo "Skipping update check ('timeout' not available)."
+    fi
+else
+    echo "Not a git repo — skipping update check."
+fi
 
 # ── Storage permission (optional) ──────────────────────────────────────────
 if [ ! -d "$HOME/storage/shared" ]; then
@@ -85,14 +140,10 @@ if ! python -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" 2>
     exit 1
 fi
 
-# ── Install git if missing (first-time only) ───────────────────────────────
+# ── Install git first-time extras ───────────────────────────────────────────
+# git itself is ensured above, before the clone. termux-api drives the
+# notifications, so it is only needed once PTOS exists.
 if [ ! -d "$DATA_DIR/config" ]; then
-    if ! command -v git &>/dev/null; then
-        echo "Installing git..."
-        pkg update -y
-        pkg install -y git
-    fi
-
     # Install termux-api for notifications
     if ! command -v termux-notification &>/dev/null; then
         echo "Installing termux-api for notifications..."
@@ -100,8 +151,23 @@ if [ ! -d "$DATA_DIR/config" ]; then
     fi
 fi
 
+# ── Ensure pip works for THIS interpreter (Termux python ships without it on
+# some builds) ──────────────────────────────────────────────────────────────
+if ! python -m pip --version >/dev/null 2>&1; then
+    echo "pip not found — bootstrapping with ensurepip..."
+    python -m ensurepip --upgrade >/dev/null 2>&1 || true
+fi
+
+# On a fresh install (no config/ yet) install requirements unconditionally, so a
+# first run never depends on interpreting a failed probe. Daily launches keep
+# the fast probe.
+FRESH_INSTALL=0
+if [ ! -d "$DATA_DIR/config" ]; then
+    FRESH_INSTALL=1
+fi
+
 # ── Install runtime dependencies if missing ──────────────────────────────────
-if [ "${PTOS_FORCE_PIP:-0}" = "1" ] || ! python -c "import flask, tomli_w" 2>/dev/null; then
+if [ "${PTOS_FORCE_PIP:-0}" = "1" ] || [ "$FRESH_INSTALL" = "1" ] || ! python -c "import flask, tomli_w" 2>/dev/null; then
     echo "Installing runtime dependencies (flask, tomli-w)..."
     if ! python -m pip install -r "$PTOS_DIR/requirements.txt" --quiet; then
         echo "Retrying with full pip output..."
@@ -136,50 +202,22 @@ fi
 if [ ! -d "$DATA_DIR/config" ]; then
     echo ""
     echo "--- Initialising PTOS ---"
-    python ptos.py --init
+    if ! python ptos.py --init; then
+        echo ""
+        echo "ERROR: ptos --init failed. See the messages above."
+        exit 1
+    fi
 
     echo ""
     echo "--- Your Name ---"
     echo "Enter your name (leave blank for 'User'):"
     read -r USER_NAME
     if [ -n "$USER_NAME" ]; then
-        python ptos.py --set-name "$USER_NAME"
+        python ptos.py --set-name "$USER_NAME" || echo "Warning: could not set name."
     fi
 
     echo ""
     echo "PTOS initialised."
-fi
-
-# ── Git pull (if repo) ─────────────────────────────────────────────────────
-if [ -d ".git" ]; then
-    echo "Checking for updates..."
-    # Bound the check so a dead network can't stall the launcher. Without
-    # timeout we skip the check entirely rather than fetch unbounded.
-    if command -v timeout >/dev/null 2>&1; then
-        # Distinguish a failed fetch from a genuine "up to date": comparing
-        # HEAD against a stale origin/main after a silent fetch failure used
-        # to print "Already on latest version." while the remote had moved.
-        if GIT_TERMINAL_PROMPT=0 timeout 8 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 fetch --quiet origin main 2>/dev/null; then
-            LOCAL=$(git rev-parse HEAD 2>/dev/null)
-            REMOTE=$(git rev-parse origin/main 2>/dev/null)
-            if [ "$LOCAL" = "$REMOTE" ]; then
-                echo "Already on latest version."
-            else
-                echo "Updating..."
-                if timeout 30 git pull --ff-only origin main; then
-                    echo "Updated to latest version."
-                else
-                    echo "Could not reach GitHub — continuing with local version."
-                fi
-            fi
-        else
-            echo "Update check failed (offline?) — continuing with local version."
-        fi
-    else
-        echo "Skipping update check ('timeout' not available)."
-    fi
-else
-    echo "Not a git repo — skipping update check."
 fi
 
 # ── Refresh run copies (after the pull so they track the latest launcher) ──

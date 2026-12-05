@@ -118,7 +118,7 @@ curl -O https://raw.githubusercontent.com/godwinburby/ptos/main/run_ptos.bat
 run_ptos.bat
 ```
 
-Or just download and double-click [`run_ptos.bat`](https://raw.githubusercontent.com/godwinburby/ptos/main/run_ptos.bat). The `.bat` downloads `run_ptos.ps1` automatically on first run, then hands off to it — PowerShell ships by default on Windows 7+.
+Or just download and double-click [`run_ptos.bat`](https://raw.githubusercontent.com/godwinburby/ptos/main/run_ptos.bat). The `.bat` refreshes `run_ptos.ps1` on every launch (falling back to the saved copy when offline), then hands off to it — PowerShell ships by default on Windows 7+.
 
 ### Linux / macOS
 
@@ -127,7 +127,7 @@ curl -O https://raw.githubusercontent.com/godwinburby/ptos/main/run_ptos_linux.s
 bash run_ptos_linux.sh
 ```
 
-Auto-installs Python if missing (detects apt, dnf, pacman, or zypper).
+Auto-installs Python and Git if missing (detects apt, dnf, pacman, or zypper).
 
 ### Android / Termux
 
@@ -136,7 +136,7 @@ curl -O https://raw.githubusercontent.com/godwinburby/ptos/main/run_ptos_android
 bash run_ptos_android.sh
 ```
 
-Auto-installs Python via `pkg install -y python` if missing.
+Auto-installs Python and Git via `pkg` if missing.
 
 ### First run
 

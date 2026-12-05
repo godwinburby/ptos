@@ -16,6 +16,21 @@ function Write-Banner($text) {
     Write-Host ("=" * 42)
 }
 
+# Run a command that is EXPECTED to be able to fail (a probe, a dependency
+# check, winget, pip, pip bootstrap) without letting the failure kill the
+# launcher. Windows PowerShell 5.1 turns a native command's stderr into a
+# terminating NativeCommandError under $ErrorActionPreference = "Stop" as soon
+# as that stderr is redirected (2>$null, 2>&1 | Out-Null), even when the
+# caller intends to inspect $LASTEXITCODE. A missing flask/tomli_w (the normal
+# first-run state) is exactly that shape, so the dependency probe used to
+# abort before the pip install block ever ran. Relax the preference for the
+# call only, then restore it -- output and $LASTEXITCODE pass through.
+function Invoke-Quiet([scriptblock]$Run) {
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try { & $Run } finally { $ErrorActionPreference = $prevEap }
+}
+
 # -- 0. Move to script directory --
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $scriptDir
@@ -30,11 +45,11 @@ function Test-PythonLauncher([string[]]$Launcher) {
     if ($Launcher.Count -gt 1) { $extra = $Launcher[1..($Launcher.Count - 1)] }
 
     $probe = $extra + @("-c", "import sys; print(sys.version_info>=(3,11))")
-    $ver = & $Launcher[0] @probe 2>$null
+    $ver = Invoke-Quiet { & $Launcher[0] @probe 2>$null }
     if ($LASTEXITCODE -ne 0 -or "$ver".Trim() -ne "True") { return $null }
 
     $exeProbe = $extra + @("-c", "import sys; print(sys.executable)")
-    $exe = & $Launcher[0] @exeProbe 2>$null
+    $exe = Invoke-Quiet { & $Launcher[0] @exeProbe 2>$null }
     if ($LASTEXITCODE -ne 0 -or -not $exe) { return $null }
     return "$exe".Trim()
 }
@@ -76,8 +91,13 @@ if (-not $pythonExe) { $pythonExe = Get-PythonFromKnownLocations }
 if (-not $pythonExe) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         Write-Host "Python not found. Installing via winget..."
-        winget install -e --id Python.Python.3.13 --silent `
-            --accept-package-agreements --accept-source-agreements --scope user
+        Invoke-Quiet {
+            winget install -e --id Python.Python.3.13 --silent `
+                --accept-package-agreements --accept-source-agreements --scope user
+        }
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "winget could not install Python (exit $LASTEXITCODE)."
+        }
 
         $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" +
                     [System.Environment]::GetEnvironmentVariable("Path","User")
@@ -97,13 +117,39 @@ if (-not $pythonExe) {
 Write-Host "Using Python: $pythonExe"
 
 # -- 2. Git detection + auto-install --
+# winget installs Git either machine-wide (C:\Program Files\Git) or user-scope
+# (%LocalAppData%\Programs\Git), and a refreshed PATH is not reliably visible
+# to Get-Command later in the same PowerShell 5.1 session, so probe both known
+# roots before giving up.
+function Add-GitFromKnownLocations {
+    $roots = @()
+    if ($env:ProgramFiles) { $roots += (Join-Path $env:ProgramFiles "Git\cmd") }
+    if ($env:LocalAppData) { $roots += (Join-Path $env:LocalAppData "Programs\Git\cmd") }
+    foreach ($root in $roots) {
+        $candidate = Join-Path $root "git.exe"
+        if (Test-Path $candidate) {
+            $env:Path = $root + ";" + $env:Path
+            return $true
+        }
+    }
+    return $false
+}
+
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         Write-Host "Git not found. Installing via winget..."
-        winget install -e --id Git.Git --silent `
-            --accept-package-agreements --accept-source-agreements
+        Invoke-Quiet {
+            winget install -e --id Git.Git --silent `
+                --accept-package-agreements --accept-source-agreements
+        }
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "winget could not install Git (exit $LASTEXITCODE)."
+        }
         $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" +
                     [System.Environment]::GetEnvironmentVariable("Path","User")
+        if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+            $null = Add-GitFromKnownLocations
+        }
     }
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
         Write-Host ""
@@ -144,101 +190,9 @@ if (Test-Path "$scriptDir\ptos.py") {
 Set-Location $ptosDir
 Write-Host "PTOS found at: $ptosDir"
 
-# -- 4. Resolve data directory --
-$parentDir = Split-Path -Parent $ptosDir
-$homeFile = Join-Path $ptosDir ".ptos_home"
-if (Test-Path $homeFile) {
-    $dataDir = [System.IO.File]::ReadAllText($homeFile).Trim()
-    Write-Host "Data directory: $dataDir (from .ptos_home)"
-} else {
-    $dataDir = Join-Path $parentDir "ptos-data"
-    if (-not (Test-Path $dataDir)) {
-        Write-Step "Creating data directory"
-        New-Item -ItemType Directory -Path $dataDir | Out-Null
-        Write-Host "Data directory created at: $dataDir"
-    } else {
-        Write-Host "Data directory: $dataDir"
-    }
-    [System.IO.File]::WriteAllText($homeFile, "$dataDir`n")
-    Write-Host "Configured .ptos_home -> $dataDir"
-}
-
-# -- 5. Set PTOS_HOME for this session --
-$env:PTOS_HOME = $dataDir
-
-# -- 7. Install runtime dependencies (requirements.txt) --
-function Test-PtosDeps([string]$Exe) {
-    & $Exe -c "import flask, tomli_w" 2>$null
-    return ($LASTEXITCODE -eq 0)
-}
-
-$forcePip = $env:PTOS_FORCE_PIP -eq "1"
-if ($forcePip -or -not (Test-PtosDeps $pythonExe)) {
-    Write-Step "Installing runtime dependencies (flask, tomli-w)"
-    & $pythonExe -m pip install -r "$ptosDir\requirements.txt" --quiet
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Retrying with full pip output..."
-        & $pythonExe -m pip install -r "$ptosDir\requirements.txt"
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host ""
-            Write-Host "ERROR: Could not install Python packages required by PTOS."
-            Write-Host "Run this exact command, then re-run run_ptos.bat:"
-            Write-Host ""
-            Write-Host "  `"$pythonExe`" -m pip install -r `"$ptosDir\requirements.txt`""
-            Read-Host "Press Enter to exit"
-            exit 1
-        }
-    }
-    if (-not (Test-PtosDeps $pythonExe)) {
-        Write-Host ""
-        Write-Host "ERROR: PTOS dependencies are missing (flask / tomli-w)."
-        Write-Host "Run this exact command, then re-run run_ptos.bat:"
-        Write-Host ""
-        Write-Host "  `"$pythonExe`" -m pip install -r `"$ptosDir\requirements.txt`""
-        Read-Host "Press Enter to exit"
-        exit 1
-    }
-    Write-Host "Dependencies ready."
-}
-
-# -- 8. First-time init (only if config/ doesn't exist) --
-$configDir = Join-Path $dataDir "config"
-if (-not (Test-Path $configDir)) {
-    Write-Step "Initialising PTOS"
-    & $pythonExe ptos.py --init
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "ERROR: ptos --init failed."
-        Read-Host "Press Enter to exit"
-        exit 1
-    }
-
-    Write-Step "Your Name"
-    $userName = Read-Host "Enter your name (leave blank for 'User')"
-    if ($userName) {
-        & $pythonExe ptos.py --set-name $userName
-        if ($LASTEXITCODE -eq 0) {
-            Write-Host "Name set to: $userName"
-        } else {
-            Write-Host "Warning: Could not set name."
-        }
-    }
-    Write-Host "PTOS initialised."
-} else {
-    Write-Host "PTOS already initialised (config/ exists)."
-}
-
-# -- 8b. Syncthing detection (Windows runs its own daemon; never started here) --
-& $pythonExe ptos.py --sync-check 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) {
-    Write-Host ""
-    Write-Host "Syncthing not detected. Install it from https://syncthing.net/downloads/"
-    Write-Host "and enable 'Run as a Windows service' during setup."
-    Write-Host "Once it is running, pair devices at http://127.0.0.1:8384"
-    Write-Host "(share the PTOS data folder: $dataDir). You can ignore this"
-    Write-Host "message if you're not syncing across devices."
-}
-
-# -- 8. Git pull (if repo) -- checked on every launch
+# -- 3b. Git pull (if repo) -- checked on every launch, BEFORE dependencies and
+# first-time init, so a launcher fix (like this one) can reach an install whose
+# launcher would otherwise crash before it ever got here.
 if (Test-Path ".git") {
     Write-Host "Checking for updates..."
     $env:GIT_SSL_NO_VERIFY = "1"
@@ -275,6 +229,116 @@ if (Test-Path ".git") {
     }
 } else {
     Write-Host "Not a git repo - skipping update check."
+}
+
+# -- 4. Resolve data directory --
+$parentDir = Split-Path -Parent $ptosDir
+$homeFile = Join-Path $ptosDir ".ptos_home"
+if (Test-Path $homeFile) {
+    $dataDir = [System.IO.File]::ReadAllText($homeFile).Trim()
+    Write-Host "Data directory: $dataDir (from .ptos_home)"
+} else {
+    $dataDir = Join-Path $parentDir "ptos-data"
+    if (-not (Test-Path $dataDir)) {
+        Write-Step "Creating data directory"
+        New-Item -ItemType Directory -Path $dataDir | Out-Null
+        Write-Host "Data directory created at: $dataDir"
+    } else {
+        Write-Host "Data directory: $dataDir"
+    }
+    [System.IO.File]::WriteAllText($homeFile, "$dataDir`n")
+    Write-Host "Configured .ptos_home -> $dataDir"
+}
+
+# -- 5. Set PTOS_HOME for this session --
+$env:PTOS_HOME = $dataDir
+
+# -- 6. Install runtime dependencies (requirements.txt) --
+$configDir = Join-Path $dataDir "config"
+$freshInstall = -not (Test-Path $configDir)
+
+function Test-PtosDeps([string]$Exe, [string]$Modules = "flask, tomli_w") {
+    Invoke-Quiet { & $Exe -c "import $Modules" 2>$null | Out-Null }
+    return ($LASTEXITCODE -eq 0)
+}
+
+function Test-Pip([string]$Exe) {
+    Invoke-Quiet { & $Exe -m pip --version 2>$null | Out-Null }
+    return ($LASTEXITCODE -eq 0)
+}
+
+$forcePip = $env:PTOS_FORCE_PIP -eq "1"
+# On a fresh install (no config/ yet) install requirements unconditionally, so
+# a first run never depends on interpreting a failed probe. pip install is
+# idempotent; daily launches keep the fast probe.
+if ($forcePip -or $freshInstall -or -not (Test-PtosDeps $pythonExe)) {
+    Write-Step "Installing runtime dependencies (flask, tomli-w)"
+    if (-not (Test-Pip $pythonExe)) {
+        Write-Host "pip not found for this Python - bootstrapping with ensurepip..."
+        Invoke-Quiet { & $pythonExe -m ensurepip --upgrade }
+    }
+    & $pythonExe -m pip install -r "$ptosDir\requirements.txt" --quiet
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Retrying with full pip output..."
+        & $pythonExe -m pip install -r "$ptosDir\requirements.txt"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ""
+            Write-Host "ERROR: Could not install Python packages required by PTOS."
+            Write-Host "Run this exact command, then re-run run_ptos.bat:"
+            Write-Host ""
+            Write-Host "  `"$pythonExe`" -m pip install -r `"$ptosDir\requirements.txt`""
+            Read-Host "Press Enter to exit"
+            exit 1
+        }
+    }
+    if (-not (Test-PtosDeps $pythonExe)) {
+        Write-Host ""
+        Write-Host "ERROR: PTOS dependencies are missing (flask / tomli-w)."
+        Write-Host "Run this exact command, then re-run run_ptos.bat:"
+        Write-Host ""
+        Write-Host "  `"$pythonExe`" -m pip install -r `"$ptosDir\requirements.txt`""
+        Read-Host "Press Enter to exit"
+        exit 1
+    }
+    Write-Host "Dependencies ready."
+}
+
+# -- 7. First-time init (only if config/ doesn't exist) --
+if (-not (Test-Path $configDir)) {
+    Write-Step "Initialising PTOS"
+    & $pythonExe ptos.py --init
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "ERROR: ptos --init failed."
+        Read-Host "Press Enter to exit"
+        exit 1
+    }
+
+    Write-Step "Your Name"
+    $userName = Read-Host "Enter your name (leave blank for 'User')"
+    if ($userName) {
+        & $pythonExe ptos.py --set-name $userName
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "Name set to: $userName"
+        } else {
+            Write-Host "Warning: Could not set name."
+        }
+    }
+    Write-Host "PTOS initialised."
+} else {
+    Write-Host "PTOS already initialised (config/ exists)."
+}
+
+# -- 7b. Syncthing detection (Windows runs its own daemon; never started here) --
+# --sync-check exits 1 when Syncthing is absent, which is a normal state -- run
+# it through Invoke-Quiet so the expected non-zero exit can never abort here.
+Invoke-Quiet { & $pythonExe ptos.py --sync-check 2>$null | Out-Null }
+if ($LASTEXITCODE -ne 0) {
+    Write-Host ""
+    Write-Host "Syncthing not detected. Install it from https://syncthing.net/downloads/"
+    Write-Host "and enable 'Run as a Windows service' during setup."
+    Write-Host "Once it is running, pair devices at http://127.0.0.1:8384"
+    Write-Host "(share the PTOS data folder: $dataDir). You can ignore this"
+    Write-Host "message if you're not syncing across devices."
 }
 
 # -- 9. Kill anything on port 5000 --
