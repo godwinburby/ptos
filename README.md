@@ -435,9 +435,11 @@ last contact. Days threshold can be adjusted on the page.
 
 Daily markdown journal editor. Opens today's journal. Navigate to previous or future
 dates; forward navigation is blocked past today. Creates a new entry from template
-for dates with no file — the default daily template asks for an intention, three
-priorities, something to remember, and an optional evening reflection. Autosaves
-after 2.5 seconds of inactivity. Saves with a `.bak` backup automatically.
+for dates with no file — the default daily template asks for an intention and an
+optional evening reflection, and its **My 3 priorities** (due today) and
+**Remember** (`+remember`) sections are live todo widgets you can complete and add
+to right in the preview. Autosaves after 2.5 seconds of inactivity. Saves with a
+`.bak` backup automatically.
 
 ### Search
 
@@ -2637,8 +2639,10 @@ ptos --edit j         # same via edit shortcut
 
 The daily template ships as `starters/starter_journal.md` — `--init` copies it to
 `templates/daily.md` (Intention / My 3 priorities / Remember / Evening reflection).
-Edit `templates/daily.md` to customise the journal format (falls back to a built-in
-stub if both files are missing). `--init` also writes
+My 3 priorities and Remember are ` ```ptos ` todo widgets — `due = "today"` with
+`add = true`, and a `+remember` bucket — so added tasks land in the section you
+typed them into. Edit `templates/daily.md` to customise the journal format (falls
+back to a built-in stub if both files are missing). `--init` also writes
 `templates/weekly_review.md` from `starters/starter_weekly_review.md`, used by
 **New Page → Weekly Review**, which creates `notes/Reviews/YYYY-Www.md`. Existing
 template files are never overwritten by `--init` or `--doctor --fix`.

@@ -2,10 +2,13 @@
 and creating a Weekly Review page from the Pages modal."""
 import datetime as dt
 import os
+import re
+import tomllib
 
 import pytest
 
 import ptos
+import ptos_service as svc
 
 _STARTERS = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "starters")
@@ -14,6 +17,10 @@ _STARTERS = os.path.join(
 def _read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+def _widget_bodies(text):
+    return re.findall(r"```ptos\n(.*?)\n```", text, re.S)
 
 
 class TestDailyTemplate:
@@ -46,6 +53,32 @@ class TestDailyTemplate:
             f.write("my own entry\n")
         assert ptos.get_journal_path("2026-07-21") == path
         assert _read(path) == "my own entry\n"
+
+    def test_priorities_and_remember_are_todo_widgets(self):
+        text = _read(os.path.join(_STARTERS, "starter_journal.md"))
+        bodies = [tomllib.loads(b) for b in _widget_bodies(text)]
+        assert len(bodies) == 2
+        priorities, remember = bodies
+        assert priorities["view"] == "todo"
+        assert priorities["due"] == "today"
+        assert priorities["add"] is True
+        assert remember["view"] == "todo"
+        assert remember["project"] == "remember"
+        assert remember["add"] is True
+        assert remember["title"] == "Remember"
+
+    def test_both_daily_widgets_resolve(self):
+        text = _read(os.path.join(_STARTERS, "starter_journal.md"))
+        bodies = [tomllib.loads(b) for b in _widget_bodies(text)]
+        priorities = svc.resolve_embed(bodies[0])
+        remember = svc.resolve_embed(bodies[1])
+        assert priorities["kind"] == "todo"
+        assert priorities["add"] is True
+        assert priorities["filters"]["due"] == "today"
+        assert remember["kind"] == "todo"
+        assert remember["add"] is True
+        assert remember["filters"]["project"] == "remember"
+        assert remember["title"] == "Remember"
 
 
 class TestWeeklyTemplate:

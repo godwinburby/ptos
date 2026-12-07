@@ -561,6 +561,41 @@ class TestTodoAttributes:
         assert 'data-attr-key="' in _html
 
 
+class TestTodoWidgetAddPrefill:
+    """The widget's add box pre-fills every filter it can express as a token,
+    including a concrete due window (today/tomorrow)."""
+
+    @staticmethod
+    def _render_todo_body():
+        path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "web_static", "js", "widgets.js")
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        start = next(i for i, line in enumerate(lines)
+                     if line.startswith("function renderTodo("))
+        end = next((i for i in range(start + 1, len(lines))
+                    if lines[i].startswith("function ")), len(lines))
+        return "\n".join(lines[start:end])
+
+    def test_due_today_and_tomorrow_are_prefilled(self):
+        body = self._render_todo_body()
+        assert 'dueShort === "today"' in body
+        assert 'dueShort === "tomorrow"' in body
+        assert 'pre.push("due:" + dueShort)' in body
+
+    def test_open_ended_due_windows_are_not_prefilled(self):
+        body = self._render_todo_body()
+        for bucket in ("overdue", "upcoming", "week", "someday", "none"):
+            assert f'dueShort === "{bucket}"' not in body
+
+    def test_resolved_filters_reports_the_due_window(self):
+        _clean()
+        _seed_todos([f"Call supplier due:{_today()}", "Undated task"])
+        result = svc.resolve_embed({"view": "todo", "due": "today"})
+        assert result["filters"]["due"] == "today"
+
+
 def _flat_descriptions(result):
     return [t["description"] for g in result["groups"] for t in g["todos"]]
 

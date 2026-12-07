@@ -3042,7 +3042,7 @@ def _w_todo(spec, name, time, from_date, to_date):
     counts = {k: len(buckets.get(k) or [])
               for k in ("overdue", "today", "tomorrow", "upcoming", "someday")}
     result_filters = {k: filters[k] for k in ("project", "context", "priority",
-                                              "area")
+                                              "due", "area")
                       if filters.get(k)}
     if attrs:
         result_filters["attrs"] = attrs

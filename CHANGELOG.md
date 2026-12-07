@@ -21,6 +21,13 @@ Format: `[version or date] — description`
 - **Templates reach existing installs without overwriting** — `init_ptos()` and `doctor_check(fix=True)` write `templates/weekly_review.md` with `_write_if_missing`, mirroring the existing `templates/daily.md` step, so a customised template or an existing note is left untouched.
 - **Tests** — `tests/test_planning_templates.py` covers both starter bodies, the `_load_starter` stubs, `{{date}}`/`{{week}}` substitution, weekly page creation/save/browse, and the custom-template override; `tests/test_init.py` gains init coverage for `templates/weekly_review.md` and the never-overwrite rule.
 
+### Daily template priorities and remember as todo widgets
+
+- **Priorities and Remember are live todo widgets** — the daily starter's `## My 3 priorities` and `## Remember` sections now hold ` ```ptos ` fences instead of a static list: priorities is `view = "todo"` + `due = "today"` + `add = true`, and Remember is `view = "todo"` + `project = "remember"` + `add = true` + `title = "Remember"`, so both render as interactive lists in the journal preview (complete with Undo, add task, project/context chips) instead of parked text.
+- **Add box pre-fills a concrete due window** — `renderTodo` already pre-filled `project`, `context` and `priority` from the widget filters; it now also pre-fills `due:today`/`due:tomorrow` when the widget's `due` is one of those two buckets, so a task added from the priorities widget lands in the list it was added from. `overdue`/`upcoming`/`week`/`someday`/`none` have no single token and stay un-prefilled.
+- **The resolved filters carry `due`** — `_w_todo` returns the `due` window in `result["filters"]` (it was already echoed on the "Open →" link), which is what the client prefill reads.
+- **Tests** — `tests/test_planning_templates.py` asserts both fences parse and resolve to `kind == "todo"` with the expected filters, and `tests/test_todo_widget.py` pins the due prefill (today/tomorrow only) and the `due` filter echo.
+
 ## 2026-12-05
 
 ### Generic sync conflict detection

@@ -349,7 +349,7 @@ x 2026-07-12 2026-07-10 Completed task
 - Fallback chain: local `template.md` → parent's `template.md` → blank
 
 ### Planning templates (daily journal + weekly review)
-- `templates/daily.md` (seeded from `starters/starter_journal.md`) is the new-entry journal template: `get_note_template("daily", {"date": ...})`, plain Markdown, no frontmatter.
+- `templates/daily.md` (seeded from `starters/starter_journal.md`) is the new-entry journal template: `get_note_template("daily", {"date": ...})`, plain Markdown, no frontmatter. Its `## My 3 priorities` and `## Remember` sections are ` ```ptos ` todo widget fences (`view = "todo"` + `due = "today"` / `project = "remember"`, both `add = true`), so they mount live in the journal preview; `renderTodo`'s add-box prefill carries `due:today`/`due:tomorrow` (via `_w_todo`'s `result["filters"]["due"]`) so an added task stays in the priorities list.
 - `templates/weekly_review.md` (seeded from `starters/starter_weekly_review.md`) backs **New Page → Weekly Review**. `ptos_web._notes_page_templates()` supplies the file (else the starter), substitutes `{{week}}` (ISO week, e.g. `2026-W50`) and `{{date}}`, and passes `current_week`; `notes.html` fills the name and defaults the folder to `Reviews`. Creation reuses `/notes/new-file` → `notes/Reviews/YYYY-Www.md`.
 - `init_ptos()` and `doctor_check(fix=True)` write both with `_write_if_missing` (`_load_starter("journal")` / `_load_starter("weekly_review")`), so existing customised templates and journal entries are never overwritten.
 - Tests: `tests/test_planning_templates.py`, `tests/test_init.py`.

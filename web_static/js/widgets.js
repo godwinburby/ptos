@@ -1121,6 +1121,10 @@ function renderTodo(d, opts) {
       pre.push(c.charAt(0) === "@" ? c : "@" + c);
     }
     if (f.priority) pre.push("(" + f.priority + ")");
+    var dueShort = String(f.due || "").toLowerCase();
+    if (dueShort === "today" || dueShort === "tomorrow") {
+      pre.push("due:" + dueShort);
+    }
     parts.push(
       '<div class="todo-add-bar">' +
         '<input type="text" class="todo-add-input" placeholder="Add a task…"' +
