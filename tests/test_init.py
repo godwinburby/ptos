@@ -44,6 +44,24 @@ class TestInitPtos:
         ptos.init_ptos()
         assert (ptos_home / "templates" / "daily.md").exists()
 
+    def test_creates_weekly_review_template(self, ptos_home):
+        ptos.init_ptos()
+        path = ptos_home / "templates" / "weekly_review.md"
+        assert path.exists()
+        assert "# Weekly Review" in path.read_text(encoding="utf-8")
+
+    def test_init_preserves_custom_templates(self, ptos_home):
+        (ptos_home / "templates").mkdir(exist_ok=True)
+        (ptos_home / "templates" / "daily.md").write_text(
+            "# Mine\n", encoding="utf-8")
+        (ptos_home / "templates" / "weekly_review.md").write_text(
+            "# My week\n", encoding="utf-8")
+        ptos.init_ptos()
+        assert (ptos_home / "templates" / "daily.md").read_text(
+            encoding="utf-8") == "# Mine\n"
+        assert (ptos_home / "templates" / "weekly_review.md").read_text(
+            encoding="utf-8") == "# My week\n"
+
     def test_creates_current_year_log(self, ptos_home):
         ptos.init_ptos()
         year = ptos.today().year

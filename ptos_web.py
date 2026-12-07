@@ -1876,11 +1876,30 @@ def _notes_page_templates():
                 areas = area_opts
         except Exception:
             pass
+    # Weekly Review: the template file wins, else the bundled starter, so an
+    # existing install with no templates/weekly_review.md still gets content.
+    weekly_tpl = ""
+    try:
+        weekly_path = os.path.join(ptos.TEMPLATE_DIR, "weekly_review.md")
+        if os.path.isfile(weekly_path):
+            with open(weekly_path, encoding="utf-8") as f:
+                weekly_tpl = f.read()
+        else:
+            weekly_tpl = ptos._load_starter("weekly_review")
+    except Exception:
+        pass
+    today = ptos.today()
+    iso_year, iso_week, _ = today.isocalendar()
+    current_week = f"{iso_year}-W{iso_week:02d}"
+    weekly_tpl = (weekly_tpl.replace("{{week}}", current_week)
+                  .replace("{{date}}", today.isoformat()))
     return {
         "dashboard": next(iter(candidates.get("dashboards") or []), ""),
         "project": next(iter(candidates.get("projects") or []), ""),
         "area": area_tpl,
         "areas": areas,
+        "weekly_review": weekly_tpl,
+        "current_week": current_week,
     }
 
 

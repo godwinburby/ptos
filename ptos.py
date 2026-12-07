@@ -2248,6 +2248,16 @@ def doctor_check(verbose=False, fix=False, json_output=False):
             fixes_applied.append("Created templates/daily.md")
     else:
         messages.append(("templates/daily.md", "Exists"))
+
+    weekly_file = os.path.join(TEMPLATE_DIR, "weekly_review.md")
+    if not os.path.exists(weekly_file):
+        warnings.append("templates/weekly_review.md missing (optional)")
+        if fix:
+            _write_if_missing(weekly_file, _load_starter("weekly_review"),
+                              "templates/weekly_review.md")
+            fixes_applied.append("Created templates/weekly_review.md")
+    else:
+        messages.append(("templates/weekly_review.md", "Exists"))
     
     # ── Spec checks: TOML validity, config shape, .ptos_home, data sanity ──
     
@@ -8225,7 +8235,7 @@ def _load_starter(name):
     """Load starter content from starters/ folder.
     Falls back to a minimal stub if the file is missing."""
     base = STARTER_DIR
-    md_names = {"journal", "note", "book", "audiobook", "youtube", "project_note"}
+    md_names = {"journal", "weekly_review", "note", "book", "audiobook", "youtube", "project_note"}
     fname = f"starter_{name}.md" if name in md_names else f"starter_{name}.toml"
     path = os.path.join(base, fname)
     if os.path.exists(path):
@@ -8236,7 +8246,8 @@ def _load_starter(name):
         "schema":  "[types]\nallowed = []\n",
         "queries": "# no starter queries\n",
         "presets": "# no starter presets\n",
-        "journal": "---\ndate: {{date}}\nmood: \"\"\nenergy: \"\"\nword: \"\"\n---\n\n# {{date}}\n\n## ARRIVE\n\n### Reality\n\n### Body\n\n### Mood\n\n### Word\n\n### Intention\n\n### Prayer\n\n---\n\n## ENGAGE\n\n### Top 3\n- [ ]\n- [ ]\n- [ ]\n\n### Habits\n- [ ] Prayer\n- [ ] Move\n- [ ] Connect\n- [ ] Learn\n\n---\n\n## RELEASE\n\n### Wins\n\n### Drifted\n\n### Gratitude\n\n### Tomorrow\n",
+        "journal": "# Daily — {{date}}\n\n## Intention\n\nHow do I want to live today?\n\n## My 3 priorities\n\n1. [Most important thing]\n2. [Second important thing]\n3. [Third important thing]\n\n## Remember\n\n-\n\n## Evening reflection (optional)\n\n- What went well?\n- What needs attention tomorrow?\n",
+        "weekly_review": "# Weekly Review — {{week}}\n\n## 1. Life check\n\n- Health:\n- Family:\n- Career:\n- Finances:\n- Faith:\n- Personal growth:\n- Home:\n\n**What needs attention?**\n\n## 2. This week's focus\n\n**My main focus:**\n\n**My second focus (optional):**\n\n## 3. Important actions\n\n1.\n2.\n3.\n\n## 4. Carry forward\n\nWhat remains unfinished or needs attention?\n\n-\n\n## 5. Let go\n\nWhat can I stop worrying about, postpone or discard?\n\n-\n\n## My guiding thought for this week\n\nWhat is the next right thing to do, and how can I do it with love?\n",
         "note":    "---\ntitle: {{title}}\ndate: {{date}}\n---\n\n# {{title}}\n\n_Created: {{date}}_\n",
         "book":    "---\ntitle: {{title}}\ndate: {{date}}\nauthor: \"\"\nrating: \"\"\ntags: \"\"\n---\n\n# {{title}}\n\n## Key Takeaways\n\n-\n\n## Favorite Quotes\n\n>\n\n## Would Recommend?\n\n## What I'll Apply\n",
         "audiobook": "---\ntitle: {{title}}\ndate: {{date}}\nauthor: \"\"\nnarrator: \"\"\nrating: \"\"\nduration: \"\"\nspeed: \"1x\"\ntags: \"\"\n---\n\n# {{title}}\n\n## Key Takeaways\n\n-\n\n## Favorite Quotes\n\n>\n\n## Would Recommend?\n\n## What I'll Apply\n",
@@ -8944,6 +8955,11 @@ def init_ptos(demo=None):
         os.path.join(TEMPLATE_DIR, "daily.md"),
         _load_starter("journal"),
         "templates/daily.md"
+    )
+    _write_if_missing(
+        os.path.join(TEMPLATE_DIR, "weekly_review.md"),
+        _load_starter("weekly_review"),
+        "templates/weekly_review.md"
     )
     _write_if_missing(
         os.path.join(TEMPLATE_DIR, "note.md"),

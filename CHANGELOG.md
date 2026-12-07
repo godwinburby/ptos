@@ -14,6 +14,13 @@ Format: `[version or date] — description`
 - **`.bat`-only installs still refresh on every launch** — no `.git` means no `git pull`, so the side-file download and the offline saved-copy fallback are unchanged. `if exist "%~dp0.git"` deliberately has no trailing slash, so a `git worktree` (whose `.git` is a file) is detected too.
 - **Tests** — `tests/test_launch_scripts.py` pins the clone skip (the condition is present and appears before `curl.exe`) and keeps the non-clone refresh assertions.
 
+### Daily and weekly planning templates
+
+- **Daily journal is intention-first** — `starters/starter_journal.md` and the built-in `journal` stub are now plain Markdown with no frontmatter: `# Daily — {{date}}` followed by Intention, My 3 priorities, Remember, and an optional Evening reflection. New entries get it through the existing `templates/daily.md` path; existing journal entries are never rewritten.
+- **Weekly Review page** — `starters/starter_weekly_review.md` (and a `weekly_review` `_load_starter` fallback) backs a new **Weekly Review** option in the Pages "New Page" dialog: `ptos_web._notes_page_templates()` reads `templates/weekly_review.md` else the starter, substitutes `{{week}}` (ISO week, e.g. `2026-W50`) and `{{date}}`, and the dialog prefills the name from `current_week` and the folder to `Reviews`, creating `notes/Reviews/YYYY-Www.md` through the ordinary `/notes/new-file` path.
+- **Templates reach existing installs without overwriting** — `init_ptos()` and `doctor_check(fix=True)` write `templates/weekly_review.md` with `_write_if_missing`, mirroring the existing `templates/daily.md` step, so a customised template or an existing note is left untouched.
+- **Tests** — `tests/test_planning_templates.py` covers both starter bodies, the `_load_starter` stubs, `{{date}}`/`{{week}}` substitution, weekly page creation/save/browse, and the custom-template override; `tests/test_init.py` gains init coverage for `templates/weekly_review.md` and the never-overwrite rule.
+
 ## 2026-12-05
 
 ### Generic sync conflict detection

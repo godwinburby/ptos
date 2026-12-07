@@ -91,6 +91,7 @@
       <option value="dashboard">Dashboard</option>
       <option value="project">Project</option>
       <option value="area">Area</option>
+      <option value="weekly_review">Weekly Review</option>
       <option value="folder">Folder template</option>
     </select>
     <div id="template-choice" style="display:none;margin-top:12px;padding:10px;background:var(--surface-2);border-radius:6px;">
@@ -192,6 +193,18 @@ function onPageTemplateChange() {
       ? areaTpl.replace(/\{\{AREA\}\}/g, areaSlug).replace(/\{\{AREA_TITLE\}\}/g, areaTitle)
       : '# {{AREA_TITLE}}\n\nArea page for **{{AREA}}** — tasks, notes, and records filtered to this area.\n\n---\n\n## Tasks\n\n```ptos\nview = "todo"\narea = "{{AREA}}"\nadd = true\ntitle = "Tasks in {{AREA_TITLE}}"\nlimit = 20\n```\n';
     choice.style.display = "none";
+  } else if (kind === "weekly_review") {
+    _templateContent = {{ page_templates.weekly_review|tojson }};
+    var weeklyName = document.getElementById("nfl-name");
+    if (!weeklyName.value.trim()) {
+      weeklyName.value = {{ page_templates.current_week|tojson }};
+    }
+    var weeklyFolder = document.getElementById("nfl-folder");
+    if (!weeklyFolder.value) {
+      addFolderOption("Reviews");
+      weeklyFolder.value = "Reviews";
+    }
+    choice.style.display = "none";
   } else if (kind === "folder") {
     _templateContent = null;
     choice.style.display = "none";
@@ -204,6 +217,17 @@ function onPageTemplateChange() {
 
 function _selectedFolder() {
   return document.getElementById("nfl-folder").value || "";
+}
+
+function addFolderOption(name) {
+  var sel = document.getElementById("nfl-folder");
+  for (var i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value === name) return;
+  }
+  var opt = document.createElement("option");
+  opt.value = name;
+  opt.textContent = name;
+  sel.appendChild(opt);
 }
 
 function checkTemplate() {

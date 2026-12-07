@@ -435,8 +435,9 @@ last contact. Days threshold can be adjusted on the page.
 
 Daily markdown journal editor. Opens today's journal. Navigate to previous or future
 dates; forward navigation is blocked past today. Creates a new entry from template
-for dates with no file. Autosaves after 2.5 seconds of inactivity. Saves with a
-`.bak` backup automatically.
+for dates with no file — the default daily template asks for an intention, three
+priorities, something to remember, and an optional evening reflection. Autosaves
+after 2.5 seconds of inactivity. Saves with a `.bak` backup automatically.
 
 ### Search
 
@@ -456,6 +457,9 @@ folder may contain a `template.md` that is applied to new files created in it.
 Features:
 - Arbitrary folder nesting — create any structure you need
 - New Folder / New File / Rename / Delete with confirmation dialogs
+- **Weekly Review** template in the New Page dialog — creates an ISO-week page at
+  `notes/Reviews/2026-W50.md` from `templates/weekly_review.md` (falling back to
+  the bundled starter), ready to edit like any other note
 - Note names display without the `.md` extension (links still use the real file)
 - Rename accepts the name with or without `.md` — it never doubles the extension
 - Renaming a note updates any favorites and project note links that pointed at it
@@ -2631,9 +2635,13 @@ ptos -j               # short form
 ptos --edit j         # same via edit shortcut
 ```
 
-The template ships as `starters/starter_journal.md` — `--init` copies it to
-`templates/daily.md`. Edit `templates/daily.md` to customise the journal format
-(falls back to a built-in stub if both files are missing).
+The daily template ships as `starters/starter_journal.md` — `--init` copies it to
+`templates/daily.md` (Intention / My 3 priorities / Remember / Evening reflection).
+Edit `templates/daily.md` to customise the journal format (falls back to a built-in
+stub if both files are missing). `--init` also writes
+`templates/weekly_review.md` from `starters/starter_weekly_review.md`, used by
+**New Page → Weekly Review**, which creates `notes/Reviews/YYYY-Www.md`. Existing
+template files are never overwritten by `--init` or `--doctor --fix`.
 
 Journal files are stored at `journal/YYYY/YYYY-MM-DD.md`.
 
