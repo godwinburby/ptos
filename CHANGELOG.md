@@ -5,6 +5,15 @@ Format: `[version or date] — description`
 
 ---
 
+## 2026-12-07
+
+### Windows launcher stops dirtying `run_ptos.ps1`
+
+- **Clones no longer re-download the launcher** — `run_ptos.bat` jumps straight to launch when `.git` exists, because `run_ptos.ps1` pulls its own update on every run; the refresh overwrote a tracked file with the LF copy GitHub serves, while this repo checks `*.ps1` out as CRLF, so `git status` reported `run_ptos.ps1` modified after every launch even though `git diff` was empty.
+- **Local launcher fixes survive** — that overwrite also silently replaced any edit to `run_ptos.ps1` being tested in a clone; the bootstrap now only writes the file where there is no clone to keep it current.
+- **`.bat`-only installs still refresh on every launch** — no `.git` means no `git pull`, so the side-file download and the offline saved-copy fallback are unchanged. `if exist "%~dp0.git"` deliberately has no trailing slash, so a `git worktree` (whose `.git` is a file) is detected too.
+- **Tests** — `tests/test_launch_scripts.py` pins the clone skip (the condition is present and appears before `curl.exe`) and keeps the non-clone refresh assertions.
+
 ## 2026-12-05
 
 ### Generic sync conflict detection

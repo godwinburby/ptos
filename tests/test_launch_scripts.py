@@ -419,9 +419,19 @@ class TestBatLauncher:
     def _text(self):
         self.text = _read(BAT)
 
-    def test_launcher_is_refreshed_every_launch(self):
-        # The old bootstrap downloaded run_ptos.ps1 only when missing, so a
-        # .bat-only user could never receive a launcher fix.
+    def test_clone_skips_the_refresh(self):
+        # A clone updates run_ptos.ps1 through the launcher's own git pull.
+        # Overwriting the tracked file also dirties the working tree (GitHub
+        # serves LF, this repo checks *.ps1 out as CRLF) and can destroy a
+        # local launcher fix being tested. No trailing slash on .git: "exist"
+        # must also match a worktree's .git file, not just a directory.
+        assert 'if exist "%~dp0.git" goto launch' in self.text
+        assert self.text.index('if exist "%~dp0.git" goto launch') < self.text.index("curl.exe")
+
+    def test_launcher_is_refreshed_without_a_clone(self):
+        # A .bat-only install has no git pull, so the bootstrap still has to
+        # download the current launcher on every run -- never only when the
+        # file is missing (that left .bat-only users on a stale launcher).
         assert 'if not exist "%PS1_PATH%" (\n    echo Downloading' not in self.text
         assert "curl.exe -fsSL" in self.text
         assert 'move /y "%PS1_NEW%" "%PS1_PATH%"' in self.text
