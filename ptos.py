@@ -2240,14 +2240,14 @@ def doctor_check(verbose=False, fix=False, json_output=False):
     else:
         messages.append(("templates/", "Folder exists"))
     
-    template_file = os.path.join(TEMPLATE_DIR, "daily.md")
-    if not os.path.exists(template_file):
-        warnings.append("templates/daily.md missing (optional)")
-        if fix:
-            _write_if_missing(template_file, _load_starter("journal"), "templates/daily.md")
-            fixes_applied.append("Created templates/daily.md")
+    journal_tpl = os.path.join(TEMPLATE_DIR, "journal.md")
+    if os.path.exists(journal_tpl):
+        messages.append(("templates/journal.md", "Exists"))
     else:
-        messages.append(("templates/daily.md", "Exists"))
+        warnings.append("templates/journal.md missing (optional)")
+        if fix:
+            _write_if_missing(journal_tpl, _load_starter("journal"), "templates/journal.md")
+            fixes_applied.append("Created templates/journal.md")
 
     weekly_file = os.path.join(TEMPLATE_DIR, "weekly_review.md")
     if not os.path.exists(weekly_file):
@@ -7858,14 +7858,20 @@ def get_note_template(category, context=None):
     substituted. Falls back to a minimal default if no template exists
     for this category."""
     context = context or {}
-    for name in [category, "note"]:
+    names = [category]
+    starter = category
+    if category in ("journal", "daily"):
+        names = ["journal"]
+        starter = "journal"
+    names.append("note")
+    for name in names:
         template_path = os.path.join(TEMPLATE_DIR, f"{name}.md")
         if os.path.exists(template_path):
             with open(template_path, "r", encoding="utf-8") as f:
                 content = f.read()
             break
     else:
-        content = _load_starter(category) or _load_starter("note")
+        content = _load_starter(starter) or _load_starter("note")
     for key, val in context.items():
         content = content.replace(f"{{{{{key}}}}}", str(val))
     return content
@@ -7888,7 +7894,7 @@ def get_journal_path(date_str):
         raise PTOSError(f"Invalid journal date: {date_str!r}")
     os.makedirs(month_dir, exist_ok=True)
     if not os.path.exists(path):
-        content = get_note_template("daily", {"date": date_str})
+        content = get_note_template("journal", {"date": date_str})
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
     return path
@@ -7897,7 +7903,7 @@ def get_journal_path(date_str):
 def get_journal_template_content(date_str):
     """Return template content for a journal date without writing to disk."""
     date_str = parse_journal_date(date_str).isoformat()
-    return get_note_template("daily", {"date": date_str})
+    return get_note_template("journal", {"date": date_str})
 
 
 def journal_path(date_str):
@@ -8246,7 +8252,7 @@ def _load_starter(name):
         "schema":  "[types]\nallowed = []\n",
         "queries": "# no starter queries\n",
         "presets": "# no starter presets\n",
-        "journal": "# Daily — {{date}}\n\n## Intention\n\nHow do I want to live today?\n\n## My 3 priorities\n\n```ptos\nview = \"todo\"\ndue = \"today\"\nadd = true\ntone = \"chart-1\"\n```\n\n## Remember\n\n```ptos\nview = \"todo\"\nproject = \"remember\"\nadd = true\ntitle = \"Remember\"\ntone = \"chart-2\"\n```\n\n## Evening reflection (optional)\n\n* What went well?\n* What needs attention tomorrow?\n",
+        "journal": "# Daily — {{date}}\n\n## Intention\n\nHow do I want to live today?\n\n## My 3 priorities\n\n- [ ]\n- [ ]\n- [ ]\n\n## Remember\n\n- [ ]\n- [ ]\n- [ ]\n\n## Evening reflection (optional)\n\n* What went well?\n* What needs attention tomorrow?\n",
         "weekly_review": "# Weekly Review — {{week}}\n\n## 1. Life check\n\n- Health:\n- Family:\n- Career:\n- Finances:\n- Faith:\n- Personal growth:\n- Home:\n\n**What needs attention?**\n\n## 2. This week's focus\n\n**My main focus:**\n\n**My second focus (optional):**\n\n## 3. Important actions\n\n1.\n2.\n3.\n\n## 4. Carry forward\n\nWhat remains unfinished or needs attention?\n\n-\n\n## 5. Let go\n\nWhat can I stop worrying about, postpone or discard?\n\n-\n\n## My guiding thought for this week\n\nWhat is the next right thing to do, and how can I do it with love?\n",
         "note":    "---\ntitle: {{title}}\ndate: {{date}}\n---\n\n# {{title}}\n\n_Created: {{date}}_\n",
         "book":    "---\ntitle: {{title}}\ndate: {{date}}\nauthor: \"\"\nrating: \"\"\ntags: \"\"\n---\n\n# {{title}}\n\n## Key Takeaways\n\n-\n\n## Favorite Quotes\n\n>\n\n## Would Recommend?\n\n## What I'll Apply\n",
@@ -8939,7 +8945,7 @@ def init_ptos(demo=None):
     """Initialize PTOS directory structure and config files.
     Creates config/, records/, journal/, templates/ directories and
     writes default config.toml, schema.toml, queries.toml, presets.toml,
-    daily.md, and the current year's empty record file.
+    journal.md, and the current year's empty record file.
     Safe to re-run — skips existing files.
     demo: True/False to force/skip the demo-data seed, None to ask."""
     print("\nInitializing PTOS...\n")
@@ -8952,9 +8958,9 @@ def init_ptos(demo=None):
     _write_if_missing(QUERIES_PATH, _load_starter("queries"), "config/queries.toml")
     _write_if_missing(PRESETS_PATH, _load_starter("presets"), "config/presets.toml")
     _write_if_missing(
-        os.path.join(TEMPLATE_DIR, "daily.md"),
+        os.path.join(TEMPLATE_DIR, "journal.md"),
         _load_starter("journal"),
-        "templates/daily.md"
+        "templates/journal.md"
     )
     _write_if_missing(
         os.path.join(TEMPLATE_DIR, "weekly_review.md"),

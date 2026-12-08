@@ -5,6 +5,21 @@ Format: `[version or date] — description`
 
 ---
 
+## 2026-12-08
+
+### Daily journal priorities are static again
+
+- **The daily template no longer embeds live todo widgets** — `starters/starter_journal.md` (and the built-in `journal` stub) goes back to plain Markdown: `## My 3 priorities` and `## Remember` are three-item `- [ ]` checklists. A journal is a historical record, and a ` ```ptos ` todo widget re-resolves `due = "today"` against the current clock and changes as tasks are completed, renamed or deleted — so last week's entry silently showed today's list. The static checklists record exactly what was written that day.
+- **Widget support is unchanged elsewhere** — note and Home embeds still accept `view = "todo"` (filters, add box, Undo), and the previous `due:today`/`due:tomorrow` add-box prefill plus the `due` echo in `_w_todo` stay, since they serve hand-authored widgets.
+- **Existing data is untouched** — journals are never rewritten; an entry that already contains a fence keeps rendering until edited.
+- **Tests** — `tests/test_planning_templates.py` replaces the two widget tests with static pins: no ` ```ptos ` fence in the starter, the exact three `- [ ]` lines in each of the priorities and Remember sections.
+
+### Journal template file is now `templates/journal.md`
+
+- **Renamed for consistency** — the journal template is `templates/journal.md` (matching `starter_journal.md`), and `get_note_template("journal", …)` resolves it. The `"daily"` category name still works, so callers and custom scripts are unaffected.
+- **No legacy file fallback** — the old `templates/daily.md` name is no longer read; only `journal.md` (then `templates/note.md`) is used. `--init` and `--doctor --fix` seed `journal.md` whenever it is missing and never delete or modify an existing `daily.md`, so old file contents stay on disk but do not affect new journal entries.
+- **Tests** — `tests/test_init.py` asserts `journal.md` is seeded, and `tests/test_planning_templates.py` pins that a stray `daily.md` is ignored.
+
 ## 2026-12-07
 
 ### Windows launcher stops dirtying `run_ptos.ps1`

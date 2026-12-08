@@ -2,13 +2,10 @@
 and creating a Weekly Review page from the Pages modal."""
 import datetime as dt
 import os
-import re
-import tomllib
 
 import pytest
 
 import ptos
-import ptos_service as svc
 
 _STARTERS = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "starters")
@@ -17,10 +14,6 @@ _STARTERS = os.path.join(
 def _read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
-
-
-def _widget_bodies(text):
-    return re.findall(r"```ptos\n(.*?)\n```", text, re.S)
 
 
 class TestDailyTemplate:
@@ -39,12 +32,21 @@ class TestDailyTemplate:
 
     def test_journal_template_substitutes_the_date(self):
         os.makedirs(ptos.TEMPLATE_DIR, exist_ok=True)
-        with open(os.path.join(ptos.TEMPLATE_DIR, "daily.md"),
+        with open(os.path.join(ptos.TEMPLATE_DIR, "journal.md"),
                   "w", encoding="utf-8") as f:
             f.write(ptos._load_starter("journal"))
         content = ptos.get_journal_template_content("2026-07-21")
         assert "# Daily — 2026-07-21" in content
         assert "{{date}}" not in content
+
+    def test_legacy_daily_template_is_not_read(self):
+        os.makedirs(ptos.TEMPLATE_DIR, exist_ok=True)
+        with open(os.path.join(ptos.TEMPLATE_DIR, "daily.md"),
+                  "w", encoding="utf-8") as f:
+            f.write("# Legacy — {{date}}\n")
+        content = ptos.get_journal_template_content("2026-07-21")
+        assert content.startswith("# Daily — 2026-07-21\n")
+        assert "Legacy" not in content
 
     def test_existing_journal_entry_is_never_rewritten(self):
         path = ptos.journal_path("2026-07-21")
@@ -54,31 +56,21 @@ class TestDailyTemplate:
         assert ptos.get_journal_path("2026-07-21") == path
         assert _read(path) == "my own entry\n"
 
-    def test_priorities_and_remember_are_todo_widgets(self):
+    def test_priorities_are_static_checkboxes(self):
         text = _read(os.path.join(_STARTERS, "starter_journal.md"))
-        bodies = [tomllib.loads(b) for b in _widget_bodies(text)]
-        assert len(bodies) == 2
-        priorities, remember = bodies
-        assert priorities["view"] == "todo"
-        assert priorities["due"] == "today"
-        assert priorities["add"] is True
-        assert remember["view"] == "todo"
-        assert remember["project"] == "remember"
-        assert remember["add"] is True
-        assert remember["title"] == "Remember"
+        section = text.split("## My 3 priorities\n", 1)[1].split("\n## ", 1)[0]
+        assert [ln for ln in section.splitlines() if ln.strip()] == [
+            "- [ ]", "- [ ]", "- [ ]"]
 
-    def test_both_daily_widgets_resolve(self):
+    def test_remember_is_a_static_checklist(self):
         text = _read(os.path.join(_STARTERS, "starter_journal.md"))
-        bodies = [tomllib.loads(b) for b in _widget_bodies(text)]
-        priorities = svc.resolve_embed(bodies[0])
-        remember = svc.resolve_embed(bodies[1])
-        assert priorities["kind"] == "todo"
-        assert priorities["add"] is True
-        assert priorities["filters"]["due"] == "today"
-        assert remember["kind"] == "todo"
-        assert remember["add"] is True
-        assert remember["filters"]["project"] == "remember"
-        assert remember["title"] == "Remember"
+        section = text.split("## Remember\n", 1)[1].split("\n## ", 1)[0]
+        assert [ln for ln in section.splitlines() if ln.strip()] == [
+            "- [ ]", "- [ ]", "- [ ]"]
+
+    def test_daily_template_has_no_live_widgets(self):
+        text = _read(os.path.join(_STARTERS, "starter_journal.md"))
+        assert "```ptos" not in text
 
 
 class TestWeeklyTemplate:

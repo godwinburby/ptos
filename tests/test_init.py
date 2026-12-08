@@ -40,9 +40,10 @@ class TestInitPtos:
         assert (ptos_home / "config" / "queries.toml").exists()
         assert (ptos_home / "config" / "presets.toml").exists()
 
-    def test_creates_daily_template(self, ptos_home):
+    def test_creates_journal_template(self, ptos_home):
         ptos.init_ptos()
-        assert (ptos_home / "templates" / "daily.md").exists()
+        assert (ptos_home / "templates" / "journal.md").exists()
+        assert not (ptos_home / "templates" / "daily.md").exists()
 
     def test_creates_weekly_review_template(self, ptos_home):
         ptos.init_ptos()
@@ -52,15 +53,24 @@ class TestInitPtos:
 
     def test_init_preserves_custom_templates(self, ptos_home):
         (ptos_home / "templates").mkdir(exist_ok=True)
-        (ptos_home / "templates" / "daily.md").write_text(
+        (ptos_home / "templates" / "journal.md").write_text(
             "# Mine\n", encoding="utf-8")
         (ptos_home / "templates" / "weekly_review.md").write_text(
             "# My week\n", encoding="utf-8")
         ptos.init_ptos()
-        assert (ptos_home / "templates" / "daily.md").read_text(
+        assert (ptos_home / "templates" / "journal.md").read_text(
             encoding="utf-8") == "# Mine\n"
         assert (ptos_home / "templates" / "weekly_review.md").read_text(
             encoding="utf-8") == "# My week\n"
+
+    def test_init_seeds_journal_even_with_a_legacy_daily_template(self, ptos_home):
+        (ptos_home / "templates").mkdir(exist_ok=True)
+        (ptos_home / "templates" / "daily.md").write_text(
+            "# Legacy mine\n", encoding="utf-8")
+        ptos.init_ptos()
+        assert (ptos_home / "templates" / "journal.md").exists()
+        assert (ptos_home / "templates" / "daily.md").read_text(
+            encoding="utf-8") == "# Legacy mine\n"
 
     def test_creates_current_year_log(self, ptos_home):
         ptos.init_ptos()
