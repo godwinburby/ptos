@@ -294,7 +294,9 @@ def build_parser(cycles):
                           "  read PATH                      print note content + its backlinks\n"
                           "  edit PATH                      open a note in the editor\n"
                           "  delete PATH [--force]          delete a note (confirms backlinks)\n"
-                          "  id PATH                        print / generate the note's ptos-id")
+                          "  id PATH                        print / generate the note's ptos-id\n"
+                          "  review weekly|monthly|quarterly|yearly\n"
+                          "                                 create Reviews/<period>.md from its template")
     utl.add_argument("--name", dest="notes_name",
                      help="File name for --notes new")
     utl.add_argument("--content", dest="notes_content",
@@ -1115,6 +1117,18 @@ def _handle_notes(args):
         if pos >= len(rest):
             sys.exit(f"--notes {action}: missing path argument")
         return rest[pos]
+
+    if action == "review":
+        kind = (rest[0] if rest else "").lower()
+        if kind not in ("weekly", "monthly", "quarterly", "yearly"):
+            sys.exit("--notes review needs a kind: weekly, monthly, quarterly or yearly")
+        try:
+            item = svc.get_review_templates()["kinds"][kind]
+            ptos.create_file("Reviews", item["default_name"], item["content"])
+        except Exception as e:
+            sys.exit(str(e))
+        print(f"Review created: Reviews/{item['default_name']}.md")
+        return
 
     if action == "list":
         path = need() if rest else ""

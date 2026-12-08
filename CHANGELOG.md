@@ -20,6 +20,13 @@ Format: `[version or date] — description`
 - **No legacy file fallback** — the old `templates/daily.md` name is no longer read; only `journal.md` (then `templates/note.md`) is used. `--init` and `--doctor --fix` seed `journal.md` whenever it is missing and never delete or modify an existing `daily.md`, so old file contents stay on disk but do not affect new journal entries.
 - **Tests** — `tests/test_init.py` asserts `journal.md` is seeded, and `tests/test_planning_templates.py` pins that a stray `daily.md` is ignored.
 
+### Weekly, monthly, quarterly and yearly review pages
+
+- **Four review templates ship with PTOS** — `starters/starter_weekly_review.md` is replaced with the supplied version (adds `## 2. PROJECT CHECK` and renumbers the sections), and `starter_monthly_review.md`, `starter_quarterly_review.md` and `starter_yearly_review.md` are new. The daily starter becomes the supplied version verbatim: one Remember checkbox, a `## Project progress *(optional)*` section, and `-` reflection bullets. `_load_starter` registers all four review names, and `init_ptos()` / `doctor_check(fix=True)` seed `templates/<kind>_review.md` with `_write_if_missing` — existing customised templates and journal entries are never overwritten.
+- **One resolver, two surfaces** — `ptos_service.get_review_templates()` resolves each kind independently (`templates/<kind>_review.md` wins, else the bundled starter), substitutes `{{week}}`/`{{month}}`/`{{quarter}}`/`{{year}}` (and `{{date}}`), and returns the default page name (`2026-W50`, `2026-12`, `2026-Q4`, `2026`). The New Page dialog offers all four and creates `notes/Reviews/<period>.md` through the ordinary `/notes/new-file` path; `ptos --notes review weekly|monthly|quarterly|yearly` creates the same file through the same resolver and refuses an existing one.
+- **Existing installs keep their wording** — a customised `weekly_review.md` still wins while a missing `monthly_review.md` falls back to the starter; the resolver deliberately does not inherit `templates/note.md`, which `get_note_template` would use for a missing category.
+- **Tests** — `tests/test_planning_templates.py` covers the new starter bodies, the built-in stubs, per-kind period names, custom-template override and the note-template trap; `tests/test_init.py` gains seeding/preserve/`--doctor --fix` coverage for all four reviews; `tests/test_notes_cli.py` covers create, refuse-existing, unknown kind and custom template.
+
 ## 2026-12-07
 
 ### Windows launcher stops dirtying `run_ptos.ps1`

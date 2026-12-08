@@ -92,6 +92,9 @@
       <option value="project">Project</option>
       <option value="area">Area</option>
       <option value="weekly_review">Weekly Review</option>
+      <option value="monthly_review">Monthly Review</option>
+      <option value="quarterly_review">Quarterly Review</option>
+      <option value="yearly_review">Yearly Review</option>
       <option value="folder">Folder template</option>
     </select>
     <div id="template-choice" style="display:none;margin-top:12px;padding:10px;background:var(--surface-2);border-radius:6px;">
@@ -193,16 +196,20 @@ function onPageTemplateChange() {
       ? areaTpl.replace(/\{\{AREA\}\}/g, areaSlug).replace(/\{\{AREA_TITLE\}\}/g, areaTitle)
       : '# {{AREA_TITLE}}\n\nArea page for **{{AREA}}** — tasks, notes, and records filtered to this area.\n\n---\n\n## Tasks\n\n```ptos\nview = "todo"\narea = "{{AREA}}"\nadd = true\ntitle = "Tasks in {{AREA_TITLE}}"\nlimit = 20\n```\n';
     choice.style.display = "none";
-  } else if (kind === "weekly_review") {
-    _templateContent = {{ page_templates.weekly_review|tojson }};
-    var weeklyName = document.getElementById("nfl-name");
-    if (!weeklyName.value.trim()) {
-      weeklyName.value = {{ page_templates.current_week|tojson }};
+  } else if (kind === "weekly_review" || kind === "monthly_review" ||
+             kind === "quarterly_review" || kind === "yearly_review") {
+    var reviews = {{ page_templates.reviews|tojson }};
+    var reviewKey = kind.replace(/_review$/, "");
+    var review = reviews[reviewKey] || {};
+    _templateContent = review.content || "";
+    var reviewName = document.getElementById("nfl-name");
+    if (!reviewName.value.trim() && review.default_name) {
+      reviewName.value = review.default_name;
     }
-    var weeklyFolder = document.getElementById("nfl-folder");
-    if (!weeklyFolder.value) {
+    var reviewFolder = document.getElementById("nfl-folder");
+    if (!reviewFolder.value) {
       addFolderOption("Reviews");
-      weeklyFolder.value = "Reviews";
+      reviewFolder.value = "Reviews";
     }
     choice.style.display = "none";
   } else if (kind === "folder") {

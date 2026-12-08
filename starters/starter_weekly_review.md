@@ -1,7 +1,6 @@
 # Weekly Review — {{week}}
 
-## 1. Life check
-
+## 1. LIFE CHECK
 - Health:
 - Family:
 - Career:
@@ -12,30 +11,32 @@
 
 **What needs attention?**
 
-## 2. This week's focus
+## 2. PROJECT CHECK
+- Which active projects received attention?
+- What progress did I make?
+- Is anything blocked, stalled or no longer important?
 
-**My main focus:**
+## 3. THIS WEEK'S FOCUS
+**Main focus:**
 
-**My second focus (optional):**
+**Second focus (optional):**
 
-## 3. Important actions
+Which life area or project deserves attention this week?
 
+## 4. IMPORTANT ACTIONS
 1.
 2.
 3.
 
-## 4. Carry forward
-
+## 5. CARRY FORWARD
 What remains unfinished or needs attention?
 
 -
 
-## 5. Let go
-
+## 6. LET GO
 What can I stop worrying about, postpone or discard?
 
 -
 
-## My guiding thought for this week
-
+## Guiding thought
 What is the next right thing to do, and how can I do it with love?

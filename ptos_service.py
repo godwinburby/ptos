@@ -8426,6 +8426,63 @@ def svc_parent_template(rel_path):
     return ptos.find_parent_template(rel_path)
 
 
+REVIEW_TEMPLATES = {
+    "weekly": ("weekly_review", "Weekly Review", "week"),
+    "monthly": ("monthly_review", "Monthly Review", "month"),
+    "quarterly": ("quarterly_review", "Quarterly Review", "quarter"),
+    "yearly": ("yearly_review", "Yearly Review", "year"),
+}
+
+
+def _review_template_content(name, context):
+    """Resolve a review template: templates/<name>.md wins, else the starter.
+
+    Deliberately not get_note_template(), which falls back to templates/note.md
+    for a missing category — a review page must not inherit the generic note
+    stub."""
+    content = ""
+    path = os.path.join(ptos.TEMPLATE_DIR, f"{name}.md")
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            content = f.read()
+    if not content:
+        content = ptos._load_starter(name)
+    for key, val in context.items():
+        content = content.replace(f"{{{{{key}}}}}", str(val))
+    return content
+
+
+def get_review_templates(as_of=None):
+    """The four review-page templates with their current period labels.
+
+    Each kind resolves independently (a user's templates/monthly_review.md
+    only overrides monthly), and every page name stays flat under
+    notes/Reviews — the period token already carries the year."""
+    day = as_of or ptos.today()
+    iso_year, iso_week, _ = day.isocalendar()
+    current = {
+        "week": f"{iso_year}-W{iso_week:02d}",
+        "month": f"{day.year}-{day.month:02d}",
+        "quarter": f"{day.year}-Q{(day.month - 1) // 3 + 1}",
+        "year": str(day.year),
+    }
+    kinds = {}
+    for kind, (name, label, period) in REVIEW_TEMPLATES.items():
+        context = {period: current[period], "date": day.isoformat()}
+        kinds[kind] = {
+            "label": label,
+            "content": _review_template_content(name, context),
+            "default_name": current[period],
+        }
+    return {
+        "kinds": kinds,
+        "current_week": current["week"],
+        "current_month": current["month"],
+        "current_quarter": current["quarter"],
+        "current_year": current["year"],
+    }
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # Home page (the home note)
 # ══════════════════════════════════════════════════════════════════════════════

@@ -1,22 +1,20 @@
 # Daily — {{date}}
 
 ## Intention
-
 How do I want to live today?
 
 ## My 3 priorities
-
 - [ ]
 - [ ]
 - [ ]
 
 ## Remember
-
-- [ ]
-- [ ]
 - [ ]
 
-## Evening reflection (optional)
+## Project progress *(optional)*
+Which active project, if any, will I move forward today?
+-
 
-* What went well?
-* What needs attention tomorrow?
+## Evening reflection *(optional)*
+- What went well?
+- What needs attention tomorrow?

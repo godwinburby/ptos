@@ -51,17 +51,30 @@ class TestInitPtos:
         assert path.exists()
         assert "# Weekly Review" in path.read_text(encoding="utf-8")
 
+    def test_creates_monthly_quarterly_yearly_templates(self, ptos_home):
+        ptos.init_ptos()
+        for name, header in (("monthly_review", "# Monthly Review"),
+                             ("quarterly_review", "# Quarterly Review"),
+                             ("yearly_review", "# Yearly Review")):
+            path = ptos_home / "templates" / f"{name}.md"
+            assert path.exists()
+            assert path.read_text(encoding="utf-8").startswith(header)
+
     def test_init_preserves_custom_templates(self, ptos_home):
         (ptos_home / "templates").mkdir(exist_ok=True)
         (ptos_home / "templates" / "journal.md").write_text(
             "# Mine\n", encoding="utf-8")
         (ptos_home / "templates" / "weekly_review.md").write_text(
             "# My week\n", encoding="utf-8")
+        (ptos_home / "templates" / "monthly_review.md").write_text(
+            "# My month\n", encoding="utf-8")
         ptos.init_ptos()
         assert (ptos_home / "templates" / "journal.md").read_text(
             encoding="utf-8") == "# Mine\n"
         assert (ptos_home / "templates" / "weekly_review.md").read_text(
             encoding="utf-8") == "# My week\n"
+        assert (ptos_home / "templates" / "monthly_review.md").read_text(
+            encoding="utf-8") == "# My month\n"
 
     def test_init_seeds_journal_even_with_a_legacy_daily_template(self, ptos_home):
         (ptos_home / "templates").mkdir(exist_ok=True)
@@ -324,6 +337,15 @@ class TestDoctorCheck:
         errors, warnings, messages, fixes = ptos.doctor_check(fix=True)
         assert (ptos_home / "config" / "config.toml").exists()
         assert (ptos_home / "config" / "schema.toml").exists()
+
+    def test_fix_creates_only_the_missing_review_template(self, ptos_home):
+        ptos.init_ptos()
+        missing = ptos_home / "templates" / "quarterly_review.md"
+        missing.unlink()
+        _, _, _, fixes = ptos.doctor_check(fix=True)
+        assert missing.exists()
+        assert "Created templates/quarterly_review.md" in fixes
+        assert "Created templates/weekly_review.md" not in fixes
 
     def test_ok_after_init(self, ptos_home):
         ptos.init_ptos()

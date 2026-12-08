@@ -21,7 +21,8 @@ class TestDailyTemplate:
         text = _read(os.path.join(_STARTERS, "starter_journal.md"))
         assert text.startswith("# Daily — {{date}}\n")
         for heading in ("## Intention", "## My 3 priorities", "## Remember",
-                        "## Evening reflection (optional)"):
+                        "## Project progress *(optional)*",
+                        "## Evening reflection *(optional)*"):
             assert heading in text
         assert not text.startswith("---")
         assert "ARRIVE" not in text
@@ -65,8 +66,7 @@ class TestDailyTemplate:
     def test_remember_is_a_static_checklist(self):
         text = _read(os.path.join(_STARTERS, "starter_journal.md"))
         section = text.split("## Remember\n", 1)[1].split("\n## ", 1)[0]
-        assert [ln for ln in section.splitlines() if ln.strip()] == [
-            "- [ ]", "- [ ]", "- [ ]"]
+        assert [ln for ln in section.splitlines() if ln.strip()] == ["- [ ]"]
 
     def test_daily_template_has_no_live_widgets(self):
         text = _read(os.path.join(_STARTERS, "starter_journal.md"))
@@ -77,9 +77,10 @@ class TestWeeklyTemplate:
     def test_starter_has_the_review_sections(self):
         text = _read(os.path.join(_STARTERS, "starter_weekly_review.md"))
         assert text.startswith("# Weekly Review — {{week}}\n")
-        for heading in ("## 1. Life check", "## 2. This week's focus",
-                        "## 3. Important actions", "## 4. Carry forward",
-                        "## 5. Let go", "## My guiding thought for this week"):
+        for heading in ("## 1. LIFE CHECK", "## 2. PROJECT CHECK",
+                        "## 3. THIS WEEK'S FOCUS", "## 4. IMPORTANT ACTIONS",
+                        "## 5. CARRY FORWARD", "## 6. LET GO",
+                        "## Guiding thought"):
             assert heading in text
 
     def test_builtin_stub_matches_the_starter(self):
@@ -97,6 +98,63 @@ class TestWeeklyTemplate:
         assert "{{week}}" not in content
 
 
+class TestReviewTemplates:
+    @pytest.fixture
+    def day(self, monkeypatch):
+        monkeypatch.setattr(ptos, "today", lambda: dt.date(2026, 12, 8))
+        return dt.date(2026, 12, 8)
+
+    def test_starters_have_the_review_sections(self):
+        for name, header in (
+            ("starter_monthly_review.md", "# Monthly Review — {{month}}\n"),
+            ("starter_quarterly_review.md", "# Quarterly Review — {{quarter}}\n"),
+            ("starter_yearly_review.md", "# Yearly Review — {{year}}\n"),
+        ):
+            assert _read(os.path.join(_STARTERS, name)).startswith(header)
+
+    def test_builtin_stubs_match_the_starters(self):
+        for name in ("journal", "weekly_review", "monthly_review",
+                     "quarterly_review", "yearly_review"):
+            assert ptos._load_starter(name) == _read(
+                os.path.join(_STARTERS, f"starter_{name}.md"))
+
+    def test_resolves_every_kind_with_period_names(self, day):
+        import ptos_service as svc
+        templates = svc.get_review_templates()
+        kinds = templates["kinds"]
+        assert set(kinds) == {"weekly", "monthly", "quarterly", "yearly"}
+        assert kinds["weekly"]["default_name"] == "2026-W50"
+        assert kinds["monthly"]["default_name"] == "2026-12"
+        assert kinds["quarterly"]["default_name"] == "2026-Q4"
+        assert kinds["yearly"]["default_name"] == "2026"
+        assert templates["current_month"] == "2026-12"
+        assert kinds["monthly"]["content"].startswith(
+            "# Monthly Review — 2026-12\n")
+        assert "{{month}}" not in kinds["monthly"]["content"]
+        assert kinds["quarterly"]["content"].startswith(
+            "# Quarterly Review — 2026-Q4\n")
+        assert kinds["yearly"]["content"].startswith("# Yearly Review — 2026\n")
+
+    def test_custom_template_wins_per_kind(self, day):
+        import ptos_service as svc
+        os.makedirs(ptos.TEMPLATE_DIR, exist_ok=True)
+        with open(os.path.join(ptos.TEMPLATE_DIR, "monthly_review.md"),
+                  "w", encoding="utf-8") as f:
+            f.write("# My Month {{month}}\n")
+        kinds = svc.get_review_templates()["kinds"]
+        assert kinds["monthly"]["content"] == "# My Month 2026-12\n"
+        assert kinds["quarterly"]["content"].startswith("# Quarterly Review — 2026-Q4\n")
+
+    def test_missing_template_does_not_borrow_note_md(self, day):
+        import ptos_service as svc
+        os.makedirs(ptos.TEMPLATE_DIR, exist_ok=True)
+        with open(os.path.join(ptos.TEMPLATE_DIR, "note.md"),
+                  "w", encoding="utf-8") as f:
+            f.write("# Generic note\n")
+        kinds = svc.get_review_templates()["kinds"]
+        assert kinds["yearly"]["content"].startswith("# Yearly Review — 2026\n")
+
+
 class TestWeeklyReviewPage:
     @pytest.fixture
     def client(self):
@@ -108,17 +166,27 @@ class TestWeeklyReviewPage:
         monkeypatch.setattr(ptos, "today", lambda: dt.date(2026, 12, 7))
         return "2026-W50"
 
-    def test_page_offers_weekly_review(self, client, week):
+    def test_page_offers_every_review(self, client, week):
         html = client.get("/notes").get_data(as_text=True)
-        assert '<option value="weekly_review">Weekly Review</option>' in html
+        for kind, label in (("weekly_review", "Weekly Review"),
+                            ("monthly_review", "Monthly Review"),
+                            ("quarterly_review", "Quarterly Review"),
+                            ("yearly_review", "Yearly Review")):
+            assert f'<option value="{kind}">{label}</option>' in html
         assert week in html
 
     def test_page_templates_fall_back_to_the_starter(self, week):
         import ptos_web
         templates = ptos_web._notes_page_templates()
         assert templates["current_week"] == week
+        assert templates["current_month"] == "2026-12"
+        assert templates["current_quarter"] == "2026-Q4"
+        assert templates["current_year"] == "2026"
         assert templates["weekly_review"].startswith(
             "# Weekly Review — 2026-W50\n")
+        assert templates["monthly_review"].startswith(
+            "# Monthly Review — 2026-12\n")
+        assert templates["reviews"]["yearly"]["default_name"] == "2026"
 
     def test_custom_template_wins_over_the_starter(self, week):
         import ptos_web

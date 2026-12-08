@@ -2240,24 +2240,17 @@ def doctor_check(verbose=False, fix=False, json_output=False):
     else:
         messages.append(("templates/", "Folder exists"))
     
-    journal_tpl = os.path.join(TEMPLATE_DIR, "journal.md")
-    if os.path.exists(journal_tpl):
-        messages.append(("templates/journal.md", "Exists"))
-    else:
-        warnings.append("templates/journal.md missing (optional)")
-        if fix:
-            _write_if_missing(journal_tpl, _load_starter("journal"), "templates/journal.md")
-            fixes_applied.append("Created templates/journal.md")
-
-    weekly_file = os.path.join(TEMPLATE_DIR, "weekly_review.md")
-    if not os.path.exists(weekly_file):
-        warnings.append("templates/weekly_review.md missing (optional)")
-        if fix:
-            _write_if_missing(weekly_file, _load_starter("weekly_review"),
-                              "templates/weekly_review.md")
-            fixes_applied.append("Created templates/weekly_review.md")
-    else:
-        messages.append(("templates/weekly_review.md", "Exists"))
+    for _name in ("journal", "weekly_review", "monthly_review",
+                  "quarterly_review", "yearly_review"):
+        _tpl = os.path.join(TEMPLATE_DIR, f"{_name}.md")
+        if os.path.exists(_tpl):
+            messages.append((f"templates/{_name}.md", "Exists"))
+        else:
+            warnings.append(f"templates/{_name}.md missing (optional)")
+            if fix:
+                _write_if_missing(_tpl, _load_starter(_name),
+                                  f"templates/{_name}.md")
+                fixes_applied.append(f"Created templates/{_name}.md")
     
     # ── Spec checks: TOML validity, config shape, .ptos_home, data sanity ──
     
@@ -8241,7 +8234,8 @@ def _load_starter(name):
     """Load starter content from starters/ folder.
     Falls back to a minimal stub if the file is missing."""
     base = STARTER_DIR
-    md_names = {"journal", "weekly_review", "note", "book", "audiobook", "youtube", "project_note"}
+    md_names = {"journal", "weekly_review", "monthly_review", "quarterly_review",
+                "yearly_review", "note", "book", "audiobook", "youtube", "project_note"}
     fname = f"starter_{name}.md" if name in md_names else f"starter_{name}.toml"
     path = os.path.join(base, fname)
     if os.path.exists(path):
@@ -8252,8 +8246,11 @@ def _load_starter(name):
         "schema":  "[types]\nallowed = []\n",
         "queries": "# no starter queries\n",
         "presets": "# no starter presets\n",
-        "journal": "# Daily — {{date}}\n\n## Intention\n\nHow do I want to live today?\n\n## My 3 priorities\n\n- [ ]\n- [ ]\n- [ ]\n\n## Remember\n\n- [ ]\n- [ ]\n- [ ]\n\n## Evening reflection (optional)\n\n* What went well?\n* What needs attention tomorrow?\n",
-        "weekly_review": "# Weekly Review — {{week}}\n\n## 1. Life check\n\n- Health:\n- Family:\n- Career:\n- Finances:\n- Faith:\n- Personal growth:\n- Home:\n\n**What needs attention?**\n\n## 2. This week's focus\n\n**My main focus:**\n\n**My second focus (optional):**\n\n## 3. Important actions\n\n1.\n2.\n3.\n\n## 4. Carry forward\n\nWhat remains unfinished or needs attention?\n\n-\n\n## 5. Let go\n\nWhat can I stop worrying about, postpone or discard?\n\n-\n\n## My guiding thought for this week\n\nWhat is the next right thing to do, and how can I do it with love?\n",
+        "journal": '# Daily — {{date}}\n\n## Intention\nHow do I want to live today?\n\n## My 3 priorities\n- [ ]\n- [ ]\n- [ ]\n\n## Remember\n- [ ]\n\n## Project progress *(optional)*\nWhich active project, if any, will I move forward today?\n-\n\n## Evening reflection *(optional)*\n- What went well?\n- What needs attention tomorrow?\n',
+        "weekly_review": "# Weekly Review — {{week}}\n\n## 1. LIFE CHECK\n- Health:\n- Family:\n- Career:\n- Finances:\n- Faith:\n- Personal growth:\n- Home:\n\n**What needs attention?**\n\n## 2. PROJECT CHECK\n- Which active projects received attention?\n- What progress did I make?\n- Is anything blocked, stalled or no longer important?\n\n## 3. THIS WEEK'S FOCUS\n**Main focus:**\n\n**Second focus (optional):**\n\nWhich life area or project deserves attention this week?\n\n## 4. IMPORTANT ACTIONS\n1.\n2.\n3.\n\n## 5. CARRY FORWARD\nWhat remains unfinished or needs attention?\n\n-\n\n## 6. LET GO\nWhat can I stop worrying about, postpone or discard?\n\n-\n\n## Guiding thought\nWhat is the next right thing to do, and how can I do it with love?\n",
+        "monthly_review": '# Monthly Review — {{month}}\n\n## 1. LIFE AREAS\nFor each area, briefly note what is going well and what needs attention.\n\n- Health:\n- Family:\n- Career:\n- Finances:\n- Faith:\n- Personal growth:\n- Home:\n\n**What has been neglected?**\n\n## 2. PROJECTS\n- What progressed?\n- What was completed?\n- What is stalled or blocked?\n- What should be paused, changed or abandoned?\n\n## 3. NEXT MONTH\n**Main focus:**\n\n**Important project milestones:**\n\n**Other matters needing attention:**\n\n## 4. REFLECTION\n- What did this month teach me?\n- What should I do differently?\n',
+        "quarterly_review": '# Quarterly Review — {{quarter}}\n\n## 1. LIFE DIRECTION\nAm I giving appropriate attention to my important life areas?\n\n- Health:\n- Family:\n- Career:\n- Finances:\n- Faith:\n- Personal growth:\n- Home:\n\n## 2. PROJECT PORTFOLIO\n- Which projects deserve continued effort?\n- Which should be completed?\n- Which should be paused or abandoned?\n- Are there important outcomes I have been avoiding?\n\n## 3. RESOURCES\nAm I allocating my time, energy and money wisely?\nWhat constraints should shape my choices?\n\n## 4. NEXT QUARTER\n**The 1–3 most important outcomes I want to pursue:**\n\n1.\n2.\n3.\n\n**What will I deliberately not pursue?**\n',
+        "yearly_review": '# Yearly Review — {{year}}\n\n## 1. LOOK BACK\n- What happened this year?\n- What am I grateful for?\n- What did I learn?\n- What was difficult, and how did I respond?\n\n## 2. LIFE AREAS\nHow did I care for each area?\n\n- Health:\n- Family:\n- Career:\n- Finances:\n- Faith:\n- Personal growth:\n- Home:\n\nWhat needs more care in the coming year?\n\n## 3. PROJECTS\n- What did I accomplish?\n- What remains unfinished?\n- Which projects are still meaningful?\n- Which projects should I close, pause or reconsider?\n\n## 4. LOOK FORWARD\n- What kind of person do I want to become?\n- What kind of life do I want to build?\n- Which important outcomes deserve my attention?\n\n## 5. GUIDING PRINCIPLES\nWhat values and principles will guide my decisions?\n',
         "note":    "---\ntitle: {{title}}\ndate: {{date}}\n---\n\n# {{title}}\n\n_Created: {{date}}_\n",
         "book":    "---\ntitle: {{title}}\ndate: {{date}}\nauthor: \"\"\nrating: \"\"\ntags: \"\"\n---\n\n# {{title}}\n\n## Key Takeaways\n\n-\n\n## Favorite Quotes\n\n>\n\n## Would Recommend?\n\n## What I'll Apply\n",
         "audiobook": "---\ntitle: {{title}}\ndate: {{date}}\nauthor: \"\"\nnarrator: \"\"\nrating: \"\"\nduration: \"\"\nspeed: \"1x\"\ntags: \"\"\n---\n\n# {{title}}\n\n## Key Takeaways\n\n-\n\n## Favorite Quotes\n\n>\n\n## Would Recommend?\n\n## What I'll Apply\n",
@@ -8957,16 +8954,13 @@ def init_ptos(demo=None):
     _write_if_missing(SCHEMA_PATH,  _load_starter("schema"),  "config/schema.toml")
     _write_if_missing(QUERIES_PATH, _load_starter("queries"), "config/queries.toml")
     _write_if_missing(PRESETS_PATH, _load_starter("presets"), "config/presets.toml")
-    _write_if_missing(
-        os.path.join(TEMPLATE_DIR, "journal.md"),
-        _load_starter("journal"),
-        "templates/journal.md"
-    )
-    _write_if_missing(
-        os.path.join(TEMPLATE_DIR, "weekly_review.md"),
-        _load_starter("weekly_review"),
-        "templates/weekly_review.md"
-    )
+    for _name in ("journal", "weekly_review", "monthly_review",
+                  "quarterly_review", "yearly_review"):
+        _write_if_missing(
+            os.path.join(TEMPLATE_DIR, f"{_name}.md"),
+            _load_starter(_name),
+            f"templates/{_name}.md"
+        )
     _write_if_missing(
         os.path.join(TEMPLATE_DIR, "note.md"),
         _load_starter("note"),

@@ -165,6 +165,42 @@ class TestNotesCliId:
         assert capsys.readouterr().out.strip() == "abc123"
 
 
+class TestNotesCliReview:
+    def test_creates_weekly_review(self, monkeypatch, capsys):
+        _run(monkeypatch, "--notes", "review", "weekly")
+        year, week, _ = ptos.today().isocalendar()
+        name = f"{year}-W{week:02d}"
+        assert _read(f"Reviews/{name}.md").startswith("# Weekly Review")
+        assert f"Reviews/{name}.md" in capsys.readouterr().out
+
+    def test_creates_monthly_review(self, monkeypatch):
+        _run(monkeypatch, "--notes", "review", "monthly")
+        day = ptos.today()
+        assert _read(f"Reviews/{day.year}-{day.month:02d}.md").startswith(
+            "# Monthly Review")
+
+    def test_refuses_to_overwrite(self, monkeypatch):
+        _run(monkeypatch, "--notes", "review", "yearly")
+        with pytest.raises(SystemExit) as exc:
+            _run(monkeypatch, "--notes", "review", "yearly")
+        assert "already exists" in str(exc.value.code)
+
+    def test_unknown_kind_exits(self, monkeypatch):
+        with pytest.raises(SystemExit) as exc:
+            _run(monkeypatch, "--notes", "review", "daily")
+        assert "weekly, monthly, quarterly or yearly" in str(exc.value.code)
+
+    def test_uses_a_custom_template(self, monkeypatch):
+        os.makedirs(ptos.TEMPLATE_DIR, exist_ok=True)
+        with open(os.path.join(ptos.TEMPLATE_DIR, "monthly_review.md"),
+                  "w", encoding="utf-8") as f:
+            f.write("# Mine {{month}}\n")
+        _run(monkeypatch, "--notes", "review", "monthly")
+        day = ptos.today()
+        name = f"{day.year}-{day.month:02d}"
+        assert _read(f"Reviews/{name}.md") == f"# Mine {name}\n"
+
+
 class TestNotesCliMisc:
     def test_unknown_action_exits(self, monkeypatch):
         with pytest.raises(SystemExit) as exc:

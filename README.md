@@ -436,8 +436,9 @@ last contact. Days threshold can be adjusted on the page.
 Daily markdown journal editor. Opens today's journal. Navigate to previous or future
 dates; forward navigation is blocked past today. Creates a new entry from template
 for dates with no file — the default daily template asks for an intention, a
-three-item checklist of priorities, a second checklist for Remember, and an
-optional evening reflection, so the entry records exactly what you wrote that day.
+three-item checklist of priorities, a Remember checklist, an optional project
+progress note, and an optional evening reflection, so the entry records exactly
+what you wrote that day.
 Autosaves after 2.5 seconds of inactivity. Saves with a `.bak` backup
 automatically.
 
@@ -459,9 +460,11 @@ folder may contain a `template.md` that is applied to new files created in it.
 Features:
 - Arbitrary folder nesting — create any structure you need
 - New Folder / New File / Rename / Delete with confirmation dialogs
-- **Weekly Review** template in the New Page dialog — creates an ISO-week page at
-  `notes/Reviews/2026-W50.md` from `templates/weekly_review.md` (falling back to
-  the bundled starter), ready to edit like any other note
+- **Review pages** in the New Page dialog — Weekly, Monthly, Quarterly and Yearly
+  reviews create `notes/Reviews/<period>.md` (`2026-W50`, `2026-12`, `2026-Q4`,
+  `2026`) from `templates/<kind>_review.md` (falling back to the bundled starter),
+  ready to edit like any other note. `ptos --notes review <kind>` creates the same
+  page from the CLI.
 - Note names display without the `.md` extension (links still use the real file)
 - Rename accepts the name with or without `.md` — it never doubles the extension
 - Renaming a note updates any favorites and project note links that pointed at it
@@ -2197,7 +2200,7 @@ ptos -y test -t td --delete --all
 | `--retro-id TYPE` | | Assign an `id=` to an existing record/todo/note that lacks one (match via `--where`/`--search`) |
 | `--linked-to TYPE:ID` | | Filter query results to entries linked to the given target |
 | `--convert "WHERE..." TARGET [--set k=v ...] [--keep] [--keep-note] [--all]` | | Convert matched records to another type. Omit TARGET for type suggestion mode; a TARGET equal to the source type duplicates the record (original kept only with `--keep`) |
-| `--notes ACTION PATH [--name N] [--content C] [--force]` | | Notes management. Actions: `list`, `template`, `new`, `read`, `edit`, `delete`, `id`. `new` creates a `.md` file (template auto-applied); `delete` warns on backlinks unless `--force`; `id` prints/generates the note's `ptos-id` |
+| `--notes ACTION PATH [--name N] [--content C] [--force]` | | Notes management. Actions: `list`, `template`, `new`, `read`, `edit`, `delete`, `id`, `review`. `new` creates a `.md` file (template auto-applied); `delete` warns on backlinks unless `--force`; `id` prints/generates the note's `ptos-id`; `review weekly\|monthly\|quarterly\|yearly` creates `Reviews/<period>.md` from its template |
 | `--backlinks SUBJECT` | | Show what links to a `type:id` target |
 | `--find TEXT` | | Universal search across records, journal, todo, and notes (glob wildcards supported) |
 | `--link-ids` | | List all `type:id` targets in the system |
@@ -2638,15 +2641,18 @@ ptos --edit j         # same via edit shortcut
 ```
 
 The daily template ships as `starters/starter_journal.md` — `--init` copies it to
-`templates/journal.md` (Intention / My 3 priorities / Remember / Evening reflection).
-My 3 priorities and Remember are static `- [ ]` checklists:
+`templates/journal.md` (Intention / My 3 priorities / Remember / Project progress /
+Evening reflection). My 3 priorities and Remember are static `- [ ]` checklists:
 a journal is a historical record, so nothing in it re-resolves against today's
 todos. Live todo widgets stay available in notes and Home through a
 `view = "todo"` fence. Edit `templates/journal.md` to customise the journal format
-(falls back to a built-in stub if the file is missing). `--init` also writes
-`templates/weekly_review.md` from `starters/starter_weekly_review.md`, used by
-**New Page → Weekly Review**, which creates `notes/Reviews/YYYY-Www.md`. Existing
-template files are never overwritten by `--init` or `--doctor --fix`.
+(falls back to a built-in stub if the file is missing). `--init` also writes the
+four review templates from `starters/starter_<kind>_review.md`, used by
+**New Page → Weekly / Monthly / Quarterly / Yearly Review**, which create
+`notes/Reviews/YYYY-Www.md`, `YYYY-MM.md`, `YYYY-Qn.md` and `YYYY.md`.
+`ptos --notes review weekly|monthly|quarterly|yearly` creates the same page from
+the CLI. Existing template files are never overwritten by `--init` or
+`--doctor --fix`.
 
 Journal files are stored at `journal/YYYY/YYYY-MM-DD.md`.
 
