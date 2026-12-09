@@ -8,13 +8,10 @@ How do I want to live today?
 - [ ]
 - [ ]
 
-## Remember
+## Log
 - [ ]
 
-## Project progress *(optional)*
-Which active project, if any, will I move forward today?
--
+## Evening reflection (optional)
 
-## Evening reflection *(optional)*
-- What went well?
-- What needs attention tomorrow?
+### What went well?
+### What needs attention tomorrow?
