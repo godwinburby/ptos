@@ -27,6 +27,9 @@ class TestStripConflictSuffix:
     def test_rclone_conflict2(self):
         assert _strip_conflict_suffix("todo.txt.conflict2") == "todo.txt"
 
+    def test_legacy_conflict_suffix(self):
+        assert _strip_conflict_suffix("2026.log.conflict") == "2026.log"
+
     def test_no_conflict(self):
         assert _strip_conflict_suffix("2026.log") == "2026.log"
 
@@ -184,6 +187,18 @@ class TestFindSyncConflicts:
         assert conflicts[0]["device"] == "XAJ7GJU"
         assert "2026.log" in conflicts[0]["original_path"]
 
+    def test_detects_legacy_conflict_suffix(self):
+        records_dir = ptos.RECORDS_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        with open(os.path.join(records_dir, "2026.log"), "w") as f:
+            f.write("")
+        with open(os.path.join(records_dir, "2026.log.conflict"), "w") as f:
+            f.write("")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 1
+        assert conflicts[0]["original_path"] == "records/2026.log"
+        assert conflicts[0]["conflict_path"] == "records/2026.log.conflict"
+
     def test_detects_todo_conflict(self):
         todo_dir = ptos.TODO_DIR
         os.makedirs(todo_dir, exist_ok=True)
@@ -230,6 +245,12 @@ class TestFindSyncConflicts:
         todo_dir = ptos.TODO_DIR
         os.makedirs(records_dir, exist_ok=True)
         os.makedirs(todo_dir, exist_ok=True)
+        for dirpath, name in (
+                (records_dir, "2026.log"),
+                (todo_dir, "todo.txt"),
+                (todo_dir, "done.txt")):
+            with open(os.path.join(dirpath, name), "w") as f:
+                f.write("")
         with open(os.path.join(records_dir,
                  "2026.sync-conflict-20260911-113533-XAJ7GJU.log"), "w") as f:
             f.write("")
@@ -358,6 +379,80 @@ class TestFindSyncConflicts:
         records_dir = ptos.RECORDS_DIR
         os.makedirs(records_dir, exist_ok=True)
         with open(os.path.join(records_dir, "2026-DESKTOP-X.log"), "w") as f:
+            f.write("")
+        assert find_sync_conflicts() == []
+
+    def test_lone_conflict_named_note_is_not_a_conflict(self):
+        notes_dir = ptos.NOTES_DIR
+        os.makedirs(notes_dir, exist_ok=True)
+        with open(os.path.join(
+                notes_dir, "conflict-resolution-ideas.md"), "w") as f:
+            f.write("# Ideas\n")
+        assert find_sync_conflicts() == []
+
+    def test_conflict_named_note_pairs_with_real_sync_file(self):
+        notes_dir = ptos.NOTES_DIR
+        os.makedirs(notes_dir, exist_ok=True)
+        with open(os.path.join(
+                notes_dir, "conflict-resolution-ideas.md"), "w") as f:
+            f.write("# Ideas\n")
+        with open(os.path.join(
+                notes_dir,
+                "conflict-resolution-ideas.sync-conflict-20261209-101010-ABCDEFG.md"),
+                "w") as f:
+            f.write("# Ideas\nMore\n")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 1
+        assert conflicts[0]["original_path"].endswith(
+            "notes/conflict-resolution-ideas.md")
+        assert conflicts[0]["conflict_path"].endswith(
+            "notes/conflict-resolution-ideas.sync-conflict-20261209-101010-ABCDEFG.md")
+
+    def test_no_conflict_is_its_own_original(self):
+        records_dir = ptos.RECORDS_DIR
+        notes_dir = ptos.NOTES_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        os.makedirs(notes_dir, exist_ok=True)
+        for name in ("2026.log",
+                     "2026.sync-conflict-20261209-101010-ABCDEFG.log"):
+            with open(os.path.join(records_dir, name), "w") as f:
+                f.write("")
+        for name in ("meeting-notes.md", "conflict-resolution-ideas.md"):
+            with open(os.path.join(notes_dir, name), "w") as f:
+                f.write("# Note\n")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 1
+        for c in conflicts:
+            assert c["original_path"] != c["conflict_path"]
+
+    def test_dropbox_conflicted_copy_pairs_with_canonical(self):
+        todo_dir = ptos.TODO_DIR
+        os.makedirs(todo_dir, exist_ok=True)
+        with open(os.path.join(todo_dir, "todo.txt"), "w") as f:
+            f.write("(A) Buy milk\n")
+        with open(os.path.join(
+                todo_dir, "todo (Alice's conflicted copy 2026-11-12).txt"),
+                "w") as f:
+            f.write("(B) Buy eggs\n")
+        conflicts = find_sync_conflicts()
+        assert len(conflicts) == 1
+        assert conflicts[0]["original_path"].endswith("todo/todo.txt")
+
+    def test_dropbox_conflicted_copy_without_canonical_is_not_a_conflict(self):
+        todo_dir = ptos.TODO_DIR
+        os.makedirs(todo_dir, exist_ok=True)
+        with open(os.path.join(
+                todo_dir, "todo (Alice's conflicted copy 2026-11-12).txt"),
+                "w") as f:
+            f.write("(B) Buy eggs\n")
+        assert find_sync_conflicts() == []
+
+    def test_orphan_syncthing_conflict_is_not_listed(self):
+        records_dir = ptos.RECORDS_DIR
+        os.makedirs(records_dir, exist_ok=True)
+        with open(os.path.join(
+                records_dir,
+                "2026.sync-conflict-20261209-101010-ABCDEFG.log"), "w") as f:
             f.write("")
         assert find_sync_conflicts() == []
 
@@ -608,6 +703,8 @@ class TestDoctorReportsConflicts:
     def test_conflict_warning(self):
         records_dir = ptos.RECORDS_DIR
         os.makedirs(records_dir, exist_ok=True)
+        with open(os.path.join(records_dir, "2026.log"), "w") as f:
+            f.write("")
         with open(os.path.join(records_dir,
                  "2026.sync-conflict-20260911-113533-XAJ7GJU.log"), "w") as f:
             f.write("")

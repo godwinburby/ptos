@@ -1909,19 +1909,21 @@ conflict files (e.g. `2026.sync-conflict-20260911-113533-XXXXX.log`). PTOS
 detects and helps resolve these for **records, todos, done.txt, journal, and
 notes** — regardless of which sync tool created them.
 
-**Detection:** Any file with `conflict` in the name (case-insensitive) under
-`records/`, `todo/`, `journal/`, or `notes/` is flagged. Patterns handled:
-Syncthing (`*.sync-conflict-*`), rclone (`.conflictN`), Nextcloud, and any
-generic `*conflict*` filename. PTOS also pairs app-agnostic siblings: a file in
+**Detection:** PTOS recognises conflict markers in filenames rather than the
+word `conflict` itself. Under `records/`, `todo/`, `journal/`, or `notes/` it
+flags a file whose name carries a known marker — `.sync-conflict-YYYYMMDD-HHMMSS-ID`,
+`(conflict YYYY-MM-DD-HH-MM-SS)`, `.conflictN`, or `.conflict` — and recovers
+the original name by stripping that marker, so a note called
+`conflict-resolution-ideas.md` is never treated as one. PTOS also pairs app-agnostic siblings: a file in
 the same folder with the same extension whose name is another file's name plus
-a conflict-looking decoration — e.g. OneDrive's `2026-DESKTOP-ABC123.log` beside
+a conflict-looking decoration — e.g. `2026-DESKTOP-ABC123.log` beside
 `2026.log`. A decoration qualifies when it mentions `conflict`/`copy`, contains
 a date, or looks like a machine name (6+ characters with a digit or capital).
 Intentional suffixes (`summary`, `archive`, `backup`, `bak`, `old`, `draft`, or
 a bare `copy`) are never treated as conflicts, so `Home (backup 2026-11-03
-2240).md` is left alone. A sibling is only flagged when its original still
-exists. Files matching `.trashed-*` or inside `.stversions/` directories are
-excluded.
+2240).md` is left alone. A conflict file is only listed when its original
+still exists. Files matching `.trashed-*` or inside `.stversions/` directories
+are excluded.
 
 **CLI** (`--resolve-conflicts`):
 ```bash

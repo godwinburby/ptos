@@ -5,6 +5,15 @@ Format: `[version or date] — description`
 
 ---
 
+## 2026-12-09
+
+### Conflict detection no longer trusts the word "conflict"
+
+- **Known filename markers only** — `find_sync_conflicts()` Pass A used to flag any file whose name contained `conflict`, then fall back to pairing it with itself when no pattern matched. A note called `conflict-resolution-ideas.md` was listed as a conflict whose original was itself, and Keep original then deleted it. A filename now counts only when stripping a recognised marker (`.sync-conflict-YYYYMMDD-HHMMSS-ID`, `(conflict YYYY-MM-DD-HH-MM-SS)`, `.conflictN`/`.conflict`) yields a different original name; files with no marker are left to Pass B, which already requires a real canonical sibling.
+- **Defence in depth** — after building the list, any entry whose `original_path` equals its `conflict_path` or whose original file no longer exists is dropped, so no code path can return a self-pair or steer a keep/delete at a missing original.
+- **Generic wording** — conflict detection docstrings, the section comment in `ptos_web.py`, and the README describe the marker shapes rather than naming a sync vendor; the `.conflict` legacy suffix now only matches when it ends the stem, so a note such as `my.conflict-notes.md` is not mistaken for `my.md`.
+- **Tests** — `tests/test_sync_conflicts.py` covers a lone conflict-named note, a conflict-named note beside a real conflict file, the no-self-pair/no-orphan invariant over a mixed folder, and Dropbox's `conflicted copy` decoration with and without a canonical.
+
 ## 2026-12-08
 
 ### Daily journal priorities are static again

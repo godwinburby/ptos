@@ -139,12 +139,14 @@ def get_log_files():
 def find_sync_conflicts():
     """Scan records/, todo/, journal/, notes/ for sync conflict siblings.
 
-    Pass A flags files with 'conflict' in the name (Syncthing, Nextcloud,
-    rclone, any generic name) and keeps their parsed metadata. Pass B adds
-    generic same-folder/same-extension pairs whose name is another file's
-    name plus decoration (device name, timestamp, 'conflicted copy', ...),
-    so OneDrive-style `2026-DESKTOP-ABC123.log` is caught without a vendor
-    list. .trashed-* prefix files and .stversions/ directories are skipped.
+    Pass A flags a file only when its name carries a recognised conflict
+    marker that strips down to a different original name (see
+    `_strip_conflict_suffix`), so a note merely called
+    `conflict-resolution-ideas.md` is not one. Pass B adds generic
+    same-folder/same-extension pairs whose name is another file's name plus
+    decoration (device name, timestamp, 'conflicted copy', ...), so
+    `2026-DESKTOP-ABC123.log` is caught without a vendor list.
+    .trashed-* prefix files and .stversions/ directories are skipped.
     Returns list of dicts with keys: original_path, conflict_path,
     file_type (records|todo|done|notes|journal), device, detected_at."""
     results = []
@@ -162,18 +164,21 @@ def find_sync_conflicts():
             dirs[:] = [d for d in dirs if d != ".stversions"]
 
             for fname in files:
-                if "conflict" not in fname.lower():
-                    continue
                 if fname.startswith(".trashed-"):
                     continue
                 ext = os.path.splitext(fname)[1].lower()
-                # back-compat: .conflictN suffix (rclone-style), e.g. .conflict1, .conflict2
-                is_conflict_ext = ext.startswith(".conflict") and ext[9:].isdigit()
+                # back-compat: .conflict and .conflictN suffixes, e.g. .conflict1
+                is_conflict_ext = (
+                    ext == ".conflict"
+                    or (ext.startswith(".conflict") and ext[9:].isdigit()))
                 if ext not in extensions and not is_conflict_ext:
                     continue
-                # derive the original filename by stripping the conflict pattern
-                entry = _conflict_entry(
-                    root, file_type, _strip_conflict_suffix(fname), fname)
+                # derive the original filename by stripping the conflict pattern;
+                # no recognised marker means no conflict (Pass B may still pair it)
+                original_name = _strip_conflict_suffix(fname)
+                if original_name == fname:
+                    continue
+                entry = _conflict_entry(root, file_type, original_name, fname)
                 if entry["conflict_path"] in seen:
                     continue
                 seen[entry["conflict_path"]] = len(results)
@@ -183,37 +188,47 @@ def find_sync_conflicts():
                 entry = _conflict_entry(root, file_type, orig_name, conf_name)
                 idx = seen.get(entry["conflict_path"])
                 if idx is not None:
-                    # Pass A can only recover itself for a recognised word
-                    # without a known pattern (e.g. "todo (conflicted copy)");
-                    # replace that useless self-pair with the real sibling.
                     if results[idx]["original_path"] == entry["conflict_path"]:
                         results[idx] = entry
                     continue
                 seen[entry["conflict_path"]] = len(results)
                 results.append(entry)
-    return results
+    known = []
+    for entry in results:
+        if entry["original_path"] == entry["conflict_path"]:
+            continue
+        if not os.path.exists(
+                os.path.join(BASE_DIR, entry["original_path"])):
+            continue
+        known.append(entry)
+    return known
 
 
 def _strip_conflict_suffix(fname):
-    """Strip sync conflict markers from a filename to recover the original name.
-    Handles patterns: name.sync-conflict-YYYYMMDD-HHMMSS-DEVICEID.ext,
-    name (conflict YYYY-MM-DD-HH-MM-SS).ext, name.log.conflict1, name.txt.conflict2."""
-    # .conflictN suffix (rclone-style): name.log.conflict1 — suffix is the extension itself
-    # os.path.splitext("2026.log.conflict1") → ("2026.log", ".conflict1")
+    """Recover the original name from a recognised conflict filename.
+
+    Handles: <name>.sync-conflict-YYYYMMDD-HHMMSS-<device>.<ext>,
+    <name> (conflict YYYY-MM-DD-HH-MM-SS).<ext>, <name>.<ext>.conflictN.
+    Returns `fname` unchanged when the name carries no recognised marker."""
+    # .conflict / .conflictN suffix: name.log.conflict1 - the suffix is the
+    # extension itself; os.path.splitext("2026.log.conflict1") gives
+    # ("2026.log", ".conflict1")
     base, ext = os.path.splitext(fname)
-    if ext.lower().startswith(".conflict") and ext[9:].isdigit():
+    low_ext = ext.lower()
+    if low_ext == ".conflict" or (
+            low_ext.startswith(".conflict") and low_ext[9:].isdigit()):
         # The base still has the original extension (e.g. "2026.log")
         return base
-    # Syncthing: name.sync-conflict-YYYYMMDD-HHMMSS-DEVICEID.ext
+    # <name>.sync-conflict-YYYYMMDD-HHMMSS-<device>.<ext>
     m = re.match(r'^(.+?)\.sync-conflict-\d{8}-\d{6}-\w+$', base)
     if m:
         return m.group(1) + ext
-    # Nextcloud: name (conflict YYYY-MM-DD-HH-MM-SS).ext
+    # <name> (conflict YYYY-MM-DD-HH-MM-SS).<ext>
     m = re.match(r'^(.+?) \(conflict \d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\)$', base)
     if m:
         return m.group(1) + ext
-    # fallback: strip anything after ".conflict"
-    m = re.match(r'^(.+?)\.conflict.*$', base)
+    # <name>.conflict or <name>.conflictN
+    m = re.match(r'^(.+?)\.conflict\d*$', base)
     if m:
         return m.group(1) + ext
     return fname
@@ -223,7 +238,7 @@ def _parse_conflict_meta(fname):
     """Best-effort parse of device ID and detection timestamp from conflict filename.
     Returns (device, detected_at) tuple, either may be None."""
     base = os.path.splitext(fname)[0]
-    # Syncthing: name.sync-conflict-YYYYMMDD-HHMMSS-DEVICEID
+    # <name>.sync-conflict-YYYYMMDD-HHMMSS-<device>
     m = re.search(r'sync-conflict-(\d{8})-(\d{6})-(\w+)$', base)
     if m:
         date_str, time_str, device = m.groups()
@@ -233,12 +248,12 @@ def _parse_conflict_meta(fname):
         except Exception:
             detected = None
         return device, detected
-    # Nextcloud: name (conflict YYYY-MM-DD-HH-MM-SS)
+    # <name> (conflict YYYY-MM-DD-HH-MM-SS)
     m = re.search(r'\(conflict (\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})\)', base)
     if m:
         y, mo, d, h, mi, s = m.groups()
         return None, f"{y}-{mo}-{d} {h}:{mi}:{s}"
-    # .conflictN suffix (rclone-style): name.conflict1 — no metadata
+    # <name>.conflictN - no metadata
     return None, None
 
 
@@ -277,7 +292,9 @@ def _name_parts(fname):
     rclone's `2026.log.conflict1` reports the original stem and `.log`
     extension so it groups with `2026.log`."""
     base, ext = os.path.splitext(fname)
-    if ext.lower().startswith(".conflict") and ext[9:].isdigit():
+    low_ext = ext.lower()
+    if low_ext == ".conflict" or (
+            low_ext.startswith(".conflict") and low_ext[9:].isdigit()):
         base, ext = os.path.splitext(base)
     return base, ext.lower()
 

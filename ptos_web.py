@@ -2812,7 +2812,7 @@ def share_schema():
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Sync conflicts (Syncthing / any file-sync tool)
+# Sync conflicts (any file-sync tool)
 # ══════════════════════════════════════════════════════════════════════════════
 
 def _conflict_file_type(conflict_path):
