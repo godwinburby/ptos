@@ -438,7 +438,7 @@
     .page-title { font-size: var(--fs-lg); font-weight: 800; margin-bottom: 18px; }
 
     .floating-add {
-      position: fixed; bottom: 76px; right: 16px;
+      position: fixed; bottom: calc(var(--nav-h) + var(--safe-b) + 16px); right: 16px;
       width: 48px; height: 48px; border-radius: 50%;
       background: var(--accent); color: white; border: none;
       cursor: pointer;

@@ -83,7 +83,11 @@
     var ctxOther = document.getElementById("modal-context-other");
     if (projOther) { projOther.style.display = "none"; projOther.value = ""; }
     if (ctxOther) { ctxOther.style.display = "none"; ctxOther.value = ""; }
-    document.querySelectorAll(".modal-field-bulk-hide").forEach(function (f) { f.style.display = "none"; });
+    document.querySelectorAll(".modal-field-bulk-hide").forEach(function (f) {
+      f.style.display = "none";
+      var d = f.closest("details.modal-advanced");
+      if (d) d.style.display = "none";
+    });
     var modal = document.getElementById("todo-modal");
     if (modal) modal.classList.add("open");
   }

@@ -382,3 +382,47 @@ class TestTodoAttributeModal:
     def test_attr_row_chip_shows_the_token_prefix(self):
         js = self._read("web_static/js/widgets.js")
         assert "key + ':' + value" in js
+
+
+class TestTodoModalMobile:
+    @staticmethod
+    def _read(rel):
+        with open(os.path.join(REPO, rel), encoding="utf-8") as f:
+            return f.read()
+
+    def test_only_the_body_scrolls_actions_stay_visible(self):
+        css = self._read("web_static/css/components.css")
+        modal = self._read("web_templates/_todo_modal.html")
+        box = css[css.index(".modal-box {"):css.index(".modal-body {")]
+        assert "overflow:hidden;" in box
+        assert "display:flex; flex-direction:column;" in box
+        body = css[css.index(".modal-body {"):css.index(".modal-box h3 {")]
+        assert "flex:1;" in body
+        assert "min-height:0;" in body
+        assert "overflow-y:auto;" in body
+        assert '<div class="modal-body">' in modal
+        assert modal.index('<div class="modal-body">') < modal.index('<div class="modal-actions">')
+        assert modal.index('</div>\n    <div class="modal-actions">') > 0
+
+    def test_mobile_bottom_sheet_wraps_rows_without_overflow(self):
+        css = self._read("web_static/css/components.css")
+        start = css.index("@media (max-width:767px) {  .modal-overlay")
+        block = css[start:css.index("/* ── Field popup", start)]
+        assert ".modal-overlay { align-items:flex-end;" in block
+        assert "width:100%; max-width:none; max-height:95vh;" in block
+        assert "border-radius: var(--radius-lg) var(--radius-lg) 0 0;" in block
+        assert "padding:18px 16px calc(12px + var(--safe-b));" in block
+        assert ".modal-row {  flex-wrap:wrap; gap:10px;" in block
+        assert "flex:1 1 120px; min-width:0;" in block
+        assert "border-top:1px solid var(--border);" in block
+
+    def test_advanced_fields_collapse_on_phones_only(self):
+        modal = self._read("web_templates/_todo_modal.html")
+        assert modal.count('<details class="modal-advanced" open>') == 2
+        for label in ("Threshold &amp; recurrence", "Links &amp; id"):
+            assert "<summary>" + label + "</summary>" in modal
+        assert ("document.querySelectorAll('#todo-modal .modal-advanced').forEach(function(d) {\n"
+                "    d.open = !(_mobileMQ && _mobileMQ.matches);") in modal
+        assert "window.matchMedia('(max-width: 767px)')" in modal
+        css = self._read("web_static/css/components.css")
+        assert "@media (min-width:768px) {  .modal-advanced > summary { display:none;" in css

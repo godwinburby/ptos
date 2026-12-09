@@ -5,6 +5,7 @@
     <input type="hidden" id="modal-line-no" value="">
     <input type="hidden" id="modal-target" value="">
     <input type="hidden" id="modal-expect" value="">
+    <div class="modal-body">
     <div class="modal-field modal-field-bulk-hide">
       <label>Description</label>
       <input type="text" id="modal-desc" placeholder="What needs to be done?">
@@ -28,6 +29,8 @@
         <input type="time" id="modal-due-time">
       </div>
     </div>
+    <details class="modal-advanced" open>
+      <summary>Threshold &amp; recurrence</summary>
     <div class="modal-row">
       <div class="modal-field">
         <label>Threshold</label>
@@ -56,6 +59,7 @@
         </select>
     </div>
     </div>
+    </details>
     <div class="modal-field">
       <label>Projects</label>
       <div class="modal-chips" id="modal-project-chips">
@@ -89,6 +93,8 @@
       <input type="text" class="modal-other-input" id="modal-attr-{{ key }}-other" placeholder="New {{ key }} value" style="display:none;" onkeydown="handleOtherKey(event, 'attr-{{ key }}')">
     </div>
     {% endfor %}
+    <details class="modal-advanced" open>
+      <summary>Links &amp; id</summary>
     <div class="modal-field modal-field-bulk-hide">
       <label>Id <span class="modal-sub">(link target)</span></label>
       <div class="modal-id-row">
@@ -101,6 +107,8 @@
       <label>Links <span class="modal-sub">(comma-separated type:id, e.g. expense:k3f9a1)</span></label>
       <input type="text" id="modal-links" placeholder="expense:k3f9a1, todo:t7c2b8" oninput="onLinksInput(this)" onkeydown="handleLinksKey(event)">
       <div class="todo-ac-list" id="modal-links-ac"></div>
+    </div>
+    </details>
     </div>
     <div class="modal-actions">
       {% if show_delete %}
@@ -185,6 +193,11 @@ function openTodoModal(mode, lineNo, desc, pri, due, dueTime, threshold, thresho
   document.getElementById('modal-context-other').style.display = 'none';
   document.getElementById('modal-context-other').value = '';
 
+  var _mobileMQ = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
+  document.querySelectorAll('#todo-modal .modal-advanced').forEach(function(d) {
+    d.open = !(_mobileMQ && _mobileMQ.matches);
+  });
+
   el.classList.add('open');
   document.getElementById('modal-desc').focus();
 }
@@ -266,7 +279,11 @@ function pickLinksAC(idx) {
 
 function closeTodoModal() {
   document.getElementById('todo-modal').classList.remove('open');
-  document.querySelectorAll('.modal-field-bulk-hide').forEach(function(f) { f.style.display = ''; });
+  document.querySelectorAll('.modal-field-bulk-hide').forEach(function(f) {
+    f.style.display = '';
+    var d = f.closest('details.modal-advanced');
+    if (d) d.style.display = '';
+  });
 }
 
 function _selLineExpects() {

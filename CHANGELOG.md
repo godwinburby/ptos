@@ -27,6 +27,14 @@ Format: `[version or date] — description`
 - **Existing installs keep their wording** — a customised `weekly_review.md` still wins while a missing `monthly_review.md` falls back to the starter; the resolver deliberately does not inherit `templates/note.md`, which `get_note_template` would use for a missing category.
 - **Tests** — `tests/test_planning_templates.py` covers the new starter bodies, the built-in stubs, per-kind period names, custom-template override and the note-template trap; `tests/test_init.py` gains seeding/preserve/`--doctor --fix` coverage for all four reviews; `tests/test_notes_cli.py` covers create, refuse-existing, unknown kind and custom template.
 
+### Todo add/edit modal fits a phone screen
+
+- **Scrollable body, pinned actions** — the shared modal is now a flex column: the title stays at the top, the fields live in `.modal-body` (the only scroll container), and Cancel/Save stay in view at the bottom. Desktop keeps its 480px centred dialog and its field order; the change only moves the scrollbar from the whole box to the body.
+- **Bottom sheet on mobile** — at `≤767px` the overlay aligns to the bottom and `.modal-box` spans the full width with rounded top corners, so the form uses the whole screen instead of a centred desktop card. `.modal-row` wraps and its fields get `flex:1 1 120px; min-width:0`, so the Priority/Due/Due Time row and the date/time inputs stop overflowing horizontally (native date/time widgets have a wide intrinsic minimum).
+- **Advanced fields collapse** — Threshold & recurrence and Links & id are `<details class="modal-advanced">` blocks. They render open (the old layout) on desktop, where the summary row is hidden, and collapsed on mobile, set from `matchMedia('(max-width: 767px)')` each time the modal opens, so the common add path fits without scrolling. Values inside a collapsed section are still submitted unchanged.
+- **Floating + on the Todo page** — the floating add button opens the todo add modal there (instead of navigating to the record form), and its offset now clears the bottom nav by the safe-area inset on phones with a home indicator. Other pages still open `/add`, and desktop still hides the button.
+- **Tests** — `tests/test_todo_page_snapshot.py::TestTodoModalMobile` pins the CSS hooks (`.modal-body`, bottom-sheet rules, row wrap/min-width), the template/JS collapse wiring and the todo-aware floating button.
+
 ## 2026-12-07
 
 ### Windows launcher stops dirtying `run_ptos.ps1`

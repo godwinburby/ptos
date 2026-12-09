@@ -217,7 +217,7 @@
 <script src="{{ av('/static/js/sse.js') }}"></script>
 {% endif %}
 
-<script>function floatingAddAction(){ location.href='/add'; }</script>
+<script>function floatingAddAction(){ if (location.pathname==='/todo') openTodoModal('add'); else location.href='/add'; }</script>
 
 <!-- Bracket autocomplete styles + shared functions -->
 <script src="{{ av('/static/js/bracket_links.js') }}"></script>
