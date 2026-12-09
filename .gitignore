@@ -26,7 +26,7 @@ ptos_error.log
 .sync_state
 .sync.log
 
-# Syncthing / rclone conflict files
+# Folder-sync conflict files
 .stfolder/
 .stversions/
 .stignore

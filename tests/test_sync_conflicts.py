@@ -9,11 +9,11 @@ from ptos import (find_sync_conflicts, diff_records_conflict,
 
 
 class TestStripConflictSuffix:
-    def test_syncthing(self):
+    def test_sync_conflict_marker(self):
         assert _strip_conflict_suffix(
             "2026.sync-conflict-20260911-113533-XAJ7GJU.log") == "2026.log"
 
-    def test_syncthing_todo(self):
+    def test_sync_conflict_marker_todo(self):
         assert _strip_conflict_suffix(
             "todo.sync-conflict-20260827-111614-K4BHCH2.txt") == "todo.txt"
 
@@ -35,7 +35,7 @@ class TestStripConflictSuffix:
 
 
 class TestParseConflictMeta:
-    def test_syncthing(self):
+    def test_sync_conflict_marker(self):
         device, detected = _parse_conflict_meta(
             "2026.sync-conflict-20260911-113533-XAJ7GJU.log")
         assert device == "XAJ7GJU"
@@ -347,9 +347,9 @@ class TestFindSyncConflicts:
         assert len(conflicts) == 2
         assert len({c["conflict_path"] for c in conflicts}) == 2
         by_path = {c["conflict_path"]: c for c in conflicts}
-        syncthing = by_path["records/2026.sync-conflict-20261203-120000-ABCDEFG.log"]
-        assert syncthing["device"] == "ABCDEFG"
-        assert syncthing["original_path"] == "records/2026.log"
+        conflict = by_path["records/2026.sync-conflict-20261203-120000-ABCDEFG.log"]
+        assert conflict["device"] == "ABCDEFG"
+        assert conflict["original_path"] == "records/2026.log"
 
     def test_safe_suffix_is_not_a_conflict(self):
         records_dir = ptos.RECORDS_DIR
@@ -447,7 +447,7 @@ class TestFindSyncConflicts:
             f.write("(B) Buy eggs\n")
         assert find_sync_conflicts() == []
 
-    def test_orphan_syncthing_conflict_is_not_listed(self):
+    def test_orphan_conflict_file_is_not_listed(self):
         records_dir = ptos.RECORDS_DIR
         os.makedirs(records_dir, exist_ok=True)
         with open(os.path.join(
@@ -995,3 +995,22 @@ class TestCliResolveRecordConflict:
         assert "amount=10" in text and "amount=99" in text
         assert imported == 1
         assert not os.path.exists(conf_full)
+
+
+class TestNoSyncVendorTooling:
+    def test_cli_has_no_sync_flags(self):
+        import ptos_cli
+        parser = ptos_cli.build_parser({})
+        opts = [o for a in parser._actions for o in a.option_strings]
+        assert not [o for o in opts if o.startswith("--sync")]
+
+    def test_web_has_no_sync_status_route(self):
+        from ptos_web import app
+        rules = [r.rule for r in app.url_map.iter_rules()]
+        assert not [r for r in rules if "/api/sync" in r]
+
+    def test_settings_page_has_no_sync_card(self):
+        from ptos_web import app
+        client = app.test_client()
+        html = client.get("/settings").get_data(as_text=True).lower()
+        assert "sec-sync" not in html

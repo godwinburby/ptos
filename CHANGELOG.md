@@ -14,6 +14,14 @@ Format: `[version or date] — description`
 - **Generic wording** — conflict detection docstrings, the section comment in `ptos_web.py`, and the README describe the marker shapes rather than naming a sync vendor; the `.conflict` legacy suffix now only matches when it ends the stem, so a note such as `my.conflict-notes.md` is not mistaken for `my.md`.
 - **Tests** — `tests/test_sync_conflicts.py` covers a lone conflict-named note, a conflict-named note beside a real conflict file, the no-self-pair/no-orphan invariant over a mixed folder, and Dropbox's `conflicted copy` decoration with and without a canonical.
 
+### Sync is now a generic, tool-agnostic feature
+
+- **Syncthing status tooling removed** — `ptos --sync-status` and `ptos --sync-check`, the `GET /api/syncthing/status` route, `ptos_service.get_syncthing_status()` and its config/log/event helpers, the Settings → Syncthing card with its two-device setup guide, and `settings_save`'s `syncthing_serve` payload key are all gone. PTOS no longer reads, starts, or reports on any sync vendor's API.
+- **Launchers stop probing** — `run_ptos.ps1` no longer calls `ptos --sync-check` or prints Syncthing install guidance, and `run_ptos_android.sh` describes the shared data folder generically.
+- **Conflict detection is unchanged** — `find_sync_conflicts`, `--resolve-conflicts`, the `/conflicts` page and the amber banner still recognise `*.sync-conflict-*`, `(conflict …)`, `.conflictN` and sibling decorations from any tool, and the multiset-safe line resolution behaviour is untouched.
+- **Docs describe sync generically** — README, AGENTS and inline comments now say "folder sync" / "any folder-sync tool you run yourself" (a shared network folder, peer-to-peer, or cloud) instead of naming a vendor. `.stignore` stays as a generic ignore file that `--init` still seeds.
+- **Tests** — `tests/test_syncthing_status.py` is deleted; `tests/test_sync_conflicts.py` renames the vendor-named cases and adds guards that the CLI exposes no `--sync*` flag, the web app registers no `/api/sync…` route, and Settings has no sync card.
+
 ## 2026-12-08
 
 ### Daily journal priorities are static again

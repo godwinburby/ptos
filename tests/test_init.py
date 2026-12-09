@@ -264,13 +264,13 @@ class TestSessionSecret:
         import tomli_w
         ptos.init_ptos()
         cfg = ptos.get_config()
-        cfg.setdefault("server", {})["secret_key"] = "a-syncthing-shared-key"
+        cfg.setdefault("server", {})["secret_key"] = "a-shared-stale-key"
         with ptos.AtomicWrite(ptos.CONFIG_PATH, "config") as w:
             tomli_w.dump(cfg, w.stream)
         ptos._CACHE.pop("config", None)
 
         secret = ptos.session_secret()
-        assert secret != "a-syncthing-shared-key"
+        assert secret != "a-shared-stale-key"
         assert len(secret) == 64
         assert "secret_key" in ptos.get_config()["server"]
 

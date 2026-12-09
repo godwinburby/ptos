@@ -2487,13 +2487,7 @@ def settings_page():
         todo=todo,
         demo_present=svc.demo_data_present(),
         demo_available=svc.demo_data_available(),
-        base_dir=ptos.BASE_DIR,
-        syncthing_status=svc.get_syncthing_status())
-
-
-@app.route("/api/syncthing/status")
-def syncthing_status_api():
-    return jsonify(svc.get_syncthing_status())
+        base_dir=ptos.BASE_DIR)
 
 
 @app.route("/settings/save", methods=["POST"])
@@ -2567,8 +2561,6 @@ def settings_save():
         
         if "dashboard_highlights" in data and isinstance(data["dashboard_highlights"], dict):
             cfg.setdefault("dashboard", {})["highlights"] = data["dashboard_highlights"]
-        
-        cfg.pop("syncthing", None)
         
         result = svc.save_config(cfg)
         if result.get("ok"):
@@ -5367,7 +5359,7 @@ def _emit_data_changed(scope):
 
     Installed as ptos_service's data-changed hook at import time, so every
     service write path broadcasts; the external-change sweep calls it directly
-    for Syncthing-delivered edits. widget_host.js refreshes only the widgets
+    for synced edits. widget_host.js refreshes only the widgets
     whose scope matches (config refreshes everything).
     """
     _sse_broadcast("data-changed", {"scope": scope})
@@ -5380,7 +5372,7 @@ def _emit_data_changed(scope):
 # Emission-only watch state for todo/ + notes/. The engine's own
 # check_external_changes() watches records/ + config/ (and re-baselines around
 # PTOS's own writes, so no double announce there) but deliberately skips
-# todo/journal/notes for cache purposes — yet a Syncthing-delivered todo or
+# todo/journal/notes for cache purposes — yet a synced todo or
 # note must still refresh widgets. journal/ stays unwatched: no journal widget
 # exists until a later phase, and scope_for_data_path maps it to None.
 _DATA_WATCH = {"sig": None, "dirty": False}
@@ -6046,7 +6038,7 @@ def _start_external_watch_thread():
     """Watch for data files changed outside PTOS (folder sync, another tool).
 
     Caches are only invalidated by PTOS's own writes, so a file that arrives
-    through Syncthing would otherwise stay invisible to a running server until
+    through folder sync would otherwise stay invisible to a running server until
     something else happened to invalidate it. The sweep is a stat per cache-
     relevant file and is throttled + non-blocking in the engine, so this is
     cheap. [server] external_check_seconds = 0 turns it off. Each detected

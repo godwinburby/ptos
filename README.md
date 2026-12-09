@@ -45,7 +45,7 @@ their names, such as Todos and Habits.
 - [Atomic Operations](#atomic-operations)
 - [Doctor Command](#doctor-command)
 - [Sharing and sync](#sharing-and-sync)
-  - [Sync (Syncthing)](#sync-syncthing)
+  - [Folder sync](#folder-sync)
   - [Git](#git)
   - [Conflict Resolution](#conflict-resolution)
 - [Ignore patterns](#ignore-patterns)
@@ -150,8 +150,9 @@ The script handles everything on first launch:
 6. Prompts for your name and writes it to `config.toml`
 7. Starts the web server
 
-Multi-device sync is **Syncthing**, which you install and run yourself on each
-device — PTOS never installs or starts it (see
+Multi-device sync uses a folder-sync tool of your choice (for example
+Nextcloud, Dropbox, or a shared network folder), which you install and run
+yourself on each device — PTOS never installs or starts it (see
 [Sharing and sync](#sharing-and-sync)).
 
 On Android, code goes to `~/ptos` (Termux home), data to `~/storage/shared/ptos-data`.
@@ -207,7 +208,7 @@ python ptos.py --set-home ~/ptos-data
 │   ├── web_templates/               # Jinja2 HTML templates
 │   └── web_static/                  # CSS, JS, icons, PWA manifest
 │
-└── ptos-data/                       # Data (synced via Syncthing, outside OneDrive)
+└── ptos-data/                       # Data (synced by a folder-sync tool, outside OneDrive)
     ├── config/                      # User config (created by --init)
     │   ├── config.toml
     │   ├── schema.toml
@@ -218,7 +219,7 @@ python ptos.py --set-home ~/ptos-data
     ├── todo/                        # Todo files (todo.txt, done.txt, done.YYYY.txt)
     ├── journal/                     # Markdown journal entries
     ├── notes/                       # Markdown notes by category
-    └── .stignore                    # Syncthing ignore rules (transient files)
+    └── .stignore                    # ignore rules (transient files)
 
 ptos-backups/                        # ZIP backups (sibling to ptos-data, outside sync scope)
 ```
@@ -1828,52 +1829,23 @@ Health checks after every AI-assisted session, before trusting the result:
 Records are plain text — one line per entry, one file per year. Multiple
 devices can safely append to the same log file as long as writes don't overlap.
 
-### Sync (Syncthing)
+### Folder sync
 
-Your whole `ptos-data/` folder is synced between devices using
-[Syncthing](https://syncthing.net) — peer-to-peer folder sync with no cloud
-account, no server, and no per-file lock conflicts.
+Records are plain text, so your whole `ptos-data/` folder can be synced between
+devices with any folder-sync tool you already use — peer-to-peer (a shared
+network folder) or cloud (Nextcloud, Dropbox, OneDrive outside the repo).
+There is no database and no server; each device keeps its own PTOS install.
 
-**Install & launch:** PTOS never installs or starts Syncthing — run it yourself
-on each device (Linux package manager, Termux `pkg install syncthing
-termux-services`, or the Windows tray app / "Run as a Windows service"). Pair the
-devices from their own Syncthing web UI at `http://127.0.0.1:8384`, then check
-the result with `ptos --sync-status`.
+**What to sync:** the `ptos-data/` folder only. Point the same folder at every
+device; `ptos-backups/` deliberately sits outside it so backup ZIPs are not
+re-synced. PTOS never installs, configures, or starts a sync tool — that is up
+to you.
 
-**Pairing (one-time, ~2 minutes):**
-1. **Start Syncthing on both devices** (it runs on its own once installed). Open
-   the web UI on each device — `http://127.0.0.1:8384`.
-2. **Exchange device IDs (mutual).** On each device go to `Actions → Show ID`
-   and copy that 56-character ID. Then on each device click `Add Remote
-   Device` and paste the *other* device's ID. Pairing only works when **both
-   devices have each other** — always do it in both directions.
-3. **Share the folder.** On one device click `Add Folder` with Folder ID
-   `ptos-data` (use the **same ID on both devices** — the ID is what syncs,
-   not the label or path), set the Folder Path to that machine's ptos-data
-   directory, and under *Sharing* add the paired device as **Send & Receive**.
-4. **Accept on the other device.** Click `Add Folder → Accept these incoming
-   folders`, and set that device's folder path to **its own** ptos-data
-   directory (e.g. `~/storage/shared/ptos-data` on Android).
-
-The shared folder must be the same folder `ptos.py` uses for data:
-`ptos-data/` next to the repo on Linux/Windows, and
-`~/storage/shared/ptos-data` on Android (visible to Syncthing directly).
-
-**Verify:** `ptos --sync-status` (or the Syncthing card in Settings) shows this
-device's own ID — copy it from there when pairing the other side — plus the
-folder state and the connected **other** devices. Expect every other device
-connected and the folder at 100%.
-
-**Troubleshooting:**
-- **"0 of N other devices connected"** — device IDs must be exchanged in *both*
-  directions (step 2); make sure Syncthing is actually running on each device.
-- **Never syncs off the same LAN** — keep Syncthing's default **Global
-  Discovery** and **Relay** switched on in its Settings so devices can find
-  each other over the internet.
-- **Same folder shows up as two separate folders** — the two sides got
-  different Folder IDs. Folder IDs must match exactly (`ptos-data`).
-- **Changes only flow one way** — use **Send & Receive** on both sides, not a
-  mix of Send-only / Receive-only.
+**Verify:** use your sync tool's own UI to confirm the folder is fully synced.
+PTOS has no sync status of its own; it picks up files that arrive from outside
+automatically (see [Sync and change detection](#sync-and-change-detection)) and
+offers [Conflict Resolution](#conflict-resolution) when two devices edit the
+same file offline.
 
 **Ignore rules:** `--init` writes a `.stignore` file in the data folder
 (patterns `*.tmp`, `*.bak` and `*.lock`) so transient files never sync. Sync
@@ -1884,23 +1856,13 @@ the missing patterns and `ptos --doctor --fix` appends them.
 **Locking scope:** PTOS takes an exclusive sidecar lock (`<file>.lock`) around
 every read-modify-write so two processes **on the same machine** cannot lose
 each other's writes. Locks are per machine only — two devices editing the same
-file through Syncthing are still handled by the conflict logic below, not by
-the lock. Locks are released automatically if a process dies; a write that
-finds the file busy fails with `` `<path> is busy; try again` `` (the web UI
-answers HTTP 423). A lock older than 10 minutes is always treated as stale
+file through a folder-sync tool are still handled by the conflict logic below,
+not by the lock. Locks are released automatically if a process dies; a write
+that finds the file busy fails with `` `<path> is busy; try again` `` (the web
+UI answers HTTP 423). A lock older than 10 minutes is always treated as stale
 (a recycled pid can no longer lock a file forever), and the first lock use
 proves the backend really excludes a second handle — a filesystem that lies
 is downgraded to the lockfile fallback.
-
-**Status:** PTOS never syncs anything itself, so `--sync-status` (and the
-Syncthing card in Settings) reads **Syncthing's own** REST API and log to report
-whether the `ptos-data` folder is in sync, when the last sync succeeded, and
-which *other* devices are connected (the machine PTOS runs on is shown
-separately as **This device**, since its ID is what the other side needs during
-pairing — it is left out of the peers table and the count). It auto-detects the
-GUI address, API key and folder from Syncthing's `config.xml`; `last_sync` comes
-from the API's `FolderCompletion` events (the Syncthing log file is used as a
-fallback — and is also the only source that survives a Syncthing restart).
 
 ### Conflict Resolution
 
@@ -1958,7 +1920,7 @@ A conflict file is removed only once every conflict-only line has been handled
 
 ## Ignore patterns
 
-Add to `.gitignore` and Syncthing ignore patterns:
+Add to `.gitignore` and your sync tool's ignore patterns:
 
 ```
 *.tmp
@@ -2164,7 +2126,6 @@ ptos -y test -t td --delete --all
 | `--add-demo-data` | | Re-install the demo story with dates relative to today, merging into your existing data — also in Settings → Data |
 | `--set-home PATH` | | Point PTOS at a data folder (writes `.ptos_home`, migrates existing data) |
 | `--resolve-conflicts [--records] [--todo]` | | Review and merge sync conflict files interactively. Flags filter by type |
-| `--sync-status` | | Show Syncthing status: folder state, last successful sync, and the connected other devices (reads Syncthing's own REST API + log — PTOS does not sync anything itself) |
 | `--migrate-log-group TYPE` | | Move records of TYPE from `records/*.log` to `records/<group>/<year>.log` (requires `log_group` in schema) |
 | `--migrate-format [--dry-run]` | | Rewrite legacy v1 record lines (`key=value` single tokens, `\| note` tail) into canonical v2 (`note="…"`, quoted free text); idempotent, atomic per file |
 | `--backup-full` | | Create full backup (records/, config/, templates/, journal/) |

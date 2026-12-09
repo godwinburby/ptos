@@ -1,6 +1,6 @@
 // Per-device display size: a CSS `zoom` multiplier on <html>, stored in
 // localStorage (key ptos.uiScale) so the phone and desktop keep different
-// values — config.toml is synced by Syncthing, so a shared value would be
+// values — config.toml is synced across devices, so a shared value would be
 // wrong. The tiny head script in base.html applies the stored value before
 // first paint; this file owns the API the Settings row and the sidebar
 // A-/A+ stepper call. Values are a fixed allowlist (1, 1.15, 1.3, 1.5) and

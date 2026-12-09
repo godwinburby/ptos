@@ -161,15 +161,6 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     }
 }
 
-# -- 2b. Syncthing (Windows runs its own daemon; PTOS never starts one) --
-# PTOS syncs via Syncthing, which is assumed to already be installed
-# and running on startup. The script detects it below (--sync-check) and
-# prints install guidance when the daemon is missing. To pair this device
-# with another: open http://127.0.0.1:8384 on both devices, add each other's
-# device ID (Actions -> Show ID), and share the ptos-data folder as
-# 'Send & Receive' (the folder ID must match on both devices).
-# Verify with: ptos --sync-status
-
 # -- 3. Locate or clone PTOS --
 if (Test-Path "$scriptDir\ptos.py") {
     $ptosDir = $scriptDir
@@ -326,19 +317,6 @@ if (-not (Test-Path $configDir)) {
     Write-Host "PTOS initialised."
 } else {
     Write-Host "PTOS already initialised (config/ exists)."
-}
-
-# -- 7b. Syncthing detection (Windows runs its own daemon; never started here) --
-# --sync-check exits 1 when Syncthing is absent, which is a normal state -- run
-# it through Invoke-Quiet so the expected non-zero exit can never abort here.
-Invoke-Quiet { & $pythonExe ptos.py --sync-check 2>$null | Out-Null }
-if ($LASTEXITCODE -ne 0) {
-    Write-Host ""
-    Write-Host "Syncthing not detected. Install it from https://syncthing.net/downloads/"
-    Write-Host "and enable 'Run as a Windows service' during setup."
-    Write-Host "Once it is running, pair devices at http://127.0.0.1:8384"
-    Write-Host "(share the PTOS data folder: $dataDir). You can ignore this"
-    Write-Host "message if you're not syncing across devices."
 }
 
 # -- 9. Kill anything on port 5000 --

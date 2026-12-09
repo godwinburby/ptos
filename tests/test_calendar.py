@@ -189,7 +189,7 @@ class TestCalendarDisplayFields:
         cells = [c for w in first["weeks"] for c in w if c]
         assert {c["day"]: c for c in cells}[5]["records"][0]["fields"] == ["100"]
         # Change the config WITHOUT clearing the calendar cache (mirrors a
-        # hand-edit / Syncthing delivery: the write path only invalidates the
+        # hand-edit / folder-sync delivery: the write path only invalidates the
         # "queries" resource key, not calendar:*).
         queries = ptos.get_queries()
         queries["calendar.exp"] = {"filters": ["type=expense"], "display_fields": ["category"]}

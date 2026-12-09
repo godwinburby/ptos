@@ -391,12 +391,6 @@ help="Set a config value via dotted path, e.g.\n"
                      help="With --resolve-conflicts: only resolve record conflicts")
     utl.add_argument("--todo", action="store_true",
                      help="With --resolve-conflicts: only resolve todo conflicts")
-    utl.add_argument("--sync-status", dest="sync_status", action="store_true",
-                     help="Show Syncthing status: folder state, last successful sync,\n"
-                          "and connected devices (reads Syncthing's own API + log)")
-    utl.add_argument("--sync-check", dest="sync_check", action="store_true",
-                     help="Exit 0 if the Syncthing API is reachable, exit 1 otherwise\n"
-                          "(used by the Windows launch script to detect a missing daemon)")
 
     sch = p.add_argument_group("Schema")
     sch.add_argument("--add-type", dest="add_type", metavar="NAME",
@@ -2761,99 +2755,6 @@ def _handle_resolve_conflicts(args):
         print(f"Removed {len(resolved_files)} conflict file(s).")
 
 
-def _print_sync_setup_guide(folder):
-    """Print the one-time two-device pairing walkthrough, using the matched
-    folder's real id/path. `folder` is the {id, label, path} dict."""
-    print("  Sync setup (one-time, between this device and another):")
-    print("    1. On the OTHER device, add this device: Actions → Show ID,")
-    print("       then on the other device Add Remote Device and paste the")
-    print("       'This dev' ID shown above.")
-    print("    2. Add the OTHER device back: on this device Add Remote Device")
-    print("       and paste its ID (Actions → Show ID over there). Pairing is")
-    print("       mutual — both devices must have each other.")
-    print("    3. Share the data folder: Add Folder with Folder ID")
-    print(f"       '{folder['id']}', path {folder['path']}, then in the Share")
-    print("       tab select the paired device and keep 'Send & Receive'.")
-    print("    4. On the OTHER device, accept the incoming folder and point it")
-    print("       at ITS ptos-data directory (not this machine's path).")
-    print("    5. Re-run `ptos --sync-status` — expect the other device to show")
-    print("       as connected and the folder at 100%.")
-    print("  The Folder ID must match on both devices (use '" + folder["id"] + "');")
-    print("  the label and path may differ. Syncthing runs on its own on every")
-    print("  device — PTOS never installs or starts it.")
-
-
-def run_sync_check():
-    """Exit 0 when the Syncthing API is reachable, exit 1 otherwise. Thin
-    wrapper used by the Windows launch script to detect a missing daemon."""
-    import ptos_service as svc
-    try:
-        reachable = bool(svc.get_syncthing_status().get("reachable"))
-    except Exception:
-        reachable = False
-    print("Syncthing reachable." if reachable else "Syncthing not detected.")
-    sys.exit(0 if reachable else 1)
-
-
-def run_sync_status():
-    """Report Syncthing's own view of the PTOS data folder: state, last
-    successful sync, and connected devices. Read-only diagnostic."""
-    import ptos_service as svc
-
-    s = svc.get_syncthing_status()
-    print("\nSyncthing status\n")
-    if not s.get("ok"):
-        print(f"  {s.get('error')}")
-        print("  Install and run Syncthing on this machine, then sync your")
-        print("  ptos-data folder. PTOS watches Syncthing's own API + log")
-        print("  (`ptos --sync-status`) — it does not sync anything itself.")
-        print()
-        return
-    if s.get("version"):
-        print(f"  Daemon:    Syncthing {s['version']}")
-    print(f"  Address:   {s.get('address')}")
-    if s.get("my_id"):
-        who = f" ({s['my_name']})" if s.get("my_name") else ""
-        print(f"  This dev:  {s['my_id']}{who}")
-    folder = s.get("folder")
-    if folder:
-        print(f"  Folder:    {folder['label']}  ({folder['id']})")
-        print(f"             {folder['path']}")
-        print(f"  State:     {s.get('state') or 'unknown'}"
-              + (f" — {s.get('completion_pct')}%" if s.get('completion_pct') is not None else ""))
-        if s.get("need_bytes"):
-            print(f"  Waiting:   {s['need_bytes']} bytes to download")
-        last_sync = s.get("last_sync_fmt") or s.get("last_sync")
-        if last_sync:
-            src = {"api": "Syncthing event log",
-                   "log": "Syncthing log file"}.get(s.get("last_sync_source"), "log")
-            print(f"  Last sync: {last_sync}  (from {src})")
-        elif s.get("fully_in_sync_as_of_fmt") or s.get("fully_in_sync_as_of"):
-            print(f"  Last sync: unknown since last restart — folder is fully in sync"
-                  f" as of {s.get('fully_in_sync_as_of_fmt') or s.get('fully_in_sync_as_of')}")
-        else:
-            print("  Last sync: not recorded since Syncthing last restarted")
-    else:
-        print("  Folder:    no configured Syncthing folder matches this PTOS data folder")
-        print(f"             data dir = {ptos.BASE_DIR}")
-        print("  Pair the data folder as a Syncthing folder on this machine.")
-    if s.get("devices"):
-        print(f"  Devices:   {s['devices_connected']} of {len(s['devices'])} other connected")
-        for d in s["devices"]:
-            last_seen = d.get("last_seen_fmt") or d.get("last_seen")
-            state = "connected" if d.get("connected") else f"offline (last seen {last_seen or 'never'})"
-            short_id = d["id"][:7] if d.get("id") else ""
-            print(f"             {d.get('name') or short_id:<20} {state}")
-    if s.get("error"):
-        print(f"  Note:      {s['error']}")
-    if not s.get("reachable") and s.get("folder"):
-        print("  Run Syncthing, then re-run `ptos --sync-status`.")
-    if s.get("reachable") and folder and s.get("devices_connected", 0) == 0:
-        print()
-        _print_sync_setup_guide(folder)
-    print()
-
-
 def _prompt(prompt, allowed, default=None):
     """Read a lowercased answer, re-asking until it is in `allowed`. A blank
     answer is accepted only when `default` is set (returned). Returns the
@@ -3423,14 +3324,6 @@ def main():
     # ---- resolve-conflicts ----
     if args.resolve_conflicts:
         _handle_resolve_conflicts(args)
-        return
-
-    # ---- sync-status / sync-check ----
-    if args.sync_check:
-        run_sync_check()
-        return
-    if args.sync_status:
-        run_sync_status()
         return
 
     # ---- migrate format ----

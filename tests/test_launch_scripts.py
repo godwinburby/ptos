@@ -272,7 +272,6 @@ class TestWindowsLauncher:
         assert "sys.executable" in self.text
         assert "Start-Process -FilePath $pythonExe" in self.text
         assert "& $pythonExe ptos.py --init" in self.text
-        assert "& $pythonExe ptos.py --sync-check" in self.text
 
     def test_post_winget_falls_back_to_known_locations(self):
         assert "LocalAppData" in self.text

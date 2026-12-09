@@ -2768,7 +2768,7 @@ def _invalidate_all():
 
 
 # --------------------------------------------------
-# External change detection (Syncthing / another tool)
+# External change detection (folder sync / another tool)
 # --------------------------------------------------
 #
 # Every cache above is only invalidated by PTOS's own writes. When a file
@@ -2851,9 +2851,9 @@ def latest_data_mtime():
 
     Walks records/, todo/, journal/ and notes/ plus the config files, skipping
     ``.bak``/``.tmp`` leftovers. The result is cached for a few seconds so a
-    page render does not re-walk the tree on every request. Syncthing preserves
-    the sender's mtime, so the newest mtime here also reflects a change made on
-    another device.
+    page render does not re-walk the tree on every request. Folder-sync tools
+    preserve the sender's mtime, so the newest mtime here also reflects a change
+    made on another device.
     """
     now = time.monotonic()
     if now - _LAST_CHANGE_CACHE["stamp"] < _LAST_CHANGE_TTL:
@@ -2945,7 +2945,7 @@ def check_external_changes(force=False):
     that happened before PTOS started.
 
     Args:
-        force: ignore the throttle (tests, and the CLI's --sync-check path).
+        force: ignore the throttle (tests and forced sweeps).
 
     Returns:
         dict: {checked, changed, files, invalidated}. ``checked`` is False
@@ -3037,7 +3037,7 @@ def session_secret():
     """Return this process's Flask session secret, or a pinned override.
 
     Deliberately never reads or writes config.toml: that file is synced
-    between devices (Syncthing) and included in every backup, so a persisted
+    between devices (folder sync) and included in every backup, so a persisted
     key would end up shared across installs — and two devices starting before
     their first sync would each generate one and then race to conflict on the
     file. Any old [server] secret_key in a config is ignored, not honoured.
@@ -8948,7 +8948,7 @@ def _confirm_demo_seed():
     return not answer.strip().lower().startswith("n")
 
 
-_STIGNORE = """# PTOS/Syncthing ignore rules — transient files that must never sync
+_STIGNORE = """# PTOS ignore rules — transient files that must never sync
 *.tmp
 *.bak
 *.lock

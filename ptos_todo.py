@@ -410,7 +410,7 @@ _TODO_LOAD_CACHE = {}
 def _todo_file_sig(path):
     """(mtime_ns, size, ctime_ns, inode) for a file, or None when absent.
 
-    ctime/inode are part of the key because folder sync (Syncthing) replaces
+    ctime/inode are part of the key because folder sync replaces
     the file and preserves the sender's mtime: a same-size delivery would
     otherwise keep the old mtime/size pair and serve the stale parse forever.
     """

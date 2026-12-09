@@ -99,7 +99,7 @@ fi
 
 # ── Create data folder in shared storage ────────────────────────────────────
 # Android separates code ($HOME/ptos) from data (~/storage/shared/ptos-data)
-# so Syncthing/file managers can access the data folder directly.
+# so file managers and folder-sync tools can access the data folder directly.
 DATA_DIR="$HOME/storage/shared/ptos-data"
 if [ -d "$HOME/storage/shared" ]; then
     if [ ! -d "$DATA_DIR" ]; then
