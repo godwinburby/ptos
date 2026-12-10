@@ -1,7 +1,7 @@
 # AGENTS.md — PTOS Development Guide
 
 ## HARD RULES (read first, apply always)
-  1. Never run git commit, git push or git add -A. Never use --no-verify. Leave changes uncommitted; the user commits.
+  1. Never run git commit, git push or git add -A. Never use --no-verify. Leave changes uncommitted; the user commits. Exception: when the user explicitly asks to commit and push after testing the fix or feature, do it — stage only intended files, never `git add -A`, never `--no-verify`.
   2. Every bug fix and feature needs a test in tests/ that fails without it. No test, not done.
   3. Product-file changes need a CHANGELOG.md entry in the same change.
   4. Run python -m pytest tests/ -q and node --test tests/js/*.test.js before saying done; report the counts.
@@ -807,7 +807,7 @@ Each platform has a single unified script that handles both first-time setup and
 ## Commits
 
 - Write concise commit messages matching repo style
-- **Do not commit unless the user has tested the change.** The user tests first, then explicitly asks to commit. Don't pre-emptively commit just because tests pass or the change looks done. Exception: pure docs/infra commits the user explicitly asked to commit.
+- **Do not commit unless the user has tested the change.** The user tests first, then explicitly asks to commit. Don't pre-emptively commit just because tests pass or the change looks done. Exceptions: pure docs/infra commits the user explicitly asked to commit, and when the user explicitly asks to commit and push after testing a fix or feature — then run the commit and push (stage intended files only, never `git add -A`, never `--no-verify`).
 - Only commit when explicitly asked
 - Stage only intended files, never commit secrets
 - Run `python -m pytest tests/ -v` before committing
