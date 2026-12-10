@@ -470,6 +470,10 @@ Features:
 - Rename accepts the name with or without `.md` — it never doubles the extension
 - Renaming a note updates any favorites and project note links that pointed at it
 - Template resolution — nearest ancestor `template.md` auto-applies to new files
+- **Templates editor** — `Settings → Templates` (or `ptos --templates`) manages every
+  markdown file in `templates/`: view, edit, create and delete. The New Page popup
+  lists them all, so a template you add is offered immediately; `{{title}}` and
+  `{{date}}` are filled in when the page is created.
 - Live markdown preview with `[[bracket]]` cross-linking
 - Search integration — notes appear in universal search results
 - Backlinks panel — see which journal entries, todos, and records reference a note
@@ -2164,6 +2168,7 @@ ptos -y test -t td --delete --all
 | `--linked-to TYPE:ID` | | Filter query results to entries linked to the given target |
 | `--convert "WHERE..." TARGET [--set k=v ...] [--keep] [--keep-note] [--all]` | | Convert matched records to another type. Omit TARGET for type suggestion mode; a TARGET equal to the source type duplicates the record (original kept only with `--keep`) |
 | `--notes ACTION PATH [--name N] [--content C] [--force]` | | Notes management. Actions: `list`, `template`, `new`, `read`, `edit`, `delete`, `id`, `review`. `new` creates a `.md` file (template auto-applied); `delete` warns on backlinks unless `--force`; `id` prints/generates the note's `ptos-id`; `review weekly\|monthly\|quarterly\|yearly` creates `Reviews/<period>.md` from its template |
+| `--templates ACTION NAME [--content C]` | | Manage `templates/*.md`: `list` (default), `show NAME`, `edit NAME`, `new NAME`, `delete NAME` |
 | `--backlinks SUBJECT` | | Show what links to a `type:id` target |
 | `--find TEXT` | | Universal search across records, journal, todo, and notes (glob wildcards supported) |
 | `--link-ids` | | List all `type:id` targets in the system |

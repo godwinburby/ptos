@@ -108,6 +108,7 @@ _EXPECTED_NAV_SECTIONS = [
         ("query-builder",  "query_builder",   "query_builder",   "Query Builder",  "G Q"),
         ("schema-builder", "schema_builder",  "schema_builder",  "Schema Builder", "G S"),
         ("editor",         "editor",          "editor",          "Log Editor",     "G L"),
+        ("templates",      "templates",       "templates",       "Templates",      "G M"),
         ("lint",           "lint",            "lint",            "Lint",           "G I"),
         ("backup",         "backup",          "backup",          "Backup",         "G U"),
         ("settings",       "settings",        "settings",        "Settings",       "S"),

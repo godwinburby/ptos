@@ -1927,6 +1927,19 @@ def get_matching_thresholds(record):
                 query_name = base.get("sum") or base.get("count") or base.get("avg")
         else:
             query_name = ref
+            # Also check if ref is a top-level query key (e.g. daily_expense)
+            # that doesn't exist in the metrics dict but has a where clause
+            if not query_name and ref in queries:
+                q_def = queries.get(ref)
+                where_expr = q_def.get("where", "") if isinstance(q_def, dict) else ""
+                if where_expr and ptos.apply_where(record, [where_expr]):
+                    try:
+                        status = get_threshold_status(name)
+                    except Exception:
+                        status = {"name": name, "raw": 0, "target": 0, "direction": "max",
+                              "pct": 0, "unit": "", "status": "error", "metric": ""}
+                    matches.append(status)
+                    continue  # Skip the rest of the matching logic
         if query_name:
             q_def = queries.get("queries", {}).get(query_name)
             if q_def is None:
@@ -8421,6 +8434,127 @@ def svc_resolve_template(rel_path):
 
 def svc_parent_template(rel_path):
     return ptos.find_parent_template(rel_path)
+
+
+# ── Workspace templates (templates/*.md) ─────────────────────────────────────
+#
+# The templates folder holds the starter content a new page can begin from
+# (note, book, audiobook, youtube, journal, the four reviews, and any template
+# the user adds). The notes popup and this editor both read the files directly
+# so an edit takes effect on the next "New Page" without a restart.
+
+def _template_stem(name):
+    """Normalise a template name to a bare stem (never a path).
+
+    Accepts "book" or "book.md"; rejects separators, control characters and
+    Windows-illegal name characters via the engine's note-name rule."""
+    raw = str(name or "").strip()
+    if raw.lower().endswith(".md"):
+        raw = raw[:-3]
+    ptos._validate_name(raw)
+    return raw
+
+
+def template_full_path(name):
+    """Absolute path of templates/<stem>.md. Raises PTOSError for a bad name."""
+    stem = _template_stem(name)
+    base = os.path.realpath(ptos.TEMPLATE_DIR)
+    full = os.path.realpath(os.path.join(base, stem + ".md"))
+    if os.path.dirname(full) != base:
+        raise PTOSError("Template name cannot contain a path.")
+    return full
+
+
+def template_display_name(stem):
+    """Human label for a template stem (weekly_review -> Weekly Review)."""
+    return " ".join(str(stem).replace("_", " ").replace("-", " ").split()).title()
+
+
+def _template_meta(stem, full, content):
+    st = os.stat(full)
+    return {
+        "name": stem,
+        "filename": stem + ".md",
+        "label": template_display_name(stem),
+        "size": st.st_size,
+        "mtime": st.st_mtime,
+        "modified": ptos.fmt_datetime(dt.datetime.fromtimestamp(st.st_mtime)),
+        "content": content,
+    }
+
+
+def list_templates():
+    """Every markdown template in the workspace templates folder, sorted.
+
+    A hand-edited or synced-in unreadable file is skipped rather than taking
+    the whole page down. Returns [] when the folder does not exist yet."""
+    base = ptos.TEMPLATE_DIR
+    if not os.path.isdir(base):
+        return []
+    items = []
+    for fn in sorted(os.listdir(base)):
+        if not fn.lower().endswith(".md"):
+            continue
+        full = os.path.join(base, fn)
+        if not os.path.isfile(full):
+            continue
+        try:
+            with open(full, encoding="utf-8") as f:
+                content = f.read()
+            items.append(_template_meta(fn[:-3], full, content))
+        except OSError:
+            continue
+    return items
+
+
+def get_template(name):
+    """Read one template. Raises PTOSError when it does not exist."""
+    full = template_full_path(name)
+    if not os.path.isfile(full):
+        raise PTOSError(f"Template not found: {_template_stem(name)}.md")
+    with open(full, encoding="utf-8") as f:
+        content = f.read()
+    return _template_meta(_template_stem(name), full, content)
+
+
+def _normalise_template_text(content):
+    return str(content or "").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def save_template(name, content):
+    """Atomically write templates/<stem>.md (create or overwrite).
+
+    Line endings are normalised to LF and the write goes through the same
+    lock + .bak + .tmp + rename path as every other data write."""
+    full = template_full_path(name)
+    text = _normalise_template_text(content)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with ptos.file_lock(full):
+        with ptos.AtomicWrite(full) as w:
+            w.stream.write(text.encode("utf-8"))
+    return get_template(name)
+
+
+def create_template(name, content=""):
+    """Create a new template, refusing to overwrite an existing one."""
+    full = template_full_path(name)
+    if os.path.exists(full):
+        raise PTOSError(f"Template already exists: {_template_stem(name)}.md")
+    return save_template(name, content)
+
+
+def delete_template(name):
+    """Delete one template file (route/CLI layer owns the confirmation)."""
+    full = template_full_path(name)
+    if not os.path.isfile(full):
+        raise PTOSError(f"Template not found: {_template_stem(name)}.md")
+    with ptos.file_lock(full):
+        os.remove(full)
+    try:
+        if os.path.exists(full + ".lock"):
+            os.remove(full + ".lock")
+    except OSError:
+        pass
 
 
 REVIEW_TEMPLATES = {

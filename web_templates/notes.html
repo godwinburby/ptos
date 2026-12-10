@@ -95,8 +95,12 @@
       <option value="monthly_review">Monthly Review</option>
       <option value="quarterly_review">Quarterly Review</option>
       <option value="yearly_review">Yearly Review</option>
+      {% for t in page_templates.files %}<option value="{{ t.name }}">{{ t.label }}</option>{% endfor %}
       <option value="folder">Folder template</option>
     </select>
+    <div class="muted" style="margin-top:4px;">
+      <a href="/templates" style="color:var(--accent);">Manage templates →</a>
+    </div>
     <div id="template-choice" style="display:none;margin-top:12px;padding:10px;background:var(--surface-2);border-radius:6px;">
       <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Use template?</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -168,6 +172,14 @@ function promptNewFile() {
 function onPageTemplateChange() {
   var kind = document.getElementById("nfl-template").value;
   var choice = document.getElementById("template-choice");
+  var files = {{ page_templates.files|tojson }};
+  for (var i = 0; i < files.length; i++) {
+    if (files[i].name === kind) {
+      _templateContent = files[i].content || "";
+      choice.style.display = "none";
+      return;
+    }
+  }
   if (kind === "dashboard") {
     var dashboard = {{ page_templates.dashboard|tojson }};
     _templateContent = dashboard
@@ -299,12 +311,22 @@ function submitNewFolder() {
   });
 }
 
+function _fillPageTemplate(text, name) {
+  if (!text) return "";
+  var title = name.replace(/\.md$/i, "");
+  var today = new Date();
+  var iso = today.getFullYear() + "-" +
+    String(today.getMonth() + 1).padStart(2, "0") + "-" +
+    String(today.getDate()).padStart(2, "0");
+  return text.replace(/\{\{title\}\}/g, title).replace(/\{\{date\}\}/g, iso);
+}
+
 function submitNewFile() {
   var name = document.getElementById("nfl-name").value.trim();
   if (!name) return;
   fetch("/notes/new-file", {
     method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({path: _selectedFolder(), name: name, content: _templateContent || ""})
+    body: JSON.stringify({path: _selectedFolder(), name: name, content: _fillPageTemplate(_templateContent, name)})
   })
   .then(function(r) { return r.json(); })
   .then(function(d) {

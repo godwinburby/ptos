@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:var(--space-3);">
+  {% if selected %}
+  <a href="/templates" class="btn btn-sm btn-ghost" style="border:1px solid var(--border);">← All templates</a>
+  <div class="page-title" style="margin:0;">{{ selected.label }}</div>
+  <span class="muted" style="font-family:var(--font-mono);">{{ selected.filename }}</span>
+  {% else %}
+  <div class="page-title" style="margin:0;">Templates</div>
+  {% endif %}
+</div>
+
+{% if error %}
+<div class="card" style="margin-bottom:var(--space-3);color:var(--error);">{{ error }}</div>
+{% endif %}
+
+{% if selected %}
+
+<div class="muted" style="margin-bottom:var(--space-2);">
+  Used by <b>New Page</b> when you pick this template. Placeholders:
+  <code>{{ '{{title}}' }}</code>, <code>{{ '{{date}}' }}</code>,
+  <code>{{ '{{week}}' }}</code>, <code>{{ '{{month}}' }}</code>,
+  <code>{{ '{{quarter}}' }}</code>, <code>{{ '{{year}}' }}</code>,
+  <code>{{ '{{AREA}}' }}</code>.
+</div>
+
+{% set content = selected.content %}
+{% include "_markdown_editor.html" %}
+
+<div style="display:flex;gap:8px;align-items:center;margin-top:var(--space-3);flex-wrap:wrap;">
+  <button onclick="window._mdEditorTriggerSave(false)" class="btn btn-sm btn-primary">Save template</button>
+  <span id="tpl-status" class="muted" role="status" aria-live="polite"></span>
+  <span style="flex:1;"></span>
+  <button onclick="tplDeleteTemplate()" class="btn btn-sm btn-ghost"
+          style="border:1px solid var(--border);color:var(--error);">Delete template</button>
+</div>
+
+<script>
+  window._mdSaveFn = function(silent, opts) {
+    var content = document.getElementById("md-editor").value;
+    return fetch("/api/templates/save", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name: {{ selected.name|tojson }}, content: content})
+    }).then(function (r) { return r.json().catch(function () { return {ok:false, error:"server returned " + r.status}; }); })
+      .then(function (d) {
+        if (!d.ok) throw {status: 500, error: d.error || "Save failed"};
+        if (!silent) {
+          var el = document.getElementById("tpl-status");
+          if (el) { el.textContent = "Saved."; el.style.color = "var(--success)"; setTimeout(function(){ el.textContent=""; }, 2000); }
+        }
+        return {ok: true};
+      })
+      .catch(function (e) {
+        var msg = (e && e.error) ? e.error : "Save failed";
+        if (!silent) {
+          var el = document.getElementById("tpl-status");
+          if (el) { el.textContent = msg; el.style.color = "var(--error)"; }
+        }
+        throw e;
+      });
+  };
+
+  function tplDeleteTemplate() {
+    var name = {{ selected.name|tojson }};
+    if (!confirm("Delete " + name + ".md? New pages will no longer offer it.")) return;
+    fetch("/api/templates/delete", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name: name})
+    }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.ok) window.location.href = "/templates";
+        else alert(d.error || "Failed to delete");
+      })
+      .catch(function () { alert("Failed to delete"); });
+  }
+</script>
+
+{% else %}
+
+<div class="muted" style="margin-bottom:var(--space-3);">
+  The markdown files in <code>templates/</code> seed new pages. Edit one below, or add
+  your own; new pages offer every template in the folder.
+</div>
+
+{% if items %}
+<div id="tpl-list">
+  {% for t in items %}
+  <div class="card tpl-row" data-name="{{ t.name }}" style="margin-bottom:8px;padding:12px 16px;">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:180px;">
+        <a href="/templates/{{ t.name|urlencode }}"
+           style="font-size:var(--fs-md);font-weight:700;color:var(--accent);text-decoration:none;">{{ t.label }}</a>
+        <div class="muted" style="font-family:var(--font-mono);font-size:var(--fs-12);">
+          {{ t.filename }} · {{ t.size }} bytes · {{ t.modified }}
+        </div>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <a href="/templates/{{ t.name|urlencode }}" class="btn btn-sm btn-ghost"
+           style="border:1px solid var(--border);">Edit</a>
+        <button class="btn btn-sm btn-ghost" onclick="tplRemove(this)"
+                style="border:1px solid var(--border);color:var(--error);">×</button>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div style="text-align:center;padding:30px;color:var(--sub);">
+    No templates yet.
+  </div>
+</div>
+{% endif %}
+
+<div style="margin-top:var(--space-4);display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+  <button onclick="tplNew()" class="btn btn-sm btn-primary">+ New template</button>
+  <span class="muted">Opens the full editor.</span>
+</div>
+
+<script>
+function tplPost(path, body) {
+  return fetch(path, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body)
+  }).then(function (r) {
+    return r.json().catch(function () {
+      return {ok: false, error: "server returned " + r.status};
+    });
+  }).catch(function (e) {
+    return {ok: false, error: e && e.message ? e.message : "request failed"};
+  });
+}
+
+function tplRemove(btn) {
+  var row = btn.closest(".tpl-row");
+  var name = row.getAttribute("data-name");
+  if (!confirm("Delete " + name + ".md? New pages will no longer offer it.")) return;
+  tplPost("/api/templates/delete", {name: name}).then(function (res) {
+    if (res.ok) window.location.reload();
+    else alert(res.error || "Failed to delete");
+  });
+}
+
+function tplNew() {
+  var name = prompt("Template name (a .md extension is added automatically):", "");
+  if (name === null) return;
+  name = (name || "").trim();
+  if (!name) { alert("Name is required."); return; }
+  tplPost("/api/templates/save", {name: name, content: "", create: true})
+    .then(function (res) {
+      if (res.ok) window.location.href = "/templates/" + encodeURIComponent(res.name);
+      else alert(res.error || "Failed to create");
+    });
+}
+</script>
+
+{% endif %}
+
+{% endblock %}

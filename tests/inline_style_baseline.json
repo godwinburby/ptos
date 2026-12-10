@@ -659,6 +659,12 @@
     "radius": 3,
     "shadow": 1
   },
+  "web_templates/templates.html": {
+    "fontsize": 0,
+    "hex": 0,
+    "radius": 0,
+    "shadow": 0
+  },
   "web_templates/thresholds.html": {
     "fontsize": 3,
     "hex": 0,

@@ -336,6 +336,7 @@ def _inject_globals():
             ("query-builder",  "query_builder",   "query_builder",   "Query Builder",  "G Q"),
             ("schema-builder", "schema_builder",  "schema_builder",  "Schema Builder", "G S"),
             ("editor",         "editor",          "editor",          "Log Editor",     "G L"),
+            ("templates",      "templates",       "templates",       "Templates",      "G M"),
             ("lint",           "lint",            "lint",            "Lint",           "G I"),
             ("backup",         "backup",          "backup",          "Backup",         "G U"),
             ("settings",       "settings",        "settings",        "Settings",       "S"),
@@ -1896,6 +1897,25 @@ def _notes_page_templates():
         item = reviews.get(kind) or {}
         page_templates[f"{kind}_review"] = item.get("content", "")
         page_templates[f"current_{period}"] = item.get("default_name", "")
+    # Every other markdown template in templates/ is offered by the New Page
+    # popup as-is. Journal and the four review kinds already have dedicated
+    # entries above (they need period substitution), and the built-in
+    # Blank/Dashboard/Project/Area/Folder options keep those names, so they
+    # stay out rather than emitting a duplicate <option value>.
+    _SPECIAL_TEMPLATES = {"journal", "weekly_review", "monthly_review",
+                          "quarterly_review", "yearly_review",
+                          "blank", "dashboard", "project", "area", "folder"}
+    files = []
+    try:
+        for t in svc.list_templates():
+            if t["name"] in _SPECIAL_TEMPLATES:
+                continue
+            files.append({"name": t["name"], "label": t["label"],
+                          "content": t["content"]})
+    except Exception:
+        files = []
+    files.sort(key=lambda t: (t["name"] != "note", t["label"].lower()))
+    page_templates["files"] = files
     return page_templates
 
 
@@ -1940,6 +1960,65 @@ def notes_template_check():
     rel_path = data.get("path", "")
     result = svc.svc_resolve_template(rel_path)
     return jsonify(ok=True, **result)
+
+
+@app.route("/templates")
+def templates_page():
+    error = None
+    try:
+        items = svc.list_templates()
+    except Exception as e:
+        log.exception("templates list failed")
+        items, error = [], str(e)
+    return render_template("templates.html", tab="templates", items=items,
+                           error=error, title="Templates")
+
+
+@app.route("/templates/<path:name>")
+def templates_edit(name):
+    try:
+        selected = svc.get_template(name)
+        items = svc.list_templates()
+    except Exception as e:
+        log.exception("template read failed: %s", name)
+        return render_template("templates.html", tab="templates",
+                               items=svc.list_templates(), error=str(e),
+                               title="Templates"), 404
+    return render_template("templates.html", tab="templates", items=items,
+                           selected=selected,
+                           title=f"Template · {selected['label']}")
+
+
+@app.route("/api/templates/save", methods=["POST"])
+def api_templates_save():
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify(ok=False, error="JSON body required"), 400
+    name = data.get("name", "")
+    content = data.get("content", "")
+    create = bool(data.get("create"))
+    try:
+        if create:
+            item = svc.create_template(name, content)
+        else:
+            item = svc.save_template(name, content)
+    except Exception as e:
+        return jsonify(ok=False, error=str(e))
+    return jsonify(ok=True, name=item["name"], filename=item["filename"],
+                   label=item["label"])
+
+
+@app.route("/api/templates/delete", methods=["POST"])
+def api_templates_delete():
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify(ok=False, error="JSON body required"), 400
+    name = data.get("name", "")
+    try:
+        svc.delete_template(name)
+    except Exception as e:
+        return jsonify(ok=False, error=str(e))
+    return jsonify(ok=True)
 
 
 @app.route("/notes/new-file", methods=["POST"])

@@ -5,6 +5,16 @@ Format: `[version or date] — description`
 
 ---
 
+## 2026-12-10
+
+### Templates editor — every `templates/*.md` file is editable from the web and CLI
+
+- **New Templates page** — `/templates` lists every markdown file in the workspace `templates/` folder with its size and modified time; `/templates/<name>` opens one in the same shared markdown editor as notes (Edit/Preview/Colour/Blocks modes, autosave and Ctrl/Cmd+S), with a Delete button that asks for confirmation. A **+ New template** button prompts for a name, creates the file and opens it straight in the full editor — no bare-minimum textarea, and a template no longer needs `--init` or a text editor to change.
+- **New Page popup lists the folder** — the Notes dialog's Template dropdown now offers every `templates/*.md` file in addition to Blank, Dashboard, Project, Area and the four reviews (journal and the review kinds keep their dedicated entries because they need period substitution). `{{title}}` and `{{date}}` in a chosen template are filled in when the page is created, and the dialog links straight to **Manage templates**.
+- **One service layer for both surfaces** — `ptos_service.list_templates` / `get_template` / `save_template` / `create_template` / `delete_template` validate the name with the engine's note-name rule, confine the path to `templates/`, normalise writes to LF, and take the same sidecar lock + `.bak` + `.tmp` + atomic rename as every other data write. `create_template` refuses to overwrite an existing file.
+- **CLI parity** — `ptos --templates list|show|edit|new|delete NAME [--content C]` drives the same helpers, and `G M` opens the page from the shell.
+- **Tests** — `tests/test_templates.py` covers path/name validation, LF normalisation, create/overwrite/delete behaviour, the service→web routes, the dynamic New Page options (and the exclusion of the journal/review kinds), and every CLI action.
+
 ## 2026-12-09
 
 ### Conflict detection no longer trusts the word "conflict"

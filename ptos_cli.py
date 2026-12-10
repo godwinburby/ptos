@@ -297,10 +297,17 @@ def build_parser(cycles):
                           "  id PATH                        print / generate the note's ptos-id\n"
                           "  review weekly|monthly|quarterly|yearly\n"
                           "                                 create Reviews/<period>.md from its template")
+    utl.add_argument("--templates", nargs="*", metavar=("ACTION", "NAME"),
+                     help="Workspace templates in templates/*.md (markdown):\n"
+                          "  list                           list template files (default)\n"
+                          "  show NAME                      print a template\n"
+                          "  edit NAME                      open a template in the editor\n"
+                          "  new NAME [--content C]         create a template\n"
+                          "  delete NAME                    delete a template")
     utl.add_argument("--name", dest="notes_name",
                      help="File name for --notes new")
     utl.add_argument("--content", dest="notes_content",
-                     help="Content for --notes new (default: resolved template / blank)")
+                     help="Content for --notes new / --templates new (default: resolved template / blank)")
     utl.add_argument("--force", action="store_true",
                      help="With --notes delete: skip the backlink confirmation")
     utl.add_argument("--backlinks", metavar="SUBJECT",
@@ -1268,6 +1275,86 @@ def _handle_notes(args):
 
     sys.exit(f"Unknown --notes action: {action}\n"
              f"Actions: list | template | new | read | edit | delete | id")
+
+
+def _handle_templates(args):
+    """--templates ACTION ... — workspace templates in templates/*.md."""
+    import ptos_service as svc
+    acts = args.templates or []
+    action = acts[0] if acts else "list"
+    rest = acts[1:]
+
+    def need():
+        if not rest:
+            sys.exit(f"--templates {action}: missing template name")
+        return rest[0]
+
+    if action == "list":
+        try:
+            items = svc.list_templates()
+        except Exception as e:
+            sys.exit(str(e))
+        if not items:
+            print("\nNo templates. Create one with: ptos --templates new NAME\n")
+            return
+        print(f"\ntemplates/ ({len(items)})\n")
+        width = max(len(t["filename"]) for t in items)
+        for t in items:
+            print(f"  {t['filename']:<{width}}  {t['size']:>7} bytes  {t['modified']}")
+        print()
+        return
+
+    if action == "show":
+        name = need()
+        try:
+            item = svc.get_template(name)
+        except Exception as e:
+            sys.exit(str(e))
+        print(f"\ntemplates/{item['filename']}\n")
+        print(item["content"])
+        return
+
+    if action == "edit":
+        name = need()
+        try:
+            full = svc.template_full_path(name)
+        except Exception as e:
+            sys.exit(str(e))
+        if not os.path.isfile(full):
+            sys.exit(f"Template not found: {name}")
+        editor = resolve_editor()
+        try:
+            subprocess.run(editor + [full])
+        except FileNotFoundError:
+            sys.exit(f"Editor '{editor[0]}' not found.\n"
+                     f"Set [editor] command in config/config.toml or set $EDITOR.")
+        return
+
+    if action == "new":
+        name = need()
+        content = args.notes_content or ""
+        try:
+            item = svc.create_template(name, content)
+        except Exception as e:
+            sys.exit(str(e))
+        print(f"Created: templates/{item['filename']}")
+        return
+
+    if action == "delete":
+        name = need()
+        try:
+            item = svc.get_template(name)
+        except Exception as e:
+            sys.exit(str(e))
+        try:
+            svc.delete_template(name)
+        except Exception as e:
+            sys.exit(str(e))
+        print(f"Deleted: templates/{item['filename']}")
+        return
+
+    sys.exit(f"Unknown --templates action: {action}\n"
+             f"Actions: list | show | edit | new | delete")
 
 
 # --------------------------------------------------
@@ -3078,6 +3165,10 @@ def main():
 
     if args.notes is not None:
         _handle_notes(args)
+        return
+
+    if args.templates is not None:
+        _handle_templates(args)
         return
 
     if args.backlinks:
