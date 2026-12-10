@@ -20,9 +20,8 @@ class TestDailyTemplate:
     def test_starter_has_the_new_sections(self):
         text = _read(os.path.join(_STARTERS, "starter_journal.md"))
         assert text.startswith("# Daily — {{date}}\n")
-        for heading in ("## Intention", "## My 3 priorities", "## Remember",
-                        "## Project progress *(optional)*",
-                        "## Evening reflection *(optional)*"):
+        for heading in ("## Intention", "## My 3 priorities", "## Log",
+                        "## Evening reflection (optional)"):
             assert heading in text
         assert not text.startswith("---")
         assert "ARRIVE" not in text
@@ -63,9 +62,9 @@ class TestDailyTemplate:
         assert [ln for ln in section.splitlines() if ln.strip()] == [
             "- [ ]", "- [ ]", "- [ ]"]
 
-    def test_remember_is_a_static_checklist(self):
+    def test_log_is_a_static_checklist(self):
         text = _read(os.path.join(_STARTERS, "starter_journal.md"))
-        section = text.split("## Remember\n", 1)[1].split("\n## ", 1)[0]
+        section = text.split("## Log\n", 1)[1].split("\n## ", 1)[0]
         assert [ln for ln in section.splitlines() if ln.strip()] == ["- [ ]"]
 
     def test_daily_template_has_no_live_widgets(self):
