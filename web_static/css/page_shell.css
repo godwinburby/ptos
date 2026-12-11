@@ -70,7 +70,34 @@
 .todo-shell-add input { padding:0 2px; border:0; outline:0; background:transparent; }
 .todo-shell-search input { padding:0 10px; border:1px solid var(--border); border-radius: var(--radius-sm); background:var(--card); }
 .todo-shell-add button[type="submit"],.todo-shell-search button { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; height:38px; box-sizing:border-box; margin:0; padding:0 16px; font-size: var(--fs-sm); line-height:1; white-space:nowrap; }
-.todo-shell-add-form { width:38px; min-width:38px; height:38px; padding:0 !important; font-size: var(--fs-lg) !important; line-height:1; }
+.todo-shell-add-form {
+  width:48px;
+  min-width:48px;
+  height:48px;
+  padding:0 !important;
+  font-size: var(--fs-lg) !important;
+  line-height:1;
+  /* Full makeover: prominent accent-styled add button */
+  background: var(--accent);
+  color: var(--text-on-accent);
+  border: none;
+  border-radius: var(--radius-md);  /* 10px - square-ish, less rounded than pill */
+  /* hover & active */
+  &:hover {
+    background: var(--accent-d);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(79, 107, 237, 0.3);
+  }
+  &:active {
+    background: var(--accent-d);
+    transform: translateY(0);
+  }
+  /* focus for accessibility */
+  &:focus-visible {
+    outline: 2px solid var(--sub);
+    outline-offset: 2px;
+  }
+}
 .todo-shell-add-error { color:var(--error); font-size: var(--fs-sm); }
 .todo-shell-saved { display:flex; align-items:end; flex-wrap:wrap; gap:8px; padding:10px 12px; }
 .todo-shell-saved-wrap { border:1px solid var(--border); border-radius: var(--radius-md); background:var(--bg); }
