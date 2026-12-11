@@ -444,7 +444,7 @@
       cursor: pointer;
       box-shadow: var(--shadow-2);
       display: flex; align-items: center; justify-content: center;
-      z-index: 350; transition: transform .15s, box-shadow .15s;
+      z-index: 150; transition: transform .15s, box-shadow .15s;
     }
     .floating-add:hover { transform: scale(1.08); box-shadow: var(--shadow-2); }
     .floating-add:active { transform: scale(.95); }

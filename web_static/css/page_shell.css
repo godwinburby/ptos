@@ -82,7 +82,7 @@
 .todo-shell-saved button:disabled { opacity:.45; cursor:not-allowed; }
 .todo-shell-view-message { align-self:center; color:var(--success); font-size: var(--fs-sm); }
 .todo-shell-view-message.error { color:var(--error); }
-.groupby-bar { display:flex; gap:4px; width:100%; box-sizing:border-box; margin-bottom:14px; padding:6px; overflow:hidden; background:var(--card); border:1px solid var(--border); border-radius: var(--radius-md); }
+.groupby-bar { position:relative; display:flex; gap:4px; width:100%; box-sizing:border-box; margin-bottom:14px; padding:6px; overflow:hidden; background:var(--card); border:1px solid var(--border); border-radius: var(--radius-md); }
 .todo-shell-groupby { margin-bottom:0; }
 .groupby-btn { flex:1; padding:10px 14px; border:0; border-radius: var(--radius-md); background:transparent; color:var(--sub); font:inherit; font-size: var(--fs-md); font-weight:600; white-space:nowrap; cursor:pointer; transition:all .15s; }
 .groupby-btn:hover { color:var(--text); background:var(--bg); }
