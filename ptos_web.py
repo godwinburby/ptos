@@ -825,9 +825,9 @@ def _instant_presets():
     return svc.get_instant_presets()
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Home
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/")
 def home():
@@ -996,9 +996,9 @@ def api_home_reset():
         return jsonify(ok=False, error=str(e)), 500
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Due
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/due")
 def due_page():
@@ -1068,9 +1068,9 @@ def due_page():
         due_configs=list(due_configs.keys()))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Todo
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/todo")
 def todo_page():
@@ -1481,9 +1481,9 @@ def routines_page():
 
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Add Record
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/add", methods=["GET"])
 def add_get():
@@ -2218,9 +2218,9 @@ def search_page():
         records=records, journal=journal, todo=todo, notes=notes)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Schema builder
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/schema-builder")
 def schema_builder():
@@ -2675,9 +2675,9 @@ def api_demo_data_install():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Backup
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/backup")
 def backup_page():
@@ -2882,9 +2882,9 @@ def share_schema():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Sync conflicts (any file-sync tool)
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 def _conflict_file_type(conflict_path):
     rel = (conflict_path or "").replace("\\", "/")
@@ -3329,9 +3329,9 @@ def _build_schema_dict(old_schema, new_types, type_schemas,
             schema[key] = val
     return schema
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Board / Kanban
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/habits")
 def habits():
@@ -3907,9 +3907,9 @@ def board_field_overlap():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Entity view
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/entity")
 def entity_page():
@@ -3983,9 +3983,9 @@ def api_entity_field_values(field):
     return jsonify(field=field, values=values, total=total, error=error)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Query Builder
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 def _habit_record_names():
     try:
@@ -4080,6 +4080,20 @@ def query_builder():
                 "unit": v.get("unit", ""),
             }
 
+    # Compute folder_tree from query name prefixes (3+ queries share prefix)
+    folder_tree = {"": len(queries)}
+    name_counts = {}
+    for qname in queries:
+        prefix = qname.split("_")[0] if "_" in qname else qname
+        if prefix and prefix not in name_counts:
+            name_counts[prefix] = 0
+        if prefix:
+            name_counts[prefix] = name_counts.get(prefix, 0) + 1
+    for prefix, count in name_counts.items():
+        if count >= 3:
+            folder_tree[prefix] = count
+    if "unfiled" not in folder_tree:
+        folder_tree["unfiled"] = 0
     return render_template("query_builder.html",
         tab="query_builder", title="Query Builder",
         now=_now_str(), queries=queries, types=types,
@@ -4087,7 +4101,7 @@ def query_builder():
         time_options=_get_time_options(), year_range=_YEAR_RANGE,
         due_config=all_due_configs, boards=boards, habits=habits,
         calendars=calendars, thresholds=thresholds,
-     habit_record_names=_habit_record_names())
+     habit_record_names=_habit_record_names(), folder_tree=folder_tree)
 
 
 @app.route("/api/query-builder/<kind>", methods=["POST"])
@@ -4154,19 +4168,21 @@ def query_builder_run():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Queries
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/queries")
 def queries_get():
     try:
         cand = svc.get_embed_candidates()
+        catalog = svc.get_queries_catalog()
         schema = svc.get_schema()
         field_types = _build_field_types(schema)
     except Exception:
         log.exception("Failed to load schema/queries for queries page")
         cand = {"queries": [], "metrics": [], "dashboards": [], "thresholds": []}
+        catalog = {"items": [], "folders": {}, "queries": [], "metrics": [], "dashboards": [], "thresholds": []}
         field_types = {}
     if request.args.get("legacy") == "1":
         return render_template("queries_legacy.html",
@@ -4181,12 +4197,19 @@ def queries_get():
             from_date=request.args.get("from_date", ""),
             to_date=request.args.get("to_date", ""),
             field_types=field_types)
+    folders = catalog.get("folders") or {}
+    all_count = len(catalog.get("items") or [])
+    unfiled_count = folders.get("unfiled", 0)
     return render_template("queries.html",
         tab="queries", title="Queries", now=_now_str(),
         queries=cand["queries"],
         metrics=cand["metrics"],
         dashboards=cand["dashboards"],
         thresholds=cand["thresholds"],
+        catalog=catalog,
+        folders=folders,
+        all_count=all_count,
+        unfiled_count=unfiled_count,
         time_options=_get_time_options(), year_range=_YEAR_RANGE,
         current_time=request.args.get("time", ""),
         custom_time=request.args.get("custom_time", ""),
@@ -4234,9 +4257,9 @@ def queries_run():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Markdown embeds (```ptos TOML blocks)
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/api/embed/resolve", methods=["POST"])
 def api_embed_resolve():
@@ -4466,9 +4489,9 @@ def dev_widgets():
     return render_template("dev_widgets.html", dw_specs=specs)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Browse
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/browse")
 def browse_get():
@@ -4550,9 +4573,9 @@ def browse_run():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Log Editor
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 def _valid_log_filename(name):
     """A log filename (possibly in a log_group subdirectory): no traversal,
@@ -4661,9 +4684,9 @@ def editor_validate():
     return jsonify(ok=True, errors=errors, warnings=[])
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Lint
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/lint")
 def lint_page():
@@ -4679,9 +4702,9 @@ def lint_run():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Edit Record (full form)
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 def _render_edit(filepath, lineno_int, old_line, return_to, rtype, field_values,
                  msg=None, msg_type=None, title="Edit Record", **extra):
@@ -5068,9 +5091,9 @@ def edit_post():
             msg=str(e), msg_type="error")
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Edit / Delete API
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 @app.route("/api/records/find", methods=["POST"])
 def api_records_find():
@@ -5146,9 +5169,9 @@ def api_records_delete():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # API
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 
 @app.route("/api/records/bulk_delete", methods=["POST"])
@@ -5957,9 +5980,9 @@ def api_save_query():
         return jsonify(ok=False, error=str(e))
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 # Run
-# ══════════════════════════════════════════════════════════════════════════════
+# ------------------------------------------------------------
 
 def _exit_backup():
     """Run backup on exit if configured."""
@@ -5992,6 +6015,42 @@ def _warn_if_exposed(host, auth_cfg):
     print("  Enable auth in Settings or config.toml before exposing publicly.\n")
     return True
 
+
+# ── Bulk query move endpoint ───────────────────────────────────────────────
+@app.route("/api/queries/bulk-move", methods=["POST"])
+def api_queries_bulk_move():
+    """Bulk move queries to a new folder.
+
+    Expected JSON body:
+    {{
+        "names": ["query_name1", "query_name2", ...],
+        "folder": "target_folder_name"
+    }}
+
+    Returns:
+        {{"ok": true, "moved": N, "errors": [...]}}
+    """
+    from ptos_service import bulk_move_queries
+
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify(ok=False, error="JSON body required"), 400
+
+    names = data.get("names", [])
+    folder = data.get("folder", "")
+
+    if not isinstance(names, list) or not names:
+        return jsonify(ok=False, error="names must be a non-empty list"), 400
+
+    if not folder or not folder.strip():
+        return jsonify(ok=False, error="folder must be a non-empty string"), 400
+
+    items = data.get("items") or names
+    result = bulk_move_queries(items, folder.strip())
+
+    if result["errors"]:
+        return jsonify(ok=True, moved=result["moved"], errors=result["errors"])
+    return jsonify(ok=True, moved=result["moved"])
 
 if __name__ == "__main__":
     # One-time backup dir migration (ptos-data/backups → ptos-backups)

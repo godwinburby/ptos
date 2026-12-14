@@ -1,7 +1,54 @@
 {% extends "base.html" %}
+
 {% block content %}
 
 <div class="page-title">Queries</div>
+
+<!-- Search box -->
+<div class="search-box" id="q-search-box">
+  <input type="text"
+    id="q-search-input"
+    placeholder="Search queries, metrics, dashboards..."
+    oninput="onQSearch(this.value)"
+    autocomplete="off"
+    aria-label="Search queries">
+</div>
+
+<!-- Folder strip -->
+<div class="folder-strip" id="q-folder-strip">
+  <div class="folder-strip-label">Folder:</div>
+  <div class="folder-strip-items" id="q-folder-strip-items" role="tablist">
+    <button class="folder-chip folder-chip-active" data-folder=""
+            onclick="onFolderSelect('')"
+            aria-label="All queries">
+      All <span class="folder-count">({{ all_count }})</span>
+    </button>
+    <button class="folder-chip" data-folder="unfiled"
+            onclick="onFolderSelect('unfiled')"
+            aria-label="Unfiled queries">
+      Unfiled <span class="folder-count">({{ unfiled_count }})</span>
+    </button>
+  </div>
+  <div class="folder-breadcrumb" id="q-folder-breadcrumb">
+    <span class="folder-breadcrumb-text">All</span>
+  </div>
+</div>
+
+<!-- Pinned row -->
+<div class="pinned-row" id="q-pinned-row">
+  <div class="pinned-row-label">Pinned</div>
+  <div class="pinned-chip-group" id="q-pinned-chip-group">
+    <!-- Populated by controller -->
+  </div>
+</div>
+
+<!-- Recent row -->
+<div class="recent-row" id="q-recent-row">
+  <div class="recent-row-label">Recent</div>
+  <div class="recent-chip-group" id="q-recent-chip-group">
+    <!-- Populated by controller -->
+  </div>
+</div>
 
 <div class="card">
   <div class="chip-section" style="border-top:3px solid var(--accent);">
@@ -68,6 +115,7 @@
     metrics: {{ metrics | tojson }},
     dashboards: {{ dashboards | tojson }},
     thresholds: {{ thresholds | tojson }},
+    catalog: {{ catalog | tojson }},
     fieldTypes: {{ field_types | tojson }},
     yearRange: {{ year_range | tojson }}
   };
@@ -79,4 +127,5 @@
 {% block scripts %}
 <script src="{{ av('/static/js/time_picker.js') }}"></script>
 {% endblock %}
+
 {% endblock %}

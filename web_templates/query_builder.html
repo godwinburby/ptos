@@ -290,6 +290,7 @@ function _refreshChartSelect() {
       pivot:        Array.isArray(v.pivot) ? v.pivot.join(", ") : (v.pivot||""),
       chart:        v.chart||"",
       y:            v.y||"",
+      folder:       v.folder||"",
       _chips:       parsed.chips,
       _exprManual:  parsed.manual,
       _activeField: null,
@@ -317,10 +318,10 @@ function _refreshChartSelect() {
         raw[f] = m[f];
       }
     });
-    _st.metrics[k] = { kind, base, base2, derived, unit_field, unit_weights, _raw: raw };
+    _st.metrics[k] = { kind, base, base2, derived, unit_field, unit_weights, folder: m.folder||"", _raw: raw };
   });
   Object.entries(q.dashboards||{}).forEach(function(e) {
-    _st.dashboards[e[0]] = { metrics: e[1].metrics||[], groups: Object.assign({}, e[1].groups)||{}, ungrouped_label: e[1].ungrouped_label||"" };
+    _st.dashboards[e[0]] = { metrics: e[1].metrics||[], groups: Object.assign({}, e[1].groups)||{}, ungrouped_label: e[1].ungrouped_label||"", folder: e[1].folder||"" };
   });
   // Boards
   var _bkBoards = {{ boards | tojson }};
@@ -346,7 +347,7 @@ function _refreshChartSelect() {
   var _bkThresholds = {{ thresholds | tojson }};
   Object.entries(_bkThresholds).forEach(function(e) {
     var name = e[0].replace(/^threshold\./, '');
-    _st.thresholds[name] = { metric: e[1].metric||'', agg: e[1].agg||'', sum_field: e[1].sum_field||'', value: e[1].value||'', direction: e[1].direction||'max', time: e[1].time||'', unit: e[1].unit||'' };
+    _st.thresholds[name] = { metric: e[1].metric||'', agg: e[1].agg||'', sum_field: e[1].sum_field||'', value: e[1].value||'', direction: e[1].direction||'max', time: e[1].time||'', unit: e[1].unit||'', folder: e[1].folder||'' };
   });
   renderTabs();
   // Check URL params for edit mode
@@ -685,6 +686,12 @@ function _buildQueryEditor(container, name) {
   container.appendChild(_mkCard("Full-text search",
     '<input type="text" id="qb-search" value="'+_esc(q.search)+'"'+
     ' placeholder="keyword…" oninput="_updateQ(\'search\',this.value)">'));
+
+  // Folder (explicit)
+  container.appendChild(_mkCard("Folder (optional)",
+    '<input type="text" id="qb-folder" value="'+_esc(q.folder||"")+'"'+
+    ' placeholder="e.g. finance or finance/expenses" oninput="_updateQ(\'folder\',this.value)">'+
+    '<div class="hint" style="margin-top:4px;">Explicit folder. Leave empty for no folder. Use / for subfolders (max 3 levels).</div>'));
 
   // 6. Options
   var c6 = document.createElement("div");
@@ -1563,18 +1570,19 @@ function buildCfgForSection(name) {
     var q = _st.queries[name];
     q.where = _buildWhereExpr(q);
     return {where:q.where, time:q.time, sum:q.sum, group:q.group, search:q.search, sort:q.sort,
-            trend:q.trend||"", pivot:q.pivot||"", chart:q.chart||"", y:q.y||""};
+            trend:q.trend||"", pivot:q.pivot||"", chart:q.chart||"", y:q.y||"", folder:q.folder||""};
   }
   if (s === "metrics") {
     var m = _st.metrics[name];
     var cfg = {kind:m.kind, base:m.base, base2:m.base2, derived:m.derived||"",
                unit_field:m.unit_field||"", unit_weights:m.unit_weights||{}, _raw:m._raw||{}};
     if (m.time) cfg.time = m.time;
+    cfg.folder = m.folder||"";
     return cfg;
   }
   if (s === "dashboards") {
     var db = _st.dashboards[name];
-    return {metrics:db.metrics||[], groups:db.groups||{}, ungrouped_label:db.ungrouped_label||""};
+    return {metrics:db.metrics||[], groups:db.groups||{}, ungrouped_label:db.ungrouped_label||"", folder:db.folder||""};
   }
   if (s === "aliases") {
     return {alias: _st.aliases[name].alias};
@@ -1596,7 +1604,7 @@ function buildCfgForSection(name) {
   if (s === "thresholds") {
     var t = _st.thresholds[name];
     return {metric:t.metric||"", agg:t.agg||"", sum_field:t.sum_field||"",
-            value:t.value||"", direction:t.direction||"max", time:t.time||"", unit:t.unit||""};
+            value:t.value||"", direction:t.direction||"max", time:t.time||"", unit:t.unit||"", folder:t.folder||""};
   }
   if (s === "due") {
     var d = _st.due[name];
@@ -2143,6 +2151,12 @@ function showThresholdEditor() {
         ' placeholder="fills" style="width:100%;padding:6px 8px;border-radius:6px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-size:13px;box-sizing:border-box;">'+
         '<div style="font-size:11px;color:var(--sub);margin-top:4px;">Optional. Money uses ₹ automatically.</div>'+
       '</div>'+
+    '</div>'+
+    '<div style="margin-bottom:14px;">'+
+      '<label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Folder (optional)</label>'+
+      '<input type="text" id="thr-folder" value="'+_esc(cfg.folder||"")+'" oninput="onThrField(\'folder\')"'+
+      ' placeholder="e.g. finance" style="width:100%;padding:6px 8px;border-radius:6px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-size:13px;box-sizing:border-box;">'+
+      '<div class="hint" style="margin-top:4px;">Leave empty to clear folder.</div>'+
     '</div>'+
   '</div>';
 }

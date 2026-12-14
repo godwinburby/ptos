@@ -3574,6 +3574,76 @@ def get_todo_views():
             if k.startswith("todo.") and isinstance(v, dict) and k[5:]}
 
 
+def _folder_of(entry, name, auto_counts=None):
+    folder = ""
+    if isinstance(entry, dict):
+        raw = entry.get("folder", "")
+        if isinstance(raw, str):
+            raw = raw.strip().replace("\\", "/")
+            parts = [p.strip() for p in raw.split("/") if p.strip()]
+            folder = "/".join(parts[:3])
+    if folder:
+        return folder, "explicit"
+    if auto_counts:
+        prefix = name.split("_", 1)[0] if "_" in name else ""
+        if prefix and auto_counts.get(prefix, 0) >= 3:
+            return prefix, "auto"
+    return "", ""
+
+
+def get_queries_catalog():
+    """Return catalog entries for queries/metrics/dashboards/thresholds with folder metadata."""
+    q = get_queries()
+    queries = [k for k, v in q.items()
+               if isinstance(v, dict) and k not in _RESERVED_TOP_KEYS
+               and not k.startswith(("due.", "board.", "habit.", "calendar.", "threshold.", "todo."))]
+    metrics = list((q.get("metrics") or {}).keys())
+    dashboards = list((q.get("dashboards") or {}).keys())
+    thresholds = [k[len("threshold."):] for k in q.keys() if k.startswith("threshold.")]
+
+    def auto_counts(names, getter):
+        counts = {}
+        for name in names:
+            entry = getter(name)
+            if isinstance(entry, dict):
+                raw = entry.get("folder", "")
+                if isinstance(raw, str) and raw.strip():
+                    continue
+            prefix = name.split("_", 1)[0] if "_" in name else ""
+            if prefix:
+                counts[prefix] = counts.get(prefix, 0) + 1
+        return counts
+
+    q_counts = auto_counts(queries, lambda n: q.get(n))
+    m_counts = auto_counts(metrics, lambda n: (q.get("metrics") or {}).get(n))
+    d_counts = auto_counts(dashboards, lambda n: (q.get("dashboards") or {}).get(n))
+    t_counts = auto_counts(thresholds, lambda n: q.get(f"threshold.{n}"))
+
+    items = []
+    for name in queries:
+        folder, source = _folder_of(q.get(name), name, q_counts)
+        items.append({"kind": "queries", "name": name, "folder": folder, "folder_source": source})
+    for name in metrics:
+        folder, source = _folder_of((q.get("metrics") or {}).get(name), name, m_counts)
+        items.append({"kind": "metrics", "name": name, "folder": folder, "folder_source": source})
+    for name in dashboards:
+        folder, source = _folder_of((q.get("dashboards") or {}).get(name), name, d_counts)
+        items.append({"kind": "dashboards", "name": name, "folder": folder, "folder_source": source})
+    for name in thresholds:
+        folder, source = _folder_of(q.get(f"threshold.{name}"), name, t_counts)
+        items.append({"kind": "thresholds", "name": name, "folder": folder, "folder_source": source})
+
+    folders = {}
+    for it in items:
+        f = it["folder"] or "unfiled"
+        folders[f] = folders.get(f, 0) + 1
+    return {
+        "items": items,
+        "queries": queries, "metrics": metrics, "dashboards": dashboards, "thresholds": thresholds,
+        "folders": folders,
+    }
+
+
 def get_embed_candidates():
     """Return the embeddable names grouped by kind, for the ``/`` menu.
 
@@ -6751,6 +6821,26 @@ def _preserve_unknown(existing_entry, new_entry):
 # ── Query ───────────────────────────────────────────────────────────────────
 
 @_locked_queries
+def _normalize_folder(value):
+    """Normalize a folder path like 'A/B/C' or return '' to clear it."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise PTOSError("folder must be a string")
+    raw = value.strip().replace("\\", "/")
+    if not raw:
+        return ""
+    parts = [p.strip() for p in raw.split("/") if p.strip()]
+    if not parts:
+        return ""
+    if len(parts) > 3:
+        raise PTOSError("folder may have at most 3 levels")
+    for part in parts:
+        if not ptos.is_valid_name(part):
+            raise PTOSError(f"Invalid folder segment '{part}': use letters, digits, underscores")
+    return "/".join(parts)
+
+
 def save_query_entry(name, cfg):
     """Write/update a single bare-key query entry in queries.toml."""
     name = _validate_name(name)
@@ -6769,7 +6859,11 @@ def save_query_entry(name, cfg):
         entry["search"] = cfg["search"] if isinstance(cfg["search"], str) else str(cfg["search"])
     if cfg.get("sum"):
         entry["sum"] = True
+    folder = _normalize_folder(cfg.get("folder", ""))
+    if folder:
+        entry["folder"] = folder
     owned = _apply_chart_keys(entry, cfg)
+    owned.add("folder")  # explicit empty folder clears it
     existing = _load_queries_toml()
     merged = _preserve_unknown(existing.get(name, {}), entry)
     for k in owned:
@@ -6822,8 +6916,21 @@ def _build_metric_entry(cfg, existing_entry=None):
     if cfg.get("time"):
         entry["time"] = cfg["time"]
 
+    folder = _normalize_folder(cfg.get("folder", ""))
+    if folder:
+        entry["folder"] = folder
+    elif existing_entry and "folder" in existing_entry and not str(cfg.get("folder", "")).strip():
+        # explicit clear when caller owns folder field (empty string passed)
+        if "folder" in cfg:
+            pass
+        else:
+            entry["folder"] = existing_entry["folder"]
+
     if existing_entry:
         entry = _preserve_unknown(existing_entry, entry)
+        # honor explicit clear
+        if "folder" in cfg and not folder:
+            entry.pop("folder", None)
     return entry
 
 
@@ -6879,8 +6986,13 @@ def _build_dashboard_entry(cfg, existing_entry=None):
     unlabel = (cfg.get("ungrouped_label") or "").strip()
     if unlabel:
         entry["ungrouped_label"] = unlabel
+    folder = _normalize_folder(cfg.get("folder", ""))
+    if folder:
+        entry["folder"] = folder
     if existing_entry:
         entry = _preserve_unknown(existing_entry, entry)
+        if "folder" in cfg and not folder:
+            entry.pop("folder", None)
     return entry
 
 
@@ -7120,8 +7232,13 @@ def save_threshold(name, cfg):
         entry["time"] = cfg["time"].strip()
     if cfg.get("unit", "").strip():
         entry["unit"] = cfg["unit"].strip()
+    folder = _normalize_folder(cfg.get("folder", ""))
+    if folder:
+        entry["folder"] = folder
     existing = _load_queries_toml()
     entry = _preserve_unknown(_lookup_entry(existing, "threshold", name), entry)
+    if "folder" in cfg and not folder:
+        entry.pop("folder", None)
     _write_queries_toml_key(f"threshold.{name}", entry)
     return {"ok": True, "name": name}
 
@@ -7333,15 +7450,15 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
     where the parameter is provided are rebuilt from the caller's data. Unknown
     fields within each entry are preserved from the existing TOML.
 
-    raw_queries:    {name: {where, time, group, search, sort, sum}}
-    raw_metrics:    {name: {kind, base, base2, derived, unit_field, unit_weights, time, ...}}
-    raw_dashboards: {name: {metrics: [...]}}
+    raw_queries:    {name: {where, time, group, search, sort, sum, folder}}
+    raw_metrics:    {name: {kind, base, base2, derived, unit_field, unit_weights, time, ..., folder}}
+    raw_dashboards: {name: {metrics: [...], folder}}
     raw_aliases:    {name: {alias: target}}   (optional, None = preserve existing)
     raw_due:        {config_name: {type, key, sort_by, days, exclude_results}} (optional, None = preserve existing)
-    raw_boards:     {name: {columns, set_field, time_window, limit, card_title_fields, match_field, rollup_field, rollup_op}} (optional, None = preserve existing); columns items are type strings or {label, where, set?} dicts
-    raw_habits:     {name: {filters, weeks, toggleable}}  (optional, None = preserve existing)
-    raw_calendars:  {name: {filters, time_window}}  (optional, None = preserve existing)
-    raw_thresholds: {name: {metric, agg, sum_field, value, direction, time, unit}}  (optional, None = preserve existing)
+    raw_boards:     {name: {columns, set_field, time_window, limit, card_title_fields, match_field, rollup_field, rollup_op, folder}} (optional, None = preserve existing); columns items are type strings or {label, where, set?} dicts
+    raw_habits:     {name: {filters, weeks, toggleable, folder}}  (optional, None = preserve existing)
+    raw_calendars:  {name: {filters, time_window, folder}}  (optional, None = preserve existing)
+    raw_thresholds: {name: {metric, agg, sum_field, value, direction, time, unit, folder}}  (optional, None = preserve existing)
     raw_projects:   {name: {label, todo_project, tag_filters, board, notes_path}}  (optional, None = preserve existing)
 
     Raises:
@@ -7421,6 +7538,8 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
             entry["search"] = q["search"] if isinstance(q["search"], str) else str(q["search"])
         if q.get("sum"):
             entry["sum"] = True
+        if q.get("folder"):
+            entry["folder"] = q["folder"].strip()
         owned = _apply_chart_keys(entry, q)
         # preserve unknown query fields from existing, minus form-owned keys
         # the form deliberately cleared
@@ -7453,6 +7572,9 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
             entry["unit_field"] = unit_field
         if kind == "avg" and unit_weights:
             entry["unit_weights"] = unit_weights
+
+        if m.get("folder"):
+            entry["folder"] = m["folder"].strip()
 
         for k, v in (m.get("_raw") or {}).items():
             entry[k] = v
@@ -7491,6 +7613,8 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
         unlabel = (db.get("ungrouped_label") or "").strip()
         if unlabel:
             entry["ungrouped_label"] = unlabel
+        if db.get("folder"):
+            entry["folder"] = db["folder"].strip()
         # preserve unknown dashboard fields from existing
         existing_db = (existing.get("dashboards") or {}).get(name, {})
         if isinstance(existing_db, dict):
@@ -7582,6 +7706,8 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
                             f"Board '{name}': rollup_field '{rollup_field}' does not apply to any column type")
                 entry["rollup_field"] = rollup_field
                 entry["rollup_op"] = board_cfg.get("rollup_op", "count")
+            if board_cfg.get("folder"):
+                entry["folder"] = board_cfg["folder"].strip()
             # preserve unknown board fields from existing
             existing_board = existing.get(f"board.{bare}", {})
             if isinstance(existing_board, dict):
@@ -7607,6 +7733,8 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
                 entry["weeks"] = int(habit_cfg["weeks"])
             if "toggleable" in habit_cfg:
                 entry["toggleable"] = bool(habit_cfg["toggleable"])
+            if habit_cfg.get("folder"):
+                entry["folder"] = habit_cfg["folder"].strip()
             # preserve unknown habit fields from existing
             existing_habit = existing.get(f"habit.{bare}", {})
             if isinstance(existing_habit, dict):
@@ -7630,6 +7758,8 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
             entry = {"filters": cfilters}
             if cal_cfg.get("time_window"):
                 entry["time_window"] = cal_cfg["time_window"]
+            if cal_cfg.get("folder"):
+                entry["folder"] = cal_cfg["folder"].strip()
             df = cal_cfg.get("display_fields")
             if isinstance(df, list):
                 df = [str(f).strip() for f in df if str(f).strip()]
@@ -7667,8 +7797,8 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
             entry["direction"] = thr_cfg.get("direction", "max")
             if thr_cfg.get("time", "").strip():
                 entry["time"] = thr_cfg["time"].strip()
-            if thr_cfg.get("unit", "").strip():
-                entry["unit"] = thr_cfg["unit"].strip()
+            if thr_cfg.get("folder"):
+                entry["folder"] = thr_cfg["folder"].strip()
             # preserve unknown threshold fields from existing
             existing_thr = existing.get(f"threshold.{bare}", {})
             if isinstance(existing_thr, dict):
@@ -9870,3 +10000,84 @@ def link_entries(src_target, dst_target):
     except Exception as e:
         raise PTOSError(str(e))
 
+@_locked_queries
+def bulk_move_queries(items, folder):
+    """Move named query/metric/dashboard/threshold entries to folder.
+
+    items: list of {"kind": "queries|metrics|dashboards|thresholds", "name": "..."}
+           or legacy list of query names.
+    folder: target folder path ('A/B') or '' to clear.
+    """
+    folder = _normalize_folder(folder)
+    existing = _load_queries_toml()
+    moved = 0
+    errors = []
+
+    norm = []
+    for it in (items or []):
+        if isinstance(it, str):
+            norm.append({"kind": "queries", "name": it})
+        elif isinstance(it, dict):
+            norm.append({"kind": it.get("kind", "queries"), "name": it.get("name", "")})
+    for it in norm:
+        kind = (it.get("kind") or "queries").strip()
+        name = str(it.get("name") or "").strip()
+        if kind not in ("queries", "metrics", "dashboards", "thresholds"):
+            errors.append(f"Unsupported kind '{kind}'")
+            continue
+        if not name:
+            errors.append("Missing name")
+            continue
+        if kind == "queries":
+            if not isinstance(existing.get(name), dict) or name in _RESERVED_TOP_KEYS or name.startswith(("due.", "board.", "habit.", "calendar.", "threshold.", "todo.")):
+                errors.append(f"Query '{name}' not found")
+                continue
+            entry = dict(existing.get(name) or {})
+            if folder:
+                entry["folder"] = folder
+            else:
+                entry.pop("folder", None)
+            existing[name] = entry
+            moved += 1
+        elif kind == "metrics":
+            metrics = dict(existing.get("metrics") or {})
+            if name not in metrics:
+                errors.append(f"Metric '{name}' not found")
+                continue
+            entry = dict(metrics.get(name) or {})
+            if folder:
+                entry["folder"] = folder
+            else:
+                entry.pop("folder", None)
+            metrics[name] = entry
+            existing["metrics"] = metrics
+            moved += 1
+        elif kind == "dashboards":
+            dashboards = dict(existing.get("dashboards") or {})
+            if name not in dashboards:
+                errors.append(f"Dashboard '{name}' not found")
+                continue
+            entry = dict(dashboards.get(name) or {})
+            if folder:
+                entry["folder"] = folder
+            else:
+                entry.pop("folder", None)
+            dashboards[name] = entry
+            existing["dashboards"] = dashboards
+            moved += 1
+        else:  # thresholds
+            key = f"threshold.{name}" if not name.startswith("threshold.") else name
+            if not isinstance(existing.get(key), dict):
+                errors.append(f"Threshold '{name}' not found")
+                continue
+            entry = dict(existing.get(key) or {})
+            if folder:
+                entry["folder"] = folder
+            else:
+                entry.pop("folder", None)
+            existing[key] = entry
+            moved += 1
+
+    if moved:
+        _write_queries(existing)
+    return {"moved": moved, "errors": errors}

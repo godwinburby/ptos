@@ -298,6 +298,21 @@ Format: `[version or date] — description`
 - **Fixed** test_settings_reuses_view_toggle_style to match actual HTML class format
 - **All tests pass** (3963 Python + 81 Node)
 
+## 2026-12-14
+
+### Explicit folder organization for queries/metrics/dashboards/thresholds
+
+- **Folder field on all item editors** — Queries, metrics, dashboards and thresholds editors now have a **Folder (optional)** field; values like `finance` or `finance/expenses` (max 3 levels) are written to `queries.toml`. Clearing the field removes the folder (goes to Unfiled).
+- **Queries page folder strip** — All / detected folders / Unfiled filter chip list with search. Folder selection reflected in URL (`?folder=...`). Explicit folders take priority over auto-prefix folders.
+- **Query Builder** — Folder editor in query entry, metric, dashboard and threshold cards; `folder` carried through `buildCfgForSection()`/save payloads.
+- **Bulk move** — `POST /api/queries/bulk-move` with `{"items":[{"kind":"queries|metrics|dashboards|thresholds","name":"..."}], "folder":"A/B"}` clears or re-assigns folders programmatically.
+- **Names unchanged** — query/metric/dashboard/threshold names are never modified; only the `folder` value changes.
+
+
+---
+
+
+
 ---
 
 ## 2026-11-05

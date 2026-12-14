@@ -1,5 +1,4 @@
 // Queries controller — owns chip groups, TimePicker, RecordTable, runQuery, clearOut.
-// Extracted from queries.html inline script.
 window.QueriesController = (function () {
   var _qNames = [];
   var _mNames = [];
@@ -8,11 +7,72 @@ window.QueriesController = (function () {
   var _fieldTypes = {};
   var _yearMin = 2000;
   var _yearMax = 2100;
+  var _catalog = [];
+  var _folder = "";
+  var _search = "";
 
   var _qKind = null;
   var _qName = null;
   var tp = null;
   var _rt = null;
+
+  function _folderFor(kind, name) {
+    for (var i = 0; i < _catalog.length; i++) {
+      var it = _catalog[i];
+      if (it.kind === kind && it.name === name) return it.folder || "";
+    }
+    return "";
+  }
+
+  function _itemsFor(kind, names) {
+    var out = [];
+    for (var i = 0; i < names.length; i++) {
+      var name = names[i];
+      var folder = _folderFor(kind, name);
+      if (_folder === "unfiled") {
+        if (folder) continue;
+      } else if (_folder) {
+        if (folder !== _folder && folder.indexOf(_folder + "/") !== 0) continue;
+      }
+      if (_search) {
+        if (name.toLowerCase().indexOf(_search) === -1) continue;
+      }
+      out.push(name);
+    }
+    return out;
+  }
+
+  function _renderFolderStrip() {
+    var strip = document.getElementById("q-folder-strip-items");
+    var breadcrumb = document.getElementById("q-folder-breadcrumb");
+    if (!strip) return;
+    var counts = { "": _catalog.length, unfiled: 0 };
+    var folders = [];
+    for (var i = 0; i < _catalog.length; i++) {
+      var f = _catalog[i].folder || "";
+      if (!f) { counts.unfiled++; continue; }
+      var top = f.split("/")[0];
+      counts[top] = (counts[top] || 0) + 1;
+      if (folders.indexOf(top) === -1) folders.push(top);
+    }
+    folders.sort();
+    var html = '';
+    function chip(val, label, count) {
+      var active = (_folder === val) ? " folder-chip-active" : "";
+      return '<button class="folder-chip'+active+'" data-folder="'+esc(val)+'" onclick="onFolderSelect(\''+esc(val).replace(/'/g,"\\'")+'\')" aria-label="'+esc(label)+'">'+esc(label)+' <span class="folder-count">('+count+')</span></button>';
+    }
+    html += chip("", "All", counts[""] || 0);
+    for (var j = 0; j < folders.length; j++) {
+      html += chip(folders[j], folders[j], counts[folders[j]] || 0);
+    }
+    html += chip("unfiled", "Unfiled", counts.unfiled || 0);
+    strip.innerHTML = html;
+    if (breadcrumb) {
+      breadcrumb.innerHTML = '<span class="folder-breadcrumb-text">' + esc(_folder || "All") + '</span>';
+    }
+  }
+
+  function esc(s) { return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
   function init(cfg) {
     cfg = cfg || {};
@@ -21,6 +81,7 @@ window.QueriesController = (function () {
     _dNames = cfg.dashboards || [];
     _tNames = cfg.thresholds || [];
     _fieldTypes = cfg.fieldTypes || {};
+    _catalog = (cfg.catalog && cfg.catalog.items) ? cfg.catalog.items : [];
     _yearMin = (cfg.yearRange && cfg.yearRange[0]) || 2000;
     _yearMax = (cfg.yearRange && cfg.yearRange[cfg.yearRange.length - 1]) || 2100;
 
@@ -48,8 +109,11 @@ window.QueriesController = (function () {
       } else if (time) {
         tp.setTime(time, params.get("custom_time"));
       }
+      var folder = params.get("folder");
+      if (folder) _folder = folder;
     })();
 
+    _renderFolderStrip();
     _renderAllChips();
 
     // Auto-run from URL params
@@ -121,19 +185,34 @@ window.QueriesController = (function () {
   function _renderAllChips() {
     var selected = (_qKind === "q") ? _qName : null;
     var el = document.getElementById("q-chip-group");
-    if (el) renderChipGroup(el, _qNames, selected, function (n) { _selectChip("q", n); });
+    if (el) renderChipGroup(el, _itemsFor("queries", _qNames), selected, function (n) { _selectChip("q", n); });
     selected = (_qKind === "m") ? _qName : null;
     el = document.getElementById("m-chip-group");
-    if (el) renderChipGroup(el, _mNames, selected, function (n) { _selectChip("m", n); });
+    if (el) renderChipGroup(el, _itemsFor("metrics", _mNames), selected, function (n) { _selectChip("m", n); });
     selected = (_qKind === "d") ? _qName : null;
     el = document.getElementById("d-chip-group");
-    if (el) renderChipGroup(el, _dNames, selected, function (n) { _selectChip("d", n); });
+    if (el) renderChipGroup(el, _itemsFor("dashboards", _dNames), selected, function (n) { _selectChip("d", n); });
     el = document.getElementById("t-chip-group");
-    if (el) renderChipGroup(el, _tNames, (_qKind === "t") ? _qName : null, function (n) { _selectThreshold(n); });
+    if (el) renderChipGroup(el, _itemsFor("thresholds", _tNames), (_qKind === "t") ? _qName : null, function (n) { _selectThreshold(n); });
+  }
+
+  function onQSearch(value) {
+    _search = String(value || "").trim().toLowerCase();
+    _renderAllChips();
+  }
+
+  function onFolderSelect(folder) {
+    _folder = folder || "";
+    _renderFolderStrip();
+    _renderAllChips();
+    try {
+      var url = new URL(window.location.href);
+      if (_folder) url.searchParams.set("folder", _folder); else url.searchParams.delete("folder");
+      history.replaceState(null, "", url.toString());
+    } catch (e) {}
   }
 
   function onQTimeChange(val) { if (tp) tp.onSelectChange(val); }
-
   window._qGetTime = function () { return tp ? tp.getTime() : null; };
 
   function runQuery() {
@@ -165,18 +244,14 @@ window.QueriesController = (function () {
         if (!d.ok) { if (area) area.innerHTML = errorCard(d.error); return; }
         var data = d.data;
         if (!data) { if (area) area.innerHTML = errorCard("No data"); return; }
-        if (data.kind === "records") {
-          renderRecords(data);
-        } else {
-          if (area) area.innerHTML = renderResult(data);
-        }
+        if (data.kind === "records") { renderRecords(data); }
+        else { if (area) area.innerHTML = renderResult(data); }
       })
       .catch(function (e) { if (area) area.innerHTML = errorCard(String(e)); });
   }
 
   function clearOut() {
-    _qKind = null;
-    _qName = null;
+    _qKind = null; _qName = null;
     var ts = document.getElementById("q-time-select");
     if (ts) ts.value = "";
     if (tp) tp.reset();
@@ -199,23 +274,17 @@ window.QueriesController = (function () {
   }
 
   return {
-    init: init,
-    run: runQuery,
-    clear: clearOut,
-    toggleSection: toggleSection,
-    onQTimeChange: onQTimeChange,
-    _qKind: function () { return _qKind; },
-    _qName: function () { return _qName; }
+    init: init, run: runQuery, clear: clearOut,
+    toggleSection: toggleSection, onQTimeChange: onQTimeChange,
+    onQSearch: onQSearch, onFolderSelect: onFolderSelect,
+    _qKind: function () { return _qKind; }, _qName: function () { return _qName; }
   };
 })();
 
-// Back-compat globals
 function runQuery() { window.QueriesController.run(); }
 function clearOut() { window.QueriesController.clear(); }
 function onQTimeChange(val) { window.QueriesController.onQTimeChange(val); }
+function onQSearch(val) { window.QueriesController.onQSearch(val); }
+function onFolderSelect(folder) { window.QueriesController.onFolderSelect(folder); }
 function toggleSection(el) { window.QueriesController.toggleSection(el); }
-var tp = null;
-var _rt = null;
-var _qKind = null;
-var _qName = null;
-var _fieldTypes = {};
+var tp = null; var _rt = null; var _qKind = null; var _qName = null; var _fieldTypes = {};
