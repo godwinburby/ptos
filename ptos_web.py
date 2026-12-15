@@ -4080,6 +4080,11 @@ def query_builder():
                 "unit": v.get("unit", ""),
             }
 
+    folder_options = sorted({
+        item.get("folder", "") for item in svc.get_queries_catalog().get("items", [])
+        if item.get("folder_source") == "explicit" and item.get("folder")
+    })
+
     # Compute folder_tree from query name prefixes (3+ queries share prefix)
     folder_tree = {"": len(queries)}
     name_counts = {}
@@ -4101,7 +4106,8 @@ def query_builder():
         time_options=_get_time_options(), year_range=_YEAR_RANGE,
         due_config=all_due_configs, boards=boards, habits=habits,
         calendars=calendars, thresholds=thresholds,
-     habit_record_names=_habit_record_names(), folder_tree=folder_tree)
+     habit_record_names=_habit_record_names(), folder_tree=folder_tree,
+     folder_options=folder_options)
 
 
 @app.route("/api/query-builder/<kind>", methods=["POST"])
@@ -4172,17 +4178,81 @@ def query_builder_run():
 # Queries
 # ------------------------------------------------------------
 
+def _query_folder_badges(folder, catalog_items):
+    """Q/M/D/T badge counts for one explicit folder (descendants included)."""
+    counts = {"Q": 0, "M": 0, "D": 0, "T": 0}
+    kinds = {"queries": "Q", "metrics": "M", "dashboards": "D", "thresholds": "T"}
+    for item in catalog_items or []:
+        value = item.get("folder", "")
+        if item.get("folder_source") != "explicit" or not value:
+            continue
+        if value == folder or value.startswith(folder + "/"):
+            key = kinds.get(item.get("kind"))
+            if key:
+                counts[key] += 1
+    return "".join(
+        '<span class="folder-kind-badge folder-kind-%s">%s %d</span>' %
+        (key.lower(), key, count)
+        for key, count in counts.items() if count
+    )
+
+
+def _query_folder_nodes(nodes, catalog_items):
+    out = []
+    for node in nodes or []:
+        path = node.get("path", "")
+        label = path.rsplit("/", 1)[-1]
+        out.append(
+            '<div class="folder-tree-node" data-folder="%s" '
+            'data-count="%d"><span class="folder-tree-toggle">\u25be</span>'
+            '<span class="folder-tree-name">%s <span class="folder-tree-count">(%d)</span></span>'
+            '<span class="folder-tree-kind-badges">%s</span>'
+            '<span class="folder-tree-node-actions">'
+            '<button type="button" class="btn btn-link" data-folder-action="rename" aria-label="Rename %s">\u270e</button>'
+            '<button type="button" class="btn btn-link" data-folder-action="move" aria-label="Move %s">\u2192</button>'
+            '<button type="button" class="btn btn-link" data-folder-action="subfolder" aria-label="New subfolder in %s">+</button>'
+            '<button type="button" class="btn btn-link" data-folder-action="delete" aria-label="Delete %s">\u00d7</button>'
+            '</span></div>' % (
+                html.escape(path, quote=True), node.get("count", 0),
+                html.escape(label), node.get("count", 0),
+                _query_folder_badges(path, catalog_items),
+                html.escape(label, quote=True), html.escape(label, quote=True),
+                html.escape(label, quote=True), html.escape(label, quote=True)))
+        children = _query_folder_nodes(node.get("children"), catalog_items)
+        if children:
+            out.append('<div class="folder-tree-children">%s</div>' % children)
+    return "".join(out)
+
+
+def _render_query_folder_tree(folder_data, all_count, catalog_items):
+    """Server-render the saved folder tree so folders exist before JS loads."""
+    parts = [
+        '<div class="folder-tree-node" data-folder="" data-folder-action="select">'
+        '<span class="folder-tree-toggle">\u25be</span>'
+        '<span class="folder-tree-name">All <span class="folder-tree-count">(%d)</span></span>'
+        '<span class="folder-tree-kind-badges"></span></div>' % all_count,
+        '<div class="folder-tree-node" data-folder="unfiled" data-folder-action="select">'
+        '<span class="folder-tree-toggle">\u25be</span>'
+        '<span class="folder-tree-name">Unfiled <span class="folder-tree-count">(%d)</span></span>'
+        '<span class="folder-tree-kind-badges"></span></div>' % folder_data.get("unfiled", 0),
+    ]
+    parts.append(_query_folder_nodes(folder_data.get("folders"), catalog_items))
+    return "".join(parts)
+
+
 @app.route("/queries")
 def queries_get():
     try:
         cand = svc.get_embed_candidates()
         catalog = svc.get_queries_catalog()
+        folder_data = svc.list_folders()
         schema = svc.get_schema()
         field_types = _build_field_types(schema)
     except Exception:
         log.exception("Failed to load schema/queries for queries page")
         cand = {"queries": [], "metrics": [], "dashboards": [], "thresholds": []}
         catalog = {"items": [], "folders": {}, "queries": [], "metrics": [], "dashboards": [], "thresholds": []}
+        folder_data = {"folders": [], "unfiled": 0, "suggested": []}
         field_types = {}
     if request.args.get("legacy") == "1":
         return render_template("queries_legacy.html",
@@ -4197,9 +4267,10 @@ def queries_get():
             from_date=request.args.get("from_date", ""),
             to_date=request.args.get("to_date", ""),
             field_types=field_types)
-    folders = catalog.get("folders") or {}
     all_count = len(catalog.get("items") or [])
-    unfiled_count = folders.get("unfiled", 0)
+    unfiled_count = folder_data.get("unfiled", 0)
+    folder_tree_html = _render_query_folder_tree(
+        folder_data, all_count, catalog.get("items") or [])
     return render_template("queries.html",
         tab="queries", title="Queries", now=_now_str(),
         queries=cand["queries"],
@@ -4207,7 +4278,8 @@ def queries_get():
         dashboards=cand["dashboards"],
         thresholds=cand["thresholds"],
         catalog=catalog,
-        folders=folders,
+        folders=folder_data,
+        folder_tree_html=folder_tree_html,
         all_count=all_count,
         unfiled_count=unfiled_count,
         time_options=_get_time_options(), year_range=_YEAR_RANGE,
@@ -6016,41 +6088,101 @@ def _warn_if_exposed(host, auth_cfg):
     return True
 
 
-# ── Bulk query move endpoint ───────────────────────────────────────────────
+# ── Folder management endpoints ─────────────────────────────────────────────
+
+def _queries_json_body():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+    return data
+
+
 @app.route("/api/queries/bulk-move", methods=["POST"])
 def api_queries_bulk_move():
-    """Bulk move queries to a new folder.
-
-    Expected JSON body:
-    {{
-        "names": ["query_name1", "query_name2", ...],
-        "folder": "target_folder_name"
-    }}
-
-    Returns:
-        {{"ok": true, "moved": N, "errors": [...]}}
-    """
-    from ptos_service import bulk_move_queries
-
-    data = request.get_json(silent=True)
+    """Back-compatible bulk move. Accepts items or legacy names, folder may be ''."""
+    data = _queries_json_body()
     if data is None:
         return jsonify(ok=False, error="JSON body required"), 400
-
-    names = data.get("names", [])
+    items = data.get("items") or data.get("names") or []
     folder = data.get("folder", "")
+    if not isinstance(items, list) or not items:
+        return jsonify(ok=False, error="items must be a non-empty list"), 400
+    if not isinstance(folder, str):
+        return jsonify(ok=False, error="folder must be a string"), 400
+    try:
+        result = svc.bulk_move_queries(items, folder)
+    except PTOSError as e:
+        return jsonify(ok=False, error=str(e)), 400
+    return jsonify(ok=True, moved=result["moved"], errors=result["errors"], undo=result["undo"])
 
-    if not isinstance(names, list) or not names:
-        return jsonify(ok=False, error="names must be a non-empty list"), 400
 
-    if not folder or not folder.strip():
-        return jsonify(ok=False, error="folder must be a non-empty string"), 400
+@app.route("/api/queries/folders", methods=["GET"])
+def api_queries_folders():
+    """List explicit folders as a tree plus inferred prefix suggestions."""
+    return jsonify(ok=True, **svc.list_folders())
 
-    items = data.get("items") or names
-    result = bulk_move_queries(items, folder.strip())
 
-    if result["errors"]:
-        return jsonify(ok=True, moved=result["moved"], errors=result["errors"])
-    return jsonify(ok=True, moved=result["moved"])
+@app.route("/api/queries/folders/move", methods=["POST"])
+def api_queries_folders_move():
+    """Assign selected items to one folder ('' means Unfiled)."""
+    data = _queries_json_body()
+    if data is None:
+        return jsonify(ok=False, error="JSON body required"), 400
+    items = data.get("items")
+    folder = data.get("folder", "")
+    if not isinstance(items, list) or not items:
+        return jsonify(ok=False, error="items must be a non-empty list"), 400
+    if not isinstance(folder, str):
+        return jsonify(ok=False, error="folder must be a string"), 400
+    try:
+        result = svc.move_items_to_folder(data.get("items") or [], data.get("folder", ""))
+    except PTOSError as e:
+        return jsonify(ok=False, error=str(e)), 400
+    return jsonify(ok=True, moved=result["moved"],
+                   errors=result["errors"], undo=result["undo"])
+
+
+@app.route("/api/queries/folders/rename", methods=["POST"])
+def api_queries_folders_rename():
+    """Rename a folder, reassigning every item by its folder value only."""
+    data = _queries_json_body()
+    if data is None:
+        return jsonify(ok=False, error="JSON body required"), 400
+    result = svc.rename_folder(data.get("from", ""), data.get("to", ""),
+                               merge=bool(data.get("merge")))
+    if result.get("error") and not result.get("needs_merge"):
+        return jsonify(ok=False, error=result["error"]), 400
+    payload = {
+        "ok": result.get("ok", False),
+        "moved": result.get("moved_count", 0),
+        "errors": result.get("errors", []),
+        "needs_merge": result.get("needs_merge", False),
+        "undo": result.get("undo", {}),
+    }
+    if result.get("error"):
+        payload["error"] = result["error"]
+    return jsonify(**payload)
+
+
+@app.route("/api/queries/folders/delete", methods=["POST"])
+def api_queries_folders_delete():
+    """Delete a folder by moving all of its items to Unfiled."""
+    data = _queries_json_body()
+    if data is None:
+        return jsonify(ok=False, error="JSON body required"), 400
+    result = svc.delete_folder(data.get("folder", ""))
+    if result.get("error"):
+        return jsonify(ok=False, error=result["error"]), 400
+    payload = {
+        "ok": result.get("ok", False),
+        "moved": result.get("moved_count", 0),
+        "errors": result.get("errors", []),
+        "undo": result.get("undo", {}),
+    }
+    if result.get("error"):
+        payload["error"] = result["error"]
+    return jsonify(**payload)
+
 
 if __name__ == "__main__":
     # One-time backup dir migration (ptos-data/backups → ptos-backups)

@@ -64,9 +64,9 @@ class NoteConflictError(PTOSError):
         self.rev = rev
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# --------------------------------------------------------------------------------------------------------------------------------------------
 # Path constants (read-only aliases to engine paths)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# --------------------------------------------------------------------------------------------------------------------------------------------
 
 JOURNAL_DIR = ptos.JOURNAL_DIR
 RECORDS_DIR = ptos.RECORDS_DIR
@@ -76,10 +76,10 @@ SCHEMA_PATH = ptos.SCHEMA_PATH
 QUERIES_PATH = ptos.QUERIES_PATH
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Internal wrappers for engine file operations
 # Centralizes file I/O for easier future changes
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def _update_record_in_file(filepath, old_line, new_line, lineno):
     """Update record in file - wraps engine file operations.
@@ -449,9 +449,9 @@ def _build_row_from_parsed(d, kv, note, format_date=True, dt_fields=None):
     return row
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Configuration (service layer wrappers)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_config():
     """Get PTOS configuration.
@@ -714,9 +714,9 @@ def get_presets():
     return ptos.get_presets()
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Write operations (atomic)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def append_record(line):
     """Append a record line to the appropriate year log file.
@@ -752,9 +752,9 @@ def write_file(filepath, content):
         raise PTOSError(str(e))
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Backup operations
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def backup_full():
     """Create a full backup of records/, config/, and templates/ folders.
@@ -824,9 +824,9 @@ def list_backups():
     return ptos.list_backups()
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Demo data
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def demo_data_present():
     """True when the workspace still holds seeded demo content."""
@@ -937,11 +937,11 @@ def restore_full(zip_path):
         raise PTOSError(str(e))
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Records
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # History suggestions
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def _history_window_months():
     """[history] window_months: months of history to scan, 0 = all time.
@@ -1187,7 +1187,7 @@ def get_conditional_suggestions(rtype, field, value):
     return {f: c.most_common(1)[0][0] for f, c in counters.items() if c}
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 def get_records(filters, time="tm", search=None, sort=None,
                 from_file=None, sum_field=None, select=None,
                 from_date=None, to_date=None):
@@ -1292,9 +1292,9 @@ def get_records(filters, time="tm", search=None, sort=None,
     return _copy_records_result(result)
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Group
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_group(filters, time="tm", group_fields=None,
               sum_field=None, from_file=None,
@@ -1358,9 +1358,9 @@ def get_group(filters, time="tm", group_fields=None,
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Pivot
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_pivot(filters, time="tm", row_field="type", col_field="month",
               count_mode=False, sort_col=None, sum_field=None):
@@ -1413,9 +1413,9 @@ def get_pivot(filters, time="tm", row_field="type", col_field="month",
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Trend
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_trend(filters, time="tm", n=6):
     """
@@ -1458,9 +1458,9 @@ def get_trend(filters, time="tm", n=6):
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Due list
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_due(config_name=None, days_override=None):
     """
@@ -1585,9 +1585,9 @@ def get_due(config_name=None, days_override=None):
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Metric
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_metric(name, time="tm", from_date=None, to_date=None):
     """
@@ -1806,9 +1806,9 @@ def get_metric(name, time="tm", from_date=None, to_date=None):
     return {"name": _disp(name), "value": "?", "raw": None}
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Thresholds
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def _resolve_value(ref_name, threshold_cfg, time="tm", from_date=None, to_date=None):
     """Resolve a metric or query name to a numeric value.
@@ -1958,9 +1958,9 @@ def get_matching_thresholds(record):
     return matches
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Dashboard
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_dashboard(name, time="tm", use_dashboard_time=False,
                   from_date=None, to_date=None):
@@ -2130,9 +2130,9 @@ def get_dashboard_names():
         return []
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Lint
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def run_lint():
     """
@@ -2207,9 +2207,9 @@ def run_lint():
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Query runner (resolves saved query to correct call)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 _CHART_KINDS   = ("bar", "hbar", "line", "stacked")
 _CHART_BY_VIEW = {"group": ("bar", "hbar"),
@@ -2569,9 +2569,9 @@ def run_adhoc_query(cfg, time=None, from_date=None, to_date=None):
                            chart, y)
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Embed widgets (markdown ```ptos blocks)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def resolve_embed(spec, context=None):
     """Resolve a markdown embed spec into widget data.
@@ -3574,14 +3574,19 @@ def get_todo_views():
             if k.startswith("todo.") and isinstance(v, dict) and k[5:]}
 
 
+def _explicit_folder(entry):
+    """Return a normalized explicit folder value, or '' when unset."""
+    if not isinstance(entry, dict):
+        return ""
+    raw = entry.get("folder", "")
+    if not isinstance(raw, str):
+        return ""
+    parts = [p.strip() for p in raw.strip().replace("\\", "/").split("/") if p.strip()]
+    return "/".join(parts[:3])
+
+
 def _folder_of(entry, name, auto_counts=None):
-    folder = ""
-    if isinstance(entry, dict):
-        raw = entry.get("folder", "")
-        if isinstance(raw, str):
-            raw = raw.strip().replace("\\", "/")
-            parts = [p.strip() for p in raw.split("/") if p.strip()]
-            folder = "/".join(parts[:3])
+    folder = _explicit_folder(entry)
     if folder:
         return folder, "explicit"
     if auto_counts:
@@ -3591,12 +3596,16 @@ def _folder_of(entry, name, auto_counts=None):
     return "", ""
 
 
+def _base_query_names(q):
+    return [k for k, v in q.items()
+            if isinstance(v, dict) and k not in _RESERVED_TOP_KEYS
+            and not k.startswith(_DOTTED_PREFIXES)]
+
+
 def get_queries_catalog():
     """Return catalog entries for queries/metrics/dashboards/thresholds with folder metadata."""
     q = get_queries()
-    queries = [k for k, v in q.items()
-               if isinstance(v, dict) and k not in _RESERVED_TOP_KEYS
-               and not k.startswith(("due.", "board.", "habit.", "calendar.", "threshold.", "todo."))]
+    queries = _base_query_names(q)
     metrics = list((q.get("metrics") or {}).keys())
     dashboards = list((q.get("dashboards") or {}).keys())
     thresholds = [k[len("threshold."):] for k in q.keys() if k.startswith("threshold.")]
@@ -3605,10 +3614,8 @@ def get_queries_catalog():
         counts = {}
         for name in names:
             entry = getter(name)
-            if isinstance(entry, dict):
-                raw = entry.get("folder", "")
-                if isinstance(raw, str) and raw.strip():
-                    continue
+            if isinstance(entry, dict) and _explicit_folder(entry):
+                continue
             prefix = name.split("_", 1)[0] if "_" in name else ""
             if prefix:
                 counts[prefix] = counts.get(prefix, 0) + 1
@@ -3635,7 +3642,7 @@ def get_queries_catalog():
 
     folders = {}
     for it in items:
-        f = it["folder"] or "unfiled"
+        f = (it["folder"] if it["folder_source"] == "explicit" else "") or "unfiled"
         folders[f] = folders.get(f, 0) + 1
     return {
         "items": items,
@@ -3644,127 +3651,230 @@ def get_queries_catalog():
     }
 
 
+def _iter_catalog_entries(q):
+    """Yield (kind, name, entry) for every item the Queries page can manage."""
+    for name, entry in q.items():
+        if isinstance(entry, dict) and name in _base_query_names(q):
+            yield "queries", name, entry
+    for name, entry in (q.get("metrics") or {}).items():
+        if isinstance(entry, dict):
+            yield "metrics", name, entry
+    for name, entry in (q.get("dashboards") or {}).items():
+        if isinstance(entry, dict):
+            yield "dashboards", name, entry
+    for key, entry in q.items():
+        if key.startswith("threshold.") and isinstance(entry, dict):
+            yield "thresholds", key[len("threshold."):], entry
 
 
-def rename_folder(old_name, new_name):
-    """Reassign all items from old_name folder to new_name.
+def list_folders():
+    """List explicit folders as a tree, with inferred prefixes kept separate.
 
-    Names of items are unchanged; only the folder value changes.
-    If new_name is empty, items go to Unfiled.
-    Returns dict with ok, moved_count, and any errors.
+    Only saved ``folder`` values become manageable folders. The old prefix
+    heuristic is still reported under ``suggested`` so it can be turned into
+    a real folder later without silently reassigning anything.
     """
-    if not old_name:
-        return {"ok": False, "error": "No folder specified"}
-    if not new_name:
-        return clear_folder(old_name)
+    catalog = get_queries_catalog()
+    items = catalog.get("items") or []
+    explicit = [it for it in items
+                if it.get("folder_source") == "explicit" and it.get("folder")]
+    paths = sorted({it["folder"] for it in explicit})
 
-    # Validate new_name
-    try:
-        _validate_name(new_name)
-    except PTOSError as e:
-        return {"ok": False, "error": str(e)}
+    def descendant_count(path):
+        return sum(1 for it in explicit
+                   if it["folder"] == path or it["folder"].startswith(path + "/"))
 
-    # Load current queries
-    q = get_queries()
+    def children_of(prefix):
+        children = []
+        for path in paths:
+            if not path.startswith(prefix + "/"):
+                continue
+            rest = path[len(prefix) + 1:]
+            if "/" in rest:
+                continue
+            children.append({
+                "path": path,
+                "count": descendant_count(path),
+                "children": children_of(path),
+            })
+        return children
 
-    # Find all items in old folder across all kinds
+    folders = [{
+        "path": path,
+        "count": descendant_count(path),
+        "children": children_of(path),
+    } for path in paths if "/" not in path]
+
+    suggested_counts = {}
+    for it in items:
+        if it.get("folder_source") == "auto" and it.get("folder"):
+            f = it["folder"]
+            suggested_counts[f] = suggested_counts.get(f, 0) + 1
+    suggested = [{"path": k, "count": v}
+                 for k, v in sorted(suggested_counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    unfiled = sum(1 for it in items if it.get("folder_source") != "explicit")
+    return {"folders": folders, "unfiled": unfiled, "suggested": suggested}
+
+
+def _set_entry_folder(entry, folder):
+    """Set or clear the folder key on one entry, changing nothing else."""
+    if folder:
+        entry["folder"] = folder
+    else:
+        entry.pop("folder", None)
+
+
+def _write_folder_changes(q):
+    _write_queries(q)
+    _invalidate_history_cache()
+
+
+def move_items_to_folder(items, folder):
+    """Assign one folder to named queries/metrics/dashboards/thresholds.
+
+    Item names and all other entry keys are untouched. An empty folder means
+    Unfiled. Returns per-item previous folders in ``undo``.
+    """
+    folder = _normalize_folder(folder)
+    norm = []
+    for it in (items or []):
+        if isinstance(it, str):
+            norm.append({"kind": "queries", "name": it})
+        elif isinstance(it, dict):
+            norm.append({"kind": it.get("kind", "queries"), "name": it.get("name", "")})
+
     moved = 0
     errors = []
+    undo = {}
+    with ptos.file_lock(ptos.QUERIES_PATH):
+        existing = _load_queries_toml()
+        for it in norm:
+            kind = str(it.get("kind") or "queries").strip()
+            name = str(it.get("name") or "").strip()
+            if kind not in ("queries", "metrics", "dashboards", "thresholds"):
+                errors.append(f"Unsupported kind '{kind}'")
+                continue
+            if not name:
+                errors.append("Missing name")
+                continue
 
-    # Queries
-    for name, entry in q.items():
-        if isinstance(entry, dict) and not name.startswith(("due.", "board.", "habit.", "calendar.", "threshold.", "todo.")):
-            if _normalize_folder(entry.get("folder", "")) == old_name:
-                entry["folder"] = new_name
-                moved += 1
+            entry = None
+            key = name
+            if kind == "queries":
+                if name in _RESERVED_TOP_KEYS or name.startswith(_DOTTED_PREFIXES):
+                    errors.append(f"Query '{name}' not found")
+                    continue
+                entry = existing.get(name)
+            elif kind == "metrics":
+                entry = (existing.get("metrics") or {}).get(name)
+            elif kind == "dashboards":
+                entry = (existing.get("dashboards") or {}).get(name)
+            else:
+                key = f"threshold.{name}" if not name.startswith("threshold.") else name
+                entry = existing.get(key)
+            if not isinstance(entry, dict):
+                errors.append(f"{kind[:-1].capitalize()} '{name}' not found")
+                continue
 
-    # Metrics
-    metrics = q.get("metrics") or {}
-    for name, entry in metrics.items():
-        if isinstance(entry, dict):
-            if _normalize_folder(entry.get("folder", "")) == old_name:
-                entry["folder"] = new_name
-                moved += 1
+            undo[f"{kind}:{name}"] = _explicit_folder(entry)
+            _set_entry_folder(entry, folder)
+            existing[key] = entry
+            moved += 1
+        if moved:
+            _write_queries(existing)
+    if moved:
+        _invalidate_history_cache()
+        _emit_changed("config")
+    return {"moved": moved, "errors": errors, "undo": undo, "folder": folder}
 
-    # Dashboards
-    dashboards = q.get("dashboards") or {}
-    for name, entry in dashboards.items():
-        if isinstance(entry, dict):
-            if _normalize_folder(entry.get("folder", "")) == old_name:
-                entry["folder"] = new_name
-                moved += 1
 
-    # Thresholds
-    for name in q.keys():
-        if name.startswith("threshold."):
-            entry = q[name]
-            if isinstance(entry, dict):
-                if _normalize_folder(entry.get("folder", "")) == old_name:
-                    entry["folder"] = new_name
-                    moved += 1
-
-    # Save the updated queries
+def rename_folder(old_name, new_name, merge=False):
+    """Rename a folder and reassign its descendants. Names stay unchanged."""
     try:
-        _write_queries_toml()
-    except Exception as e:
-        return {"ok": False, "error": f"Failed to save: {e}"}
+        old = _normalize_folder(old_name)
+        new = _normalize_folder(new_name)
+    except PTOSError as e:
+        return {"ok": False, "error": str(e)}
+    if not old:
+        return {"ok": False, "error": "No folder specified"}
+    if not new:
+        return clear_folder(old)
 
-    return {"ok": True, "moved_count": moved, "errors": errors}
+    plans = []
+    errors = []
+    with ptos.file_lock(ptos.QUERIES_PATH):
+        q = _load_queries_toml()
+        existing_paths = {_explicit_folder(entry) for _, _, entry in _iter_catalog_entries(q)}
+        existing_paths.discard("")
+        if new in existing_paths and new != old and not merge:
+            return {"ok": False, "needs_merge": True,
+                    "error": f"Folder '{new}' already exists - merge with it?"}
+        for kind, name, entry in _iter_catalog_entries(q):
+            folder = _explicit_folder(entry)
+            if not folder or (folder != old and not folder.startswith(old + "/")):
+                continue
+            suffix = folder[len(old) + 1:] if folder.startswith(old + "/") else ""
+            target = new + (("/" + suffix) if suffix else "")
+            try:
+                target = _normalize_folder(target)
+            except PTOSError as e:
+                errors.append(str(e))
+                continue
+            plans.append((kind, name, entry, target))
+        if errors:
+            return {"ok": False, "errors": errors}
+
+        undo = {}
+        for kind, name, entry, target in plans:
+            undo[f"{kind}:{name}"] = _explicit_folder(entry)
+            _set_entry_folder(entry, target)
+        if plans:
+            _write_queries(q)
+    if plans:
+        _invalidate_history_cache()
+        _emit_changed("config")
+    return {"ok": True, "moved_count": len(plans), "errors": errors,
+            "undo": undo, "from": old, "to": new}
+
+
+def _clear_folder_entries(q, old):
+    """Move a folder and its descendants to Unfiled in the loaded data."""
+    undo = {}
+    for kind, name, entry in _iter_catalog_entries(q):
+        folder = _explicit_folder(entry)
+        if folder and (folder == old or folder.startswith(old + "/")):
+            undo[f"{kind}:{name}"] = folder
+            entry.pop("folder", None)
+    return undo
 
 
 def clear_folder(folder_name):
-    """Move all items from folder_name to Unfiled (clear folder).
-
-    Returns dict with ok, moved_count, and any errors.
-    """
-    if not folder_name:
+    """Move a folder and its descendants to Unfiled without deleting items."""
+    try:
+        old = _normalize_folder(folder_name)
+    except PTOSError as e:
+        return {"ok": False, "error": str(e)}
+    if not old:
         return {"ok": False, "error": "No folder specified"}
 
-    # Load current queries
-    q = get_queries()
+    with ptos.file_lock(ptos.QUERIES_PATH):
+        q = _load_queries_toml()
+        undo = _clear_folder_entries(q, old)
+        if undo:
+            _write_queries(q)
+    if undo:
+        _invalidate_history_cache()
+        _emit_changed("config")
+    return {"ok": True, "moved_count": len(undo), "errors": [],
+            "undo": undo, "folder": old}
 
-    moved = 0
-    errors = []
 
-    # Queries
-    for name, entry in q.items():
-        if isinstance(entry, dict) and not name.startswith(("due.", "board.", "habit.", "calendar.", "threshold.", "todo.")):
-            if _normalize_folder(entry.get("folder", "")) == folder_name:
-                entry["folder"] = ""
-                moved += 1
+def delete_folder(folder_name):
+    """Delete a folder by moving all of its items to Unfiled."""
+    result = clear_folder(folder_name)
+    result["deleted"] = result.get("folder") if result.get("ok") else None
+    return result
 
-    # Metrics
-    metrics = q.get("metrics") or {}
-    for name, entry in metrics.items():
-        if isinstance(entry, dict):
-            if _normalize_folder(entry.get("folder", "")) == folder_name:
-                entry["folder"] = ""
-                moved += 1
-
-    # Dashboards
-    dashboards = q.get("dashboards") or {}
-    for name, entry in dashboards.items():
-        if isinstance(entry, dict):
-            if _normalize_folder(entry.get("folder", "")) == folder_name:
-                entry["folder"] = ""
-                moved += 1
-
-    # Thresholds
-    for name in q.keys():
-        if name.startswith("threshold."):
-            entry = q[name]
-            if isinstance(entry, dict):
-                if _normalize_folder(entry.get("folder", "")) == folder_name:
-                    entry["folder"] = ""
-                    moved += 1
-
-    # Save the updated queries
-    try:
-        _write_queries_toml()
-    except Exception as e:
-        return {"ok": False, "error": f"Failed to save: {e}"}
-
-    return {"ok": True, "moved_count": moved, "errors": errors}
 def get_embed_candidates():
     """Return the embeddable names grouped by kind, for the ``/`` menu.
 
@@ -3809,9 +3919,9 @@ def get_embed_candidates():
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Widget catalog â€” gallery metadata, option sources, form validation
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def _saved_description_time(value):
     labels = {
@@ -4114,9 +4224,9 @@ def validate_widget_spec(spec):
     return {"ok": not errors, "errors": errors}
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Save query
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def save_query(name, where_expr, time="tm", group=None, search=None,
                pivot=None, count=False, sort=None, trend=None, overwrite=False):
@@ -4168,9 +4278,9 @@ def save_query(name, where_expr, time="tm", group=None, search=None,
     return {"ok": True, "name": name}
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Edit / Delete
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def find_records(filters, time="all", search=None):
     """Find records matching filters + time + search.
@@ -4590,9 +4700,9 @@ def restore_config(zip_path):
     return {"ok": True, "message": "Config restored successfully"}
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Board / Kanban
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_boards():
     """Get all board configurations from queries.toml.
@@ -5006,9 +5116,9 @@ def get_calendar_data(name, year=None, month=None):
     return result
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Projects
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def _iter_bracket_refs(search_dir, label):
     """Yield (path, snippet) for files under search_dir containing [[label]]."""
@@ -5717,9 +5827,9 @@ def get_board_data(board_name, time=None, from_date=None, to_date=None):
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Entity view
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def get_entity_data(field, value, type_filter=None, time="all"):
     """Fetch all records for a single field=value entity.
@@ -6030,9 +6140,9 @@ def board_move_record(board_name, filepath, old_line, lineno, target_lane):
                        stamp_value=stamp_value)
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Convert records (type â†’ type) + rule-based suggestion engine
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def convert_draft(old_line, lineno, target_type, kv_overrides=None, tag_add=None, tag_del=None, strip_note=True):
     """Build a conversion draft: a new record line with the target_type,
@@ -6555,9 +6665,9 @@ def strip_scraped_note(note, scrape):
     return reduced or None
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # New type suggestion from free text (capture notes, etc.)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 _ACTION_WORDS = {
     "bought": "purchase", "purchased": "purchase", "paid": "purchase", "spent": "purchase",
@@ -6775,9 +6885,9 @@ def _mark_converted(filepath, old_line, lineno, target_type):
         pass
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Query TOML management â€” scoped writes (preferred)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 _RESERVED_TOP_KEYS = ("metrics", "dashboards", "due")
 _DOTTED_PREFIXES = ("board.", "habit.", "calendar.", "due.", "threshold.", "project.", "todo.")
@@ -6941,7 +7051,6 @@ def _preserve_unknown(existing_entry, new_entry):
 
 # â”€â”€ Query â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-@_locked_queries
 def _normalize_folder(value):
     """Normalize a folder path like 'A/B/C' or return '' to clear it."""
     if value is None:
@@ -7558,9 +7667,9 @@ def delete_project(name):
     return {"ok": True, "name": name}
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Query TOML management (full write â€” RETIRED, use scoped functions above)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 @_locked_queries
 def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None, raw_due=None, raw_boards=None, raw_habits=None, raw_calendars=None, raw_thresholds=None, raw_projects=None):
@@ -7969,9 +8078,9 @@ def save_queries_full(raw_queries, raw_metrics, raw_dashboards, raw_aliases=None
         tomli_w.dump(data, w.stream)
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Display helpers
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def fmt_date(date_obj):
     """Format date object according to configured format.
@@ -8013,9 +8122,9 @@ def fmt_datetime(dt_obj):
     return f"{fmt_date(dt_obj)} {dt_obj.strftime('%H:%M')}"
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Lint (service layer wrappers)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# --------------------------------------------------------------------------------------------------------------------------------------------
 
 def lint_all():
     """Lint all records and return structured data.
@@ -8141,9 +8250,9 @@ def lint_content_with_schema(content, schema_override=None):
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Engine wrapper functions (for web layer)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# --------------------------------------------------------------------------------------------------------------------------------------------
 
 def resolve_options(schema, type_schema, field):
     """Get options for a field from schema."""
@@ -8865,9 +8974,9 @@ def get_review_templates(as_of=None):
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Home page (the home note)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 HOME_DEFAULT_PAGE = "Home.md"
 _HOME_PAGE_INVALID_LOGGED = False
@@ -9217,9 +9326,9 @@ def save_schema(schema_dict):
         raise PTOSError(str(e))
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Todo module
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 import ptos_todo
 
@@ -9829,9 +9938,9 @@ def archive_old_todos(threshold_months=6):
         raise PTOSError(str(e))
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Backlinks / link candidates â€” shared scan helper
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 _BRACKET_RE = re.compile(r'\[\[([^\]]+)\]\]')
 
@@ -10121,84 +10230,7 @@ def link_entries(src_target, dst_target):
     except Exception as e:
         raise PTOSError(str(e))
 
-@_locked_queries
 def bulk_move_queries(items, folder):
-    """Move named query/metric/dashboard/threshold entries to folder.
-
-    items: list of {"kind": "queries|metrics|dashboards|thresholds", "name": "..."}
-           or legacy list of query names.
-    folder: target folder path ('A/B') or '' to clear.
-    """
-    folder = _normalize_folder(folder)
-    existing = _load_queries_toml()
-    moved = 0
-    errors = []
-
-    norm = []
-    for it in (items or []):
-        if isinstance(it, str):
-            norm.append({"kind": "queries", "name": it})
-        elif isinstance(it, dict):
-            norm.append({"kind": it.get("kind", "queries"), "name": it.get("name", "")})
-    for it in norm:
-        kind = (it.get("kind") or "queries").strip()
-        name = str(it.get("name") or "").strip()
-        if kind not in ("queries", "metrics", "dashboards", "thresholds"):
-            errors.append(f"Unsupported kind '{kind}'")
-            continue
-        if not name:
-            errors.append("Missing name")
-            continue
-        if kind == "queries":
-            if not isinstance(existing.get(name), dict) or name in _RESERVED_TOP_KEYS or name.startswith(("due.", "board.", "habit.", "calendar.", "threshold.", "todo.")):
-                errors.append(f"Query '{name}' not found")
-                continue
-            entry = dict(existing.get(name) or {})
-            if folder:
-                entry["folder"] = folder
-            else:
-                entry.pop("folder", None)
-            existing[name] = entry
-            moved += 1
-        elif kind == "metrics":
-            metrics = dict(existing.get("metrics") or {})
-            if name not in metrics:
-                errors.append(f"Metric '{name}' not found")
-                continue
-            entry = dict(metrics.get(name) or {})
-            if folder:
-                entry["folder"] = folder
-            else:
-                entry.pop("folder", None)
-            metrics[name] = entry
-            existing["metrics"] = metrics
-            moved += 1
-        elif kind == "dashboards":
-            dashboards = dict(existing.get("dashboards") or {})
-            if name not in dashboards:
-                errors.append(f"Dashboard '{name}' not found")
-                continue
-            entry = dict(dashboards.get(name) or {})
-            if folder:
-                entry["folder"] = folder
-            else:
-                entry.pop("folder", None)
-            dashboards[name] = entry
-            existing["dashboards"] = dashboards
-            moved += 1
-        else:  # thresholds
-            key = f"threshold.{name}" if not name.startswith("threshold.") else name
-            if not isinstance(existing.get(key), dict):
-                errors.append(f"Threshold '{name}' not found")
-                continue
-            entry = dict(existing.get(key) or {})
-            if folder:
-                entry["folder"] = folder
-            else:
-                entry.pop("folder", None)
-            existing[key] = entry
-            moved += 1
-
-    if moved:
-        _write_queries(existing)
-    return {"moved": moved, "errors": errors}
+    """Back-compatible alias for move_items_to_folder."""
+    result = move_items_to_folder(items, folder)
+    return {"moved": result["moved"], "errors": result["errors"], "undo": result["undo"]}

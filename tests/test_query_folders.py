@@ -1,0 +1,265 @@
+"""Folder management for the Queries page (explicit folder values only)."""
+import pytest
+import tomli_w
+
+import ptos
+import ptos_service as svc
+from ptos_web import app
+
+
+def _write_queries(data):
+    with open(ptos.QUERIES_PATH, "wb") as fh:
+        tomli_w.dump(data, fh)
+    ptos._invalidate_all()
+
+
+def _seed():
+    data = {
+        "alpha_one": {"where": "type=x", "folder": "finance/expenses"},
+        "alpha_two": {"where": "type=y", "folder": "finance/income"},
+        "alpha_three": {"where": "type=z"},
+        "plain_query": {"where": "type=q"},
+        "metrics": {
+            "alpha_metric": {"query": "alpha_one", "folder": "finance/expenses"},
+            "other_metric": {"query": "alpha_two"},
+        },
+        "dashboards": {
+            "alpha_dash": {"metrics": ["alpha_metric"], "folder": "health"},
+        },
+        "threshold.finance_cap": {"metric": "alpha_metric", "value": 10, "folder": "finance"},
+        "project.demo": {"name": "demo"},
+        "board.demo": {"columns": ["x"]},
+    }
+    _write_queries(data)
+    return data
+
+
+@pytest.fixture(autouse=True)
+def _seed_queries():
+    _seed()
+
+
+class TestListFolders:
+    def test_explicit_folders_are_nested_with_descendant_counts(self):
+        result = svc.list_folders()
+        paths = {node["path"]: node for node in result["folders"]}
+        assert set(paths) == {"finance", "health"}
+        assert paths["finance"]["count"] == 4
+        assert paths["finance"]["children"]
+        child = paths["finance"]["children"][0]
+        assert child["path"] == "finance/expenses"
+        assert child["count"] == 2
+
+    def test_auto_prefix_is_a_suggestion_not_a_folder(self):
+        data = svc.get_queries()
+        for name in ("ideas_one", "ideas_two", "ideas_three"):
+            data[name] = {"where": "type=x"}
+        _write_queries(data)
+        result = svc.list_folders()
+        assert result["unfiled"] == 6
+        assert result["suggested"] == [{"path": "ideas", "count": 3}]
+        assert "ideas" not in [n["path"] for n in result["folders"]]
+        assert "ideas" not in svc.get_queries_catalog()["folders"]
+
+    def test_project_and_dotted_sections_are_not_queries_in_catalog(self):
+        kinds = {(it["kind"], it["name"]) for it in svc.get_queries_catalog()["items"]}
+        assert ("queries", "project.demo") not in kinds
+        assert ("queries", "board.demo") not in kinds
+        assert ("queries", "alpha_one") in kinds
+
+
+class TestMoveItems:
+    def test_one_write_moves_all_four_kinds_and_returns_undo(self, monkeypatch):
+        writes = []
+        real_write = svc._write_queries
+
+        def record_write(data):
+            writes.append(data)
+            real_write(data)
+
+        monkeypatch.setattr(svc, "_write_queries", record_write)
+        items = [
+            {"kind": "queries", "name": "alpha_one"},
+            {"kind": "metrics", "name": "alpha_metric"},
+            {"kind": "dashboards", "name": "alpha_dash"},
+            {"kind": "thresholds", "name": "finance_cap"},
+        ]
+        result = svc.move_items_to_folder(items, "money")
+        assert len(writes) == 1
+        assert result["moved"] == 4
+        assert result["undo"]["queries:alpha_one"] == "finance/expenses"
+        assert result["undo"]["thresholds:finance_cap"] == "finance"
+        q = svc.get_queries()
+        assert q["alpha_one"]["folder"] == "money"
+        assert q["metrics"]["alpha_metric"]["folder"] == "money"
+        assert q["dashboards"]["alpha_dash"]["folder"] == "money"
+        assert q["threshold.finance_cap"]["folder"] == "money"
+
+    def test_empty_folder_unfiles_without_deleting_items(self):
+        result = svc.move_items_to_folder(
+            [{"kind": "queries", "name": "alpha_one"}], "")
+        assert result["moved"] == 1
+        q = svc.get_queries()
+        assert "folder" not in q["alpha_one"]
+        assert q["alpha_one"]["where"] == "type=x"
+
+    def test_invalid_folder_changes_nothing(self):
+        with pytest.raises(svc.PTOSError):
+            svc.move_items_to_folder(
+                [{"kind": "queries", "name": "alpha_one"}], "a/b/c/d")
+        assert svc.get_queries()["alpha_one"]["folder"] == "finance/expenses"
+
+    def test_undo_payload_restores_the_previous_folder(self):
+        result = svc.move_items_to_folder(
+            [{"kind": "queries", "name": "alpha_one"}], "money")
+        restored = svc.move_items_to_folder(
+            [{"kind": "queries", "name": "alpha_one"}],
+            result["undo"]["queries:alpha_one"])
+        assert restored["moved"] == 1
+        assert svc.get_queries()["alpha_one"]["folder"] == "finance/expenses"
+
+    def test_bulk_alias_accepts_items_and_empty_folder(self):
+        result = svc.bulk_move_queries(
+            [{"kind": "queries", "name": "alpha_two"}], "")
+        assert result["moved"] == 1
+        assert result["undo"]["queries:alpha_two"] == "finance/income"
+        assert "folder" not in svc.get_queries()["alpha_two"]
+
+
+class TestRenameAndDelete:
+    def test_rename_updates_descendants_only(self):
+        result = svc.rename_folder("finance", "money")
+        assert result["ok"] is True
+        assert result["moved_count"] == 4
+        q = svc.get_queries()
+        assert q["alpha_one"]["folder"] == "money/expenses"
+        assert q["alpha_two"]["folder"] == "money/income"
+        assert q["threshold.finance_cap"]["folder"] == "money"
+        assert q["alpha_three"].get("folder", "") == ""
+
+    def test_rename_to_existing_folder_needs_merge(self):
+        result = svc.rename_folder("finance/expenses", "health")
+        assert result["ok"] is False
+        assert result["needs_merge"] is True
+        assert svc.get_queries()["alpha_one"]["folder"] == "finance/expenses"
+
+    def test_merge_renames_into_existing_folder(self):
+        result = svc.rename_folder("finance/expenses", "health", merge=True)
+        assert result["ok"] is True
+        assert result["moved_count"] == 2
+        q = svc.get_queries()
+        assert q["alpha_one"]["folder"] == "health"
+        assert q["metrics"]["alpha_metric"]["folder"] == "health"
+
+    def test_rename_beyond_three_levels_is_rejected(self):
+        result = svc.rename_folder("finance", "a/b/c")
+        assert result["ok"] is False
+        assert svc.get_queries()["alpha_one"]["folder"] == "finance/expenses"
+
+    def test_delete_moves_descendants_to_unfiled(self):
+        result = svc.delete_folder("finance")
+        assert result["ok"] is True
+        assert result["moved_count"] == 4
+        q = svc.get_queries()
+        assert "folder" not in q["alpha_one"]
+        assert "folder" not in q["alpha_two"]
+        assert q["alpha_one"]["where"] == "type=x"
+        assert [n["path"] for n in svc.list_folders()["folders"]] == ["health"]
+
+
+class TestRoutes:
+    def test_get_folders(self):
+        resp = app.test_client().get("/api/queries/folders")
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data["ok"] is True
+        assert any(n["path"] == "finance" for n in data["folders"])
+        assert data["unfiled"] == 3
+
+    def test_move_rename_delete_routes(self):
+        client = app.test_client()
+        moved = client.post("/api/queries/folders/move", json={
+            "items": [{"kind": "queries", "name": "alpha_one"}],
+            "folder": "money",
+        })
+        assert moved.get_json()["moved"] == 1
+        renamed = client.post("/api/queries/folders/rename", json={
+            "from": "money", "to": "cash"})
+        assert renamed.get_json()["ok"] is True
+        deleted = client.post("/api/queries/folders/delete", json={"folder": "cash"})
+        assert deleted.get_json()["moved"] == 1
+        assert "folder" not in svc.get_queries()["alpha_one"]
+
+    def test_move_route_moves_known_items_and_reports_unknown_items(self):
+        response = app.test_client().post("/api/queries/folders/move", json={
+            "items": [
+                {"kind": "queries", "name": "missing"},
+                {"kind": "queries", "name": "alpha_one"},
+            ],
+            "folder": "money",
+        })
+        data = response.get_json()
+        assert response.status_code == 200
+        assert data["ok"] is True
+        assert data["moved"] == 1
+        assert data["errors"]
+        assert svc.get_queries()["alpha_one"]["folder"] == "money"
+
+    def test_folder_move_emits_config_changed(self, monkeypatch):
+        events = []
+        monkeypatch.setattr(svc, "_emit_changed", lambda *scopes: events.append(scopes))
+        response = app.test_client().post("/api/queries/folders/move", json={
+            "items": [{"kind": "queries", "name": "alpha_one"}], "folder": "money"})
+        assert response.status_code == 200
+        assert ("config",) in events
+
+    def test_legacy_bulk_move_accepts_empty_folder(self):
+        resp = app.test_client().post("/api/queries/bulk-move", json={
+            "items": [{"kind": "queries", "name": "alpha_two"}],
+            "folder": "",
+        })
+        assert resp.status_code == 200
+        assert resp.get_json()["moved"] == 1
+        assert resp.get_json()["undo"]["queries:alpha_two"] == "finance/income"
+
+    def test_folder_routes_return_400_for_invalid_paths(self):
+        client = app.test_client()
+        renamed = client.post("/api/queries/folders/rename", json={
+            "from": "finance", "to": "Bad Name"})
+        deleted = client.post("/api/queries/folders/delete", json={"folder": ""})
+        assert renamed.status_code == 400
+        assert deleted.status_code == 400
+
+    def test_json_content_type_required(self):
+        for path in ("/api/queries/folders/move", "/api/queries/folders/rename",
+                     "/api/queries/folders/delete"):
+            resp = app.test_client().post(
+                path, data="{}", content_type="text/plain")
+            assert resp.status_code == 400
+            assert resp.get_json() == {
+                "ok": False, "error": "JSON body required"}
+
+    def test_queries_page_renders_saved_folders(self):
+        html = app.test_client().get("/queries").get_data(as_text=True)
+        assert 'data-folder="finance"' in html
+        assert 'data-folder="finance/expenses"' in html
+        assert "data-folder-action=\"rename\"" in html
+        assert 'data-folder-action="move"' in html
+        assert 'data-folder-action="subfolder"' in html
+        assert 'class="queries-folder-column"' in html
+        assert "bulkSelectEnter()" in html
+        assert "{{" not in html.split("window.QUERIES_DATA", 1)[1]
+
+    def test_builder_has_a_folder_datalist_and_management_link(self):
+        html = app.test_client().get("/query-builder").get_data(as_text=True)
+        assert 'id="qb-folder-options"' in html
+        assert 'value="finance/expenses"' in html
+        assert "/queries?manage=1" in html
+        assert 'list="qb-folder-options"' in html
+
+    def test_move_route_rejects_malformed_items_before_mutation(self):
+        response = app.test_client().post(
+            "/api/queries/folders/move", json={"items": {}, "folder": "valid"})
+        assert response.status_code == 400
+        assert response.get_json()["error"] == "items must be a non-empty list"
+        assert svc.get_queries()["alpha_one"]["folder"] == "finance/expenses"

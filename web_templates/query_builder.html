@@ -17,6 +17,10 @@
   </div>
 </div>
 
+<datalist id="qb-folder-options">
+  {% for folder in folder_options %}<option value="{{ folder }}"></option>{% endfor %}
+</datalist>
+
 <!-- ── Section tabs row ── -->
 <div class="qb-sec-groups">
   <div class="qb-sec-group">
@@ -689,9 +693,7 @@ function _buildQueryEditor(container, name) {
 
   // Folder (explicit)
   container.appendChild(_mkCard("Folder (optional)",
-    '<input type="text" id="qb-folder" value="'+_esc(q.folder||"")+'"'+
-    ' placeholder="e.g. finance or finance/expenses" oninput="_updateQ(\'folder\',this.value)">'+
-    '<div class="hint" style="margin-top:4px;">Explicit folder. Leave empty for no folder. Use / for subfolders (max 3 levels).</div>'));
+    _folderField("qb-folder", q.folder, "_updateQ('folder',this.value)")));
 
   // 6. Options
   var c6 = document.createElement("div");
@@ -1100,6 +1102,7 @@ function _buildMetricEditor(name) {
       '<select id="m-ref" onchange="insertDerivedRef(this.value); this.value=\'\';">'+
         '<option value="">— pick a query or metric —</option>'+refs+'</select>',
       "Select to insert with spaces for operators."));
+    div.appendChild(_mkCard("Folder (optional)", _folderField("m-folder", m.folder, "_st.metrics[_cur.name].folder=this.value")));
     return div;
   }
 
@@ -1116,6 +1119,7 @@ function _buildMetricEditor(name) {
   }).join("");
   div.appendChild(_mkCard("Metric type",
     '<select id="m-kind" onchange="onMetricKindChange(this.value)">'+kindOpts+'</select>'));
+  div.appendChild(_mkCard("Folder (optional)", _folderField("m-folder", m.folder, "_st.metrics[_cur.name].folder=this.value")));
 
   // Base query dropdown (used by sum, avg, min, max)
   var baseOpts = qNames.map(function(n){
@@ -1229,6 +1233,7 @@ function _buildDashEditor(name) {
       return '<option value="'+n+'">'+n+' ('+tag+')</option>';
     }).join("");
   card.innerHTML =
+    '<div class="form-group"><label for="db-folder">Folder (optional)</label>'+_folderField("db-folder", db.folder, "_st.dashboards[_cur.name].folder=this.value")+'</div>'+
     '<label>Items</label>'+
     '<div class="hint" style="margin-bottom:10px;">Choose queries and metrics to show on Home. Grouped and ungrouped items can mix — ungrouped ones render under their own header first (renameable via its ✎). Drag an item into a group, use a group\'s + button to move items, or drag a group\'s ⠿ grip to reorder sections.</div>'+
     '<div id="db-groups"></div>'+
@@ -1515,6 +1520,13 @@ function _mkCard(label, inputHTML, hint) {
   w.innerHTML = '<label>'+label+'</label>'+inputHTML+
     (hint?'<div class="hint mt-1">'+hint+'</div>':"");
   return w;
+}
+
+function _folderField(id, value, handler) {
+  return '<input type="text" id="'+id+'" list="qb-folder-options" value="'+_esc(value||"")+'"'+
+    ' placeholder="e.g. finance/expenses" oninput="'+handler+'">'+
+    '<div class="hint">Pick an existing folder or enter a path. Manage folders in bulk on the ' +
+    '<a href="/queries?manage=1">Queries page</a>.</div>';
 }
 function _esc(s) {
   return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
@@ -2154,9 +2166,7 @@ function showThresholdEditor() {
     '</div>'+
     '<div style="margin-bottom:14px;">'+
       '<label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Folder (optional)</label>'+
-      '<input type="text" id="thr-folder" value="'+_esc(cfg.folder||"")+'" oninput="onThrField(\'folder\')"'+
-      ' placeholder="e.g. finance" style="width:100%;padding:6px 8px;border-radius:6px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-size:13px;box-sizing:border-box;">'+
-      '<div class="hint" style="margin-top:4px;">Leave empty to clear folder.</div>'+
+      _folderField("thr-folder", cfg.folder, "onThrField('folder')")+
     '</div>'+
   '</div>';
 }

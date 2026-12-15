@@ -120,7 +120,7 @@
     "shadow": 0
   },
   "web_static/js/queries_controller.js": {
-    "fontsize": 2,
+    "fontsize": 0,
     "hex": 0,
     "radius": 0,
     "shadow": 0
@@ -618,9 +618,9 @@
     "shadow": 0
   },
   "web_templates/queries.html": {
-    "fontsize": 1,
+    "fontsize": 0,
     "hex": 0,
-    "radius": 1,
+    "radius": 0,
     "shadow": 0
   },
   "web_templates/queries_legacy.html": {
@@ -630,7 +630,7 @@
     "shadow": 0
   },
   "web_templates/query_builder.html": {
-    "fontsize": 110,
+    "fontsize": 111,
     "hex": 5,
     "radius": 47,
     "shadow": 0

@@ -1,4 +1,5 @@
-// Queries controller — owns chip groups, TimePicker, RecordTable, runQuery, clearOut.
+// Queries controller — owns chip groups, folder management, TimePicker,
+// RecordTable, runQuery and clearOut.
 window.QueriesController = (function () {
   var _qNames = [];
   var _mNames = [];
@@ -8,18 +9,33 @@ window.QueriesController = (function () {
   var _yearMin = 2000;
   var _yearMax = 2100;
   var _catalog = [];
+  var _folderData = {folders: [], unfiled: 0, suggested: []};
   var _folder = "";
   var _search = "";
+  var _selected = [];
+  var _renameMergeArmed = false;
 
   var _qKind = null;
   var _qName = null;
   var tp = null;
   var _rt = null;
 
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function jsArg(s) {
+    return esc(s).replace(/'/g, "\\'");
+  }
+
   function _folderFor(kind, name) {
     for (var i = 0; i < _catalog.length; i++) {
       var it = _catalog[i];
-      if (it.kind === kind && it.name === name) return it.folder || "";
+      if (it.kind === kind && it.name === name) {
+        return it.folder_source === "explicit" ? (it.folder || "") : "";
+      }
     }
     return "";
   }
@@ -34,45 +50,84 @@ window.QueriesController = (function () {
       } else if (_folder) {
         if (folder !== _folder && folder.indexOf(_folder + "/") !== 0) continue;
       }
-      if (_search) {
-        if (name.toLowerCase().indexOf(_search) === -1) continue;
-      }
+      if (_search && name.toLowerCase().indexOf(_search) === -1) continue;
       out.push(name);
     }
     return out;
   }
 
-  function _renderFolderStrip() {
-    var strip = document.getElementById("q-folder-strip-items");
-    var breadcrumb = document.getElementById("q-folder-breadcrumb");
-    if (!strip) return;
-    var counts = { "": _catalog.length, unfiled: 0 };
-    var folders = [];
-    for (var i = 0; i < _catalog.length; i++) {
-      var f = _catalog[i].folder || "";
-      if (!f) { counts.unfiled++; continue; }
-      var top = f.split("/")[0];
-      counts[top] = (counts[top] || 0) + 1;
-      if (folders.indexOf(top) === -1) folders.push(top);
-    }
-    folders.sort();
-    var html = '';
-    function chip(val, label, count) {
-      var active = (_folder === val) ? " folder-chip-active" : "";
-      return '<button class="folder-chip'+active+'" data-folder="'+esc(val)+'" onclick="onFolderSelect(\''+esc(val).replace(/'/g,"\\'")+'\')" aria-label="'+esc(label)+'">'+esc(label)+' <span class="folder-count">('+count+')</span></button>';
-    }
-    html += chip("", "All", counts[""] || 0);
-    for (var j = 0; j < folders.length; j++) {
-      html += chip(folders[j], folders[j], counts[folders[j]] || 0);
-    }
-    html += chip("unfiled", "Unfiled", counts.unfiled || 0);
-    strip.innerHTML = html;
-    if (breadcrumb) {
-      breadcrumb.innerHTML = '<span class="folder-breadcrumb-text">' + esc(_folder || "All") + '</span>';
-    }
+  function _flattenFolders(nodes, out) {
+    out = out || [];
+    (nodes || []).forEach(function (node) {
+      out.push(node);
+      _flattenFolders(node.children, out);
+    });
+    return out;
   }
 
-  function esc(s) { return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function _renderFolderStrip() {
+    var strip = document.getElementById("q-folder-strip-items-mobile") ||
+                document.getElementById("q-folder-strip-items");
+    if (!strip) return;
+    var wrapper = document.getElementById("q-folder-strip-mobile");
+    if (wrapper) wrapper.style.display = "";
+
+    var all = (window.QUERIES_DATA && window.QUERIES_DATA.catalog &&
+               window.QUERIES_DATA.catalog.items || []).length;
+    var html = '<button type="button" class="folder-chip' +
+      (_folder === "" ? " folder-chip-active" : "") + '" data-folder="">All <span class="folder-count">(' +
+      all + ')</span></button>';
+    _flattenFolders(_folderData.folders).forEach(function (node) {
+      var active = (_folder === node.path) ? " folder-chip-active" : "";
+      html += '<button type="button" class="folder-chip' + active + '" data-folder="' +
+        esc(node.path) + '">' + esc(node.path) +
+        ' <span class="folder-count">(' + node.count + ')</span></button>';
+    });
+    var unfiledActive = (_folder === "unfiled") ? " folder-chip-active" : "";
+    html += '<button type="button" class="folder-chip' + unfiledActive +
+      '" data-folder="unfiled">Unfiled <span class="folder-count">(' +
+      (_folderData.unfiled || 0) + ')</span></button>';
+    strip.innerHTML = html;
+    var suggestions = document.getElementById("q-folder-suggestions");
+    if (suggestions) {
+      suggestions.innerHTML = (_folderData.suggested || []).map(function (node) {
+        return '<div class="folder-suggestion">Suggested: <strong>' + esc(node.path) +
+          ' (' + node.count + ')</strong> <button type="button" class="btn btn-link" data-make-folder="' +
+          esc(node.path) + '">Make folder</button></div>';
+      }).join("");
+    }
+    _syncFolderTreeActive();
+  }
+
+  function _syncFolderTreeActive() {
+    var tree = document.getElementById("q-folder-tree");
+    if (!tree) return;
+    tree.querySelectorAll("[data-folder]").forEach(function (el) {
+      el.classList.toggle("folder-tree-active", el.getAttribute("data-folder") === _folder);
+    });
+  }
+
+  function _showMessage(text) {
+    var el = document.getElementById("q-folder-message");
+    if (el) el.textContent = text || "";
+  }
+
+  function _request(url, body, done) {
+    fetch(url, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.errors && d.errors.length) _showMessage(d.errors.join("; "));
+        if (d.ok === false && !d.needs_merge) {
+          _showMessage(d.error || "Folder operation failed");
+          return;
+        }
+        done(d);
+      })
+      .catch(function (e) { _showMessage(String(e)); });
+  }
 
   function init(cfg) {
     cfg = cfg || {};
@@ -82,6 +137,8 @@ window.QueriesController = (function () {
     _tNames = cfg.thresholds || [];
     _fieldTypes = cfg.fieldTypes || {};
     _catalog = (cfg.catalog && cfg.catalog.items) ? cfg.catalog.items : [];
+    _folderData = cfg.folders && Array.isArray(cfg.folders.folders) ? cfg.folders :
+      {folders: [], unfiled: cfg.unfiled_count || 0, suggested: []};
     _yearMin = (cfg.yearRange && cfg.yearRange[0]) || 2000;
     _yearMax = (cfg.yearRange && cfg.yearRange[cfg.yearRange.length - 1]) || 2100;
 
@@ -100,7 +157,6 @@ window.QueriesController = (function () {
       onChange: function (code) { if (_qName) runQuery(); }
     });
 
-    // Restore state from URL params
     (function () {
       var params = new URLSearchParams(window.location.search);
       var time = params.get("time");
@@ -113,10 +169,21 @@ window.QueriesController = (function () {
       if (folder) _folder = folder;
     })();
 
+    document.addEventListener("click", _onDocumentClick);
+    var groupToggle = document.getElementById("q-group-by-kind");
+    if (groupToggle) {
+      groupToggle.checked = !_folder;
+      groupToggle.addEventListener("change", _renderAllChips);
+    }
+    var folderSearch = document.getElementById("folder-picker-search");
+    if (folderSearch) folderSearch.addEventListener("input", _renderFolderPicker);
+    var moveTarget = document.getElementById("bulk-move-target");
+    if (moveTarget) moveTarget.addEventListener("input", _validateFolderInput);
+    if (new URLSearchParams(window.location.search).get("manage") === "1") bulkSelectEnter();
     _renderFolderStrip();
+    _syncFolderTreeActive();
     _renderAllChips();
 
-    // Auto-run from URL params
     (function () {
       var params = new URLSearchParams(window.location.search);
       var run = params.get("run");
@@ -130,16 +197,164 @@ window.QueriesController = (function () {
       if (names.indexOf(run) === -1) return;
       _qKind = kind;
       _qName = run;
-      if (time) {
-        if (tp) tp.setTime(time, params.get("custom_time"));
-      }
+      if (time) tp.setTime(time, params.get("custom_time"));
       _renderAllChips();
       runQuery();
       setTimeout(function () {
         var area = document.getElementById("result-area");
-        if (area) area.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (area) area.scrollIntoView({behavior: "smooth", block: "start"});
       }, 600);
     })();
+  }
+
+  function _onDocumentClick(ev) {
+    var makeFolder = ev.target.closest("[data-make-folder]");
+    if (makeFolder) {
+      _makeSuggestedFolder(makeFolder.getAttribute("data-make-folder"));
+      return;
+    }
+    if (ev.target.closest("[data-select-all-view]")) {
+      _selectAllInView();
+      return;
+    }
+    var folderChoice = ev.target.closest("[data-folder-choice]");
+    if (folderChoice) {
+      var targetInput = document.getElementById("bulk-move-target");
+      if (targetInput) targetInput.value = folderChoice.getAttribute("data-folder-choice");
+      return;
+    }
+    if (ev.target.closest("[data-new-folder]")) {
+      var newTarget = document.getElementById("bulk-move-target");
+      if (newTarget) { newTarget.value = ""; newTarget.focus(); }
+      return;
+    }
+    var action = ev.target.closest("button[data-folder-action]");
+    if (action) {
+      var kind = action.getAttribute("data-folder-action");
+      var folderNode = action.closest("[data-folder]");
+      var folder = folderNode ? folderNode.getAttribute("data-folder") : _folder;
+      if (kind === "rename") showFolderRenameModal(folder);
+      else if (kind === "delete") showFolderClearModal(folder);
+      else if (kind === "move") showFolderMoveModal(folder);
+      else if (kind === "subfolder") bulkSelectEnter(folder + "/");
+      else if (kind === "select") onFolderSelect(folder);
+      return;
+    }
+    var selectable = ev.target.closest(
+      "#q-folder-tree [data-folder], #q-folder-strip-items-mobile [data-folder]");
+    if (selectable) onFolderSelect(selectable.getAttribute("data-folder"));
+    var chip = ev.target.closest("#q-bulk-select-chips [data-bulk-kind]");
+    if (chip) {
+      var key = chip.getAttribute("data-bulk-kind") + ":" + chip.getAttribute("data-bulk-name");
+      var at = _selected.indexOf(key);
+      if (at === -1) _selected.push(key);
+      else _selected.splice(at, 1);
+      chip.classList.toggle("folder-chip-selected", at === -1);
+      var label = document.querySelector(".bulk-select-count");
+      if (label) label.textContent = _selected.length + " selected";
+      return;
+    }
+    var combined = ev.target.closest("#q-combined-folder-chips [data-kind]");
+    if (combined) {
+      var combinedKind = combined.getAttribute("data-kind");
+      var combinedName = combined.getAttribute("data-name");
+      if (combinedKind === "thresholds") _selectThreshold(combinedName);
+      else _selectChip({queries: "q", metrics: "m", dashboards: "d"}[combinedKind], combinedName);
+    }
+  }
+
+  function _makeSuggestedFolder(path) {
+    var items = _catalog.filter(function (it) {
+      return it.folder_source === "auto" && it.folder === path;
+    }).map(function (it) { return {kind: it.kind, name: it.name}; });
+    _request("/api/queries/folders/move", {items: items, folder: path}, function (d) {
+      if (d.ok) _finishFolderChange("Moved " + d.moved + " items to " + path, d.undo);
+    });
+  }
+
+  function _renderFolderPicker() {
+    var host = document.getElementById("folder-picker-options");
+    if (!host) return;
+    var search = (document.getElementById("folder-picker-search") || {}).value || "";
+    search = search.trim().toLowerCase();
+    var folders = _flattenFolders(_folderData.folders).filter(function (node) {
+      return !search || node.path.toLowerCase().indexOf(search) !== -1;
+    });
+    host.innerHTML = folders.map(function (node) {
+      return '<button type="button" class="folder-picker-choice" data-folder-choice="' +
+        esc(node.path) + '">' + esc(node.path) + ' (' + node.count + ')</button>';
+    }).join("") || '<span class="chip-none">No matching folders</span>';
+  }
+
+  function _validateFolderInput() {
+    var input = document.getElementById("bulk-move-target");
+    var hint = document.getElementById("folder-path-validation");
+    if (!input || !hint) return true;
+    var raw = input.value.trim().replace(/\\/g, "/");
+    var parts = raw.split("/").filter(Boolean);
+    var valid = !raw || (raw.indexOf("//") === -1 && raw.charAt(0) !== "/" &&
+      raw.charAt(raw.length - 1) !== "/" && parts.length > 0 && parts.length <= 3 && parts.every(function (part) {
+      return /^[a-z0-9_]+$/.test(part);
+    }));
+    hint.textContent = valid ? "" : "Use lowercase letters, digits and underscores, up to 3 levels.";
+    hint.classList.toggle("folder-invalid", !valid);
+    return valid;
+  }
+
+  function _selectAllInView() {
+    var items = [];
+    [["queries", _qNames], ["metrics", _mNames], ["dashboards", _dNames],
+     ["thresholds", _tNames]].forEach(function (pair) {
+      _itemsFor(pair[0], pair[1]).forEach(function (name) {
+        var key = pair[0] + ":" + name;
+        if (_selected.indexOf(key) === -1) _selected.push(key);
+        items.push({kind: pair[0], name: name});
+      });
+    });
+    _renderBulkChips();
+    var count = document.querySelector(".bulk-select-count");
+    if (count) count.textContent = _selected.length + " selected";
+  }
+
+  function _finishFolderChange(message, undo) {
+    _showMessage(message);
+    var toast = document.getElementById("folder-undo-toast");
+    var label = document.getElementById("folder-undo-label");
+    if (!toast) { window.location.reload(); return; }
+    if (label) label.textContent = message;
+    toast.classList.add("open");
+    var button = toast.querySelector("[data-folder-undo]");
+    if (button) button.onclick = function () {
+      var groups = {};
+      Object.keys(undo || {}).forEach(function (key) {
+        var split = key.indexOf(":");
+        var kind = key.slice(0, split);
+        var name = key.slice(split + 1);
+        var folder = undo[key] || "";
+        (groups[folder] = groups[folder] || []).push({kind: kind, name: name});
+      });
+      var targets = Object.keys(groups);
+      var index = 0;
+      function next() {
+        if (index >= targets.length) { window.location.reload(); return; }
+        var target = targets[index++];
+        _request("/api/queries/folders/move", {items: groups[target], folder: target}, next);
+      }
+      next();
+    };
+    setTimeout(function () { toast.classList.remove("open"); window.location.reload(); }, 7000);
+  }
+
+  function toggleFolderTree() {
+    var panel = document.getElementById("q-folder-tree-panel");
+    if (!panel) return;
+    panel.classList.toggle("collapsed");
+  }
+
+  function renderFolderTree(data) {
+    var panel = document.getElementById("q-folder-tree-panel");
+    if (panel && data && data.html) panel.innerHTML = data.html;
+    _syncFolderTreeActive();
   }
 
   function toggleSection(el) {
@@ -160,7 +375,7 @@ window.QueriesController = (function () {
   function _scrollToResults() {
     if (!window.matchMedia || !window.matchMedia("(max-width: 767px)").matches) return;
     var area = document.getElementById("result-area");
-    if (area) area.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (area) area.scrollIntoView({behavior: "smooth", block: "start"});
   }
 
   function _selectThreshold(name) {
@@ -168,11 +383,13 @@ window.QueriesController = (function () {
     _qName = name;
     _renderAllChips();
     var area = document.getElementById("result-area");
-    if (area) area.innerHTML = '<div class="card" style="color:var(--sub);font-size:13px;">Loading\u2026</div>';
     fetch("/api/thresholds/status")
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (!d.ok) { if (area) area.innerHTML = errorCard(d.error || "Failed to load thresholds"); return; }
+        if (!d.ok) {
+          if (area) area.innerHTML = errorCard(d.error || "Failed to load thresholds");
+          return;
+        }
         var match = (d.thresholds || []).filter(function (t) { return t.name === name; });
         if (area) area.innerHTML = renderThresholdResult(match);
       })
@@ -183,6 +400,27 @@ window.QueriesController = (function () {
   }
 
   function _renderAllChips() {
+    var grouped = document.getElementById("q-group-by-kind");
+    var combined = document.getElementById("q-combined-folder-chips");
+    var sections = document.querySelectorAll(".card > .chip-section");
+    var showCombined = !!(_folder && grouped && !grouped.checked);
+    sections.forEach(function (section) { section.classList.toggle("d-none", showCombined); });
+    if (combined) {
+      combined.classList.toggle("visible", showCombined);
+      if (showCombined) {
+        var items = [];
+        [["queries", _qNames], ["metrics", _mNames], ["dashboards", _dNames],
+         ["thresholds", _tNames]].forEach(function (pair) {
+          _itemsFor(pair[0], pair[1]).forEach(function (name) {
+            var badge = {queries: "Q", metrics: "M", dashboards: "D", thresholds: "T"}[pair[0]];
+            items.push('<button type="button" class="folder-chip" data-kind="' + pair[0] +
+              '" data-name="' + esc(name) + '"><span class="folder-kind-badge folder-kind-' + badge.toLowerCase() + '">' + badge +
+              '</span> ' + esc(name) + '</button>');
+          });
+        });
+        combined.innerHTML = items.length ? items.join("") : '<span class="chip-none">No items in this folder</span>';
+      }
+    }
     var selected = (_qKind === "q") ? _qName : null;
     var el = document.getElementById("q-chip-group");
     if (el) renderChipGroup(el, _itemsFor("queries", _qNames), selected, function (n) { _selectChip("q", n); });
@@ -203,11 +441,14 @@ window.QueriesController = (function () {
 
   function onFolderSelect(folder) {
     _folder = folder || "";
+    var grouped = document.getElementById("q-group-by-kind");
+    if (grouped) grouped.checked = !_folder;
     _renderFolderStrip();
     _renderAllChips();
     try {
       var url = new URL(window.location.href);
-      if (_folder) url.searchParams.set("folder", _folder); else url.searchParams.delete("folder");
+      if (_folder) url.searchParams.set("folder", _folder);
+      else url.searchParams.delete("folder");
       history.replaceState(null, "", url.toString());
     } catch (e) {}
   }
@@ -215,52 +456,205 @@ window.QueriesController = (function () {
   function onQTimeChange(val) { if (tp) tp.onSelectChange(val); }
   window._qGetTime = function () { return tp ? tp.getTime() : null; };
 
-  ﻿ // Folder rename handler
-function showFolderRenameModal() {
-  var folder = prompt("Enter new folder name (or leave empty to clear):");
-  if (folder === null) return; // user cancelled
-  folder = folder.trim();
-  if (!folder) {
-    // Clear folder - move items to Unfiled
-    _folder = "";
-    _renderFolderStrip();
-    _renderAllChips();
-    try {
-      var url = new URL(window.location.href);
-      if (_folder) url.searchParams.set("folder", _folder); else url.searchParams.delete("folder");
-      history.replaceState(null, "", url.toString());
-    } catch (e) {}
-    onFolderSelect("");
-    return;
+  function _currentFolder(arg) {
+    var folder = arg || _folder;
+    if (!folder || folder === "unfiled") {
+      _showMessage("Select a saved folder first");
+      return "";
+    }
+    return folder;
   }
-  // Rename folder - reassign all items from old to new name
-  _folder = folder;
-  _renderFolderStrip();
-  _renderAllChips();
-  try {
-    var url = new URL(window.location.href);
-    if (_folder) url.searchParams.set("folder", _folder); else url.searchParams.delete("folder");
-    history.replaceState(null, "", url.toString());
-  } catch (e) {}
-  onFolderSelect(folder);
-}
 
-// Folder clear handler
-function showFolderClearModal() {
-  if (!confirm("Move all items from current folder to Unfiled?")) return;
-  _folder = "";
-  _renderFolderStrip();
-  _renderAllChips();
-  try {
-    var url = new URL(window.location.href);
-    if (_folder) url.searchParams.set("folder", _folder); else url.searchParams.delete("folder");
-    history.replaceState(null, "", url.toString());
-  } catch (e) {}
-  onFolderSelect("");
-}
+  function _openFolderModal(id) {
+    var overlay = document.getElementById("q-folder-modals");
+    if (!overlay) return;
+    overlay.classList.add("open");
+    overlay.querySelectorAll(".folder-modal").forEach(function (el) {
+      el.classList.toggle("d-none", el.id !== id);
+    });
+    _showMessage("");
+  }
 
-// end folder handlers
-function runQuery() {
+  function _closeFolderModals() {
+    var overlay = document.getElementById("q-folder-modals");
+    if (!overlay) return;
+    overlay.classList.remove("open");
+    _renameMergeArmed = false;
+  }
+
+  function showFolderRenameModal(arg) {
+    var folder = _currentFolder(arg);
+    if (!folder) return;
+    var path = document.getElementById("rename-folder-path");
+    var name = document.getElementById("rename-new-name");
+    var warning = document.getElementById("rename-merge-warning");
+    var button = document.getElementById("rename-folder-confirm");
+    if (path) path.value = folder;
+    if (name) name.value = folder;
+    if (warning) warning.classList.add("d-none");
+    if (button) button.textContent = "Rename";
+    _renameMergeArmed = false;
+    _openFolderModal("rename-folder-modal");
+    if (name) name.focus();
+  }
+
+  function showFolderMoveModal(arg) {
+    var folder = _currentFolder(arg);
+    if (!folder) return;
+    var target = document.getElementById("move-folder-target");
+    var source = document.getElementById("move-folder-path");
+    if (target) target.value = folder;
+    if (source) source.value = folder;
+    var warning = document.getElementById("move-folder-merge-warning");
+    var button = document.getElementById("move-folder-confirm");
+    if (warning) warning.classList.add("d-none");
+    if (button) button.textContent = "Move";
+    _renameMergeArmed = false;
+    _openFolderModal("move-folder-modal");
+  }
+
+  function showFolderClearModal(arg) {
+    var folder = _currentFolder(arg);
+    if (!folder) return;
+    var node = document.querySelector('#q-folder-tree [data-folder="' + cssEscape(folder) + '"]');
+    var count = node ? node.getAttribute("data-count") : "";
+    var label = document.getElementById("delete-folder-confirm-count");
+    if (label) label.textContent = count ? count + " item(s) will move to Unfiled." :
+      "All items in this folder will move to Unfiled.";
+    var confirm = document.getElementById("delete-folder-path");
+    if (confirm) confirm.value = folder;
+    _openFolderModal("delete-folder-modal");
+  }
+
+  function cssEscape(value) {
+    return String(value || "").replace(/"/g, '\\"');
+  }
+
+  function renameFolderCancel() { _closeFolderModals(); }
+  function moveFolderCancel() { _closeFolderModals(); }
+  function deleteFolderCancel() { _closeFolderModals(); }
+
+  function renameFolderConfirm() {
+    var from = (document.getElementById("rename-folder-path") || {}).value || "";
+    var to = (document.getElementById("rename-new-name") || {}).value || "";
+    if (!from.trim() || !to.trim()) {
+      _showMessage("Both the current folder and a new name are required");
+      return;
+    }
+    _request("/api/queries/folders/rename",
+      {from: from.trim(), to: to.trim(), merge: _renameMergeArmed},
+      function (d) {
+        if (d.needs_merge && !_renameMergeArmed) {
+          var warning = document.getElementById("rename-merge-warning");
+          var button = document.getElementById("rename-folder-confirm");
+          if (warning) warning.classList.remove("d-none");
+          if (button) button.textContent = "Merge";
+          _renameMergeArmed = true;
+          return;
+        }
+        if (d.ok) _finishFolderChange("Renamed folder to " + to.trim(), d.undo);
+      });
+  }
+
+  function moveFolderConfirm() {
+    var from = (document.getElementById("move-folder-path") || {}).value || _currentFolder();
+    var to = (document.getElementById("move-folder-target") || {}).value || "";
+    if (!from || !to.trim()) {
+      _showMessage("A target folder is required");
+      return;
+    }
+    _request("/api/queries/folders/rename", {from: from, to: to.trim(), merge: _renameMergeArmed},
+      function (d) {
+        if (d.needs_merge && !_renameMergeArmed) {
+          var warning = document.getElementById("move-folder-merge-warning");
+          var button = document.getElementById("move-folder-confirm");
+          if (warning) warning.classList.remove("d-none");
+          if (button) button.textContent = "Merge";
+          _renameMergeArmed = true;
+          return;
+        }
+        if (d.ok) _finishFolderChange("Moved folder to " + to.trim(), d.undo);
+      });
+  }
+
+  function deleteFolderConfirm() {
+    var folder = (document.getElementById("delete-folder-path") || {}).value || _folder;
+    if (!folder || folder === "unfiled") {
+      _showMessage("Select a saved folder first");
+      return;
+    }
+    _request("/api/queries/folders/delete", {folder: folder},
+      function (d) { if (d.ok) _finishFolderChange("Moved " + d.moved + " items to Unfiled", d.undo); });
+  }
+
+  function _renderBulkChips() {
+    var host = document.getElementById("q-bulk-select-chips");
+    if (!host) return;
+    var items = [];
+    [["queries", _qNames], ["metrics", _mNames],
+     ["dashboards", _dNames], ["thresholds", _tNames]].forEach(function (pair) {
+      _itemsFor(pair[0], pair[1]).forEach(function (name) {
+        items.push({kind: pair[0], name: name});
+      });
+    });
+    if (!items.length) {
+      host.innerHTML = '<span class="chip-none">No items in this folder</span>';
+    } else {
+      host.innerHTML = items.map(function (it) {
+        var key = it.kind + ":" + it.name;
+        var on = _selected.indexOf(key) !== -1;
+        var badge = {queries: "Q", metrics: "M", dashboards: "D", thresholds: "T"}[it.kind];
+        return '<button type="button" class="folder-chip' + (on ? " folder-chip-selected" : "") +
+          '" data-bulk-kind="' + esc(it.kind) + '" data-bulk-name="' + esc(it.name) + '">' +
+          '<span class="folder-kind-badge folder-kind-' + badge.toLowerCase() + '">' + badge + '</span> ' + esc(it.name) + '</button>';
+      }).join("");
+    }
+    var label = document.querySelector(".bulk-select-count");
+    if (label) label.textContent = _selected.length + " selected";
+  }
+
+  function bulkSelectEnter(targetPath) {
+    var overlay = document.getElementById("q-bulk-select-overlay");
+    var target = document.getElementById("bulk-move-target");
+    if (!overlay) return;
+    _selected = [];
+    if (target) target.value = targetPath || "";
+    _renderFolderPicker();
+    overlay.classList.add("open");
+    _renderBulkChips();
+  }
+
+  function bulkSelectCancel() {
+    var overlay = document.getElementById("q-bulk-select-overlay");
+    if (overlay) overlay.classList.remove("open");
+    _selected = [];
+  }
+
+  function _selectedItems() {
+    return _selected.map(function (key) {
+      var split = key.indexOf(":");
+      return {kind: key.slice(0, split), name: key.slice(split + 1)};
+    });
+  }
+
+  function bulkSelectMove() {
+    var folder = (document.getElementById("bulk-move-target") || {}).value || "";
+    if (!_validateFolderInput()) return;
+    if (!folder.trim()) {
+      _showMessage("Enter a target folder first");
+      return;
+    }
+    _request("/api/queries/folders/move",
+      {items: _selectedItems(), folder: folder.trim()},
+      function (d) { if (d.ok) _finishFolderChange("Moved " + d.moved + " items to " + folder.trim(), d.undo); });
+  }
+
+  function bulkSelectRemove() {
+    _request("/api/queries/folders/move", {items: _selectedItems(), folder: ""},
+      function (d) { if (d.ok) _finishFolderChange("Moved " + d.moved + " items to Unfiled", d.undo); });
+  }
+
+  function runQuery() {
     var time = window._qGetTime();
     var timeVal = document.getElementById("q-time-select") ? document.getElementById("q-time-select").value : "";
     if (timeVal === "custom" && !time) return;
@@ -279,10 +673,10 @@ function runQuery() {
       else if (kind === "d") builderLink.href = "/query-builder?edit=" + encodeURIComponent(name) + "&section=dashboards";
       else builderLink.href = "/query-builder";
     }
-    if (area) area.innerHTML = '<div class="card" style="color:var(--sub);font-size:13px;">Loading\u2026</div>';
+    _showMessage("");
     fetch("/queries/run", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: kind, name: name, time: time, from_date: from_date, to_date: to_date })
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({kind: kind, name: name, time: time, from_date: from_date, to_date: to_date})
     })
       .then(function (r) { return r.json(); })
       .then(function (d) {
@@ -322,6 +716,20 @@ function runQuery() {
     init: init, run: runQuery, clear: clearOut,
     toggleSection: toggleSection, onQTimeChange: onQTimeChange,
     onQSearch: onQSearch, onFolderSelect: onFolderSelect,
+    toggleFolderTree: toggleFolderTree, renderFolderTree: renderFolderTree,
+    showFolderRenameModal: showFolderRenameModal,
+    showFolderMoveModal: showFolderMoveModal,
+    showFolderClearModal: showFolderClearModal,
+    renameFolderCancel: renameFolderCancel,
+    renameFolderConfirm: renameFolderConfirm,
+    moveFolderCancel: moveFolderCancel,
+    moveFolderConfirm: moveFolderConfirm,
+    deleteFolderCancel: deleteFolderCancel,
+    deleteFolderConfirm: deleteFolderConfirm,
+    bulkSelectEnter: bulkSelectEnter,
+    bulkSelectMove: bulkSelectMove,
+    bulkSelectRemove: bulkSelectRemove,
+    bulkSelectCancel: bulkSelectCancel,
     _qKind: function () { return _qKind; }, _qName: function () { return _qName; }
   };
 })();
@@ -332,4 +740,17 @@ function onQTimeChange(val) { window.QueriesController.onQTimeChange(val); }
 function onQSearch(val) { window.QueriesController.onQSearch(val); }
 function onFolderSelect(folder) { window.QueriesController.onFolderSelect(folder); }
 function toggleSection(el) { window.QueriesController.toggleSection(el); }
-var tp = null; var _rt = null; var _qKind = null; var _qName = null; var _fieldTypes = {};
+function toggleFolderTree() { window.QueriesController.toggleFolderTree(); }
+function showFolderRenameModal(folder) { window.QueriesController.showFolderRenameModal(folder); }
+function showFolderMoveModal(folder) { window.QueriesController.showFolderMoveModal(folder); }
+function showFolderClearModal(folder) { window.QueriesController.showFolderClearModal(folder); }
+function renameFolderCancel() { window.QueriesController.renameFolderCancel(); }
+function renameFolderConfirm() { window.QueriesController.renameFolderConfirm(); }
+function moveFolderCancel() { window.QueriesController.moveFolderCancel(); }
+function moveFolderConfirm() { window.QueriesController.moveFolderConfirm(); }
+function deleteFolderCancel() { window.QueriesController.deleteFolderCancel(); }
+function deleteFolderConfirm() { window.QueriesController.deleteFolderConfirm(); }
+function bulkSelectEnter() { window.QueriesController.bulkSelectEnter(); }
+function bulkSelectCancel() { window.QueriesController.bulkSelectCancel(); }
+function bulkSelectMove() { window.QueriesController.bulkSelectMove(); }
+function bulkSelectRemove() { window.QueriesController.bulkSelectRemove(); }

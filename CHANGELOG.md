@@ -16,16 +16,13 @@ Format: `[version or date] — description`
 - **Query Builder** — Folder editor in query entry, metric, dashboard and threshold cards; `folder` carried through `buildCfgForSection()`/save payloads.
 - **Bulk move** — `POST /api/queries/bulk-move` with `{"items":[{"kind":"queries|metrics|dashboards|thresholds","name":"..."}], "folder":"A/B"}` clears or re-assigns folders programmatically.
 - **Names unchanged** — query/metric/dashboard/threshold names are never modified; only the `folder` value changes.
+- **Folder management** — inferred name prefixes are suggestions with a Make folder action, and folders can be browsed as a nested tree. Bulk selection supports select-all-in-view, combined Q/M/D/T chips, existing-folder autocomplete, and Undo for moves, renames and clears.
+- **Builder folder picker** — query, metric, dashboard and threshold editors share a folder input with existing-folder suggestions and a link to Queries folder management.
 
 
 ---
 
-# CHANGELOG
 
-All notable changes to PTOS are recorded here.
-Format: `[version or date] — description`
-
----
 
 ## 2026-12-10
 

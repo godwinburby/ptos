@@ -4,7 +4,6 @@
 
 <div class="page-title">Queries</div>
 
-<!-- Search box -->
 <div class="search-box" id="q-search-box">
   <input type="text"
     id="q-search-input"
@@ -14,77 +13,179 @@
     aria-label="Search queries">
 </div>
 
-<!-- Folder strip -->
-<div class="folder-strip" id="q-folder-strip">
-  <div class="folder-strip-label">Folder:</div>
-  <div class="folder-strip-items" id="q-folder-strip-items" role="tablist">
-    <button class="folder-chip folder-chip-active" data-folder=""
-            onclick="onFolderSelect('')"
-            aria-label="All queries">
-      All <span class="folder-count">({{ all_count }})</span>
-    </button>
-    <button class="folder-chip" data-folder="unfiled"
-            onclick="onFolderSelect('unfiled')"
-            aria-label="Unfiled queries">
-      Unfiled <span class="folder-count">({{ unfiled_count }})</span>
-    </button>
+<p id="q-folder-message" class="folder-message" role="status" aria-live="polite"></p>
+
+<div class="queries-layout">
+<aside class="queries-folder-column" aria-label="Query folders">
+<div class="folder-tree" id="q-folder-tree">
+  <div class="folder-tree-header">
+    <button type="button" class="btn btn-link folder-tree-btn" onclick="toggleFolderTree()" aria-label="Toggle folders">Folders</button>
+    <span class="folder-tree-count">All ({{ all_count }})</span>
+    <button type="button" class="btn btn-small" onclick="bulkSelectEnter()">+ New folder</button>
   </div>
-  <div class="folder-breadcrumb" id="q-folder-breadcrumb">
-    <span class="folder-breadcrumb-text">All</span>
+  <div class="folder-tree-panel" id="q-folder-tree-panel">
+    {{ folder_tree_html | safe }}
   </div>
-  <!-- Rename/clear folder controls -->
-  <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
-    <button class="btn btn-small" onclick="showFolderRenameModal()" style="flex:0 0 auto;">Rename folder</button>
-    <button class="btn btn-small" onclick="showFolderClearModal()" style="flex:0 0 auto; margin-left:8px;">Clear folder</button>
+  <div id="q-folder-suggestions" class="folder-suggestions"></div>
+  <div class="folder-tree-actions">
+    <button type="button" class="btn btn-link" onclick="showFolderRenameModal()">Rename folder</button>
+    <button type="button" class="btn btn-link" onclick="showFolderMoveModal()">Move folder</button>
+    <button type="button" class="btn btn-link" onclick="showFolderClearModal()">Clear folder</button>
+    <button type="button" class="btn btn-link" onclick="bulkSelectEnter()">Manage items</button>
+  </div>
+</div>
+</aside>
+
+<div id="q-bulk-select-overlay" class="modal-overlay bulk-select-overlay">
+  <div class="modal-box bulk-select-container">
+    <div class="modal-header bulk-select-header">
+      <span class="modal-title bulk-select-title">Select items</span>
+      <button type="button" class="btn btn-link modal-close" onclick="bulkSelectCancel()">×</button>
+    </div>
+    <div class="modal-body bulk-select-content">
+      <div class="form-group">
+        <label for="bulk-move-target">Move selected to folder</label>
+        <input type="text" id="bulk-move-target" class="form-input" list="query-folder-options" placeholder="e.g. finance/expenses">
+        <small id="folder-path-validation" class="form-hint" aria-live="polite"></small>
+        <datalist id="query-folder-options">
+          {% for node in folders.folders recursive %}
+          <option value="{{ node.path }}"></option>
+          {{ loop(node.children) }}
+          {% endfor %}
+        </datalist>
+        <div class="folder-picker">
+          <input type="search" id="folder-picker-search" class="form-input" placeholder="Find a folder">
+          <div id="folder-picker-options" class="folder-picker-options"></div>
+          <button type="button" class="btn btn-link" data-new-folder>+ New folder</button>
+        </div>
+        <small class="form-hint">Choose an existing folder or enter a new path. A folder exists once an item is moved into it.</small>
+      </div>
+      <button type="button" class="btn btn-link" data-select-all-view>Select all in view</button>
+      <div class="bulk-select-chips" id="q-bulk-select-chips"></div>
+    </div>
+    <div class="modal-footer bulk-select-action-bar">
+      <span class="bulk-select-count">0 selected</span>
+      <button type="button" class="btn btn-primary" onclick="bulkSelectMove()">Move to folder</button>
+      <button type="button" class="btn btn-secondary" onclick="bulkSelectRemove()">Remove from folder</button>
+      <button type="button" class="btn btn-link" onclick="bulkSelectCancel()">Cancel</button>
+    </div>
   </div>
 </div>
 
-<!-- Pinned row -->
+<div id="folder-undo-toast" class="folder-undo-toast" role="status" aria-live="polite">
+  <span id="folder-undo-label"></span>
+  <button type="button" class="btn btn-link" data-folder-undo>Undo</button>
+</div>
+
+<div id="q-folder-modals" class="modal-overlay folder-modals">
+  <div class="modal-box folder-modal d-none" id="rename-folder-modal">
+    <div class="modal-header">
+      <span class="modal-title">Rename folder</span>
+      <button type="button" class="btn btn-link modal-close" onclick="renameFolderCancel()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label for="rename-folder-path">Current folder</label>
+        <input type="text" id="rename-folder-path" class="form-input" placeholder="e.g. finance/expenses">
+      </div>
+      <div class="form-group">
+        <label for="rename-new-name">New folder path</label>
+        <input type="text" id="rename-new-name" class="form-input" placeholder="e.g. money">
+        <small class="form-hint">Use / for subfolders, up to 3 levels. All descendant items follow. Item names never change.</small>
+      </div>
+      <p id="rename-merge-warning" class="form-hint d-none">A folder with this path already exists. Press again to merge.</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="renameFolderCancel()">Cancel</button>
+      <button type="button" class="btn btn-primary" id="rename-folder-confirm" onclick="renameFolderConfirm()">Rename</button>
+    </div>
+  </div>
+
+  <div class="modal-box folder-modal d-none" id="move-folder-modal">
+    <div class="modal-header">
+      <span class="modal-title">Move folder</span>
+      <button type="button" class="btn btn-link modal-close" onclick="moveFolderCancel()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label for="move-folder-target">Target folder path</label>
+        <input type="hidden" id="move-folder-path" value="">
+        <input type="text" id="move-folder-target" class="form-input" list="query-folder-options" placeholder="e.g. archive/2026">
+        <small class="form-hint">The folder and all of its descendants move. Item names never change.</small>
+        <p id="move-folder-merge-warning" class="form-hint d-none">A folder with this path already exists. Press again to merge.</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="moveFolderCancel()">Cancel</button>
+      <button type="button" class="btn btn-primary" id="move-folder-confirm" onclick="moveFolderConfirm()">Move</button>
+    </div>
+  </div>
+
+  <div class="modal-box folder-modal d-none" id="delete-folder-modal">
+    <div class="modal-header">
+      <span class="modal-title">Delete folder</span>
+      <button type="button" class="btn btn-link modal-close" onclick="deleteFolderCancel()">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="delete-folder-confirm-count" class="form-hint"></p>
+      <p class="form-hint">All items move to Unfiled. Nothing is deleted or renamed.</p>
+      <input type="hidden" id="delete-folder-path" value="">
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="deleteFolderCancel()">Cancel</button>
+      <button type="button" class="btn btn-danger" onclick="deleteFolderConfirm()">Delete folder</button>
+    </div>
+  </div>
+</div>
+
+<div class="queries-main-column">
+<div class="folder-strip-mobile" id="q-folder-strip-mobile">
+  <span class="folder-strip-label">Folder:</span>
+  <div class="folder-strip-items" id="q-folder-strip-items-mobile" role="tablist"></div>
+</div>
+
 <div class="pinned-row" id="q-pinned-row">
   <div class="pinned-row-label">Pinned</div>
-  <div class="pinned-chip-group" id="q-pinned-chip-group">
-    <!-- Populated by controller -->
-  </div>
+  <div class="pinned-chip-group" id="q-pinned-chip-group"></div>
 </div>
 
-<!-- Recent row -->
 <div class="recent-row" id="q-recent-row">
   <div class="recent-row-label">Recent</div>
-  <div class="recent-chip-group" id="q-recent-chip-group">
-    <!-- Populated by controller -->
-  </div>
+  <div class="recent-chip-group" id="q-recent-chip-group"></div>
 </div>
 
 <div class="card">
-  <div class="chip-section" style="border-top:3px solid var(--accent);">
+  <label class="query-group-toggle"><input type="checkbox" id="q-group-by-kind" checked> Group by kind</label>
+  <div id="q-combined-folder-chips" class="chip-group combined-folder-chips"></div>
+  <div class="chip-section">
     <div class="chip-section-header" onclick="toggleSection(this)">
-      <div class="chip-section-label" style="color:var(--accent);">Queries</div>
+      <div class="chip-section-label">Queries</div>
       <span class="chip-toggle">−</span>
     </div>
     <div id="q-chip-group" class="chip-group"></div>
   </div>
   {% if metrics %}
-  <div class="chip-section collapsed" style="border-top:3px solid var(--success);">
+  <div class="chip-section collapsed">
     <div class="chip-section-header" onclick="toggleSection(this)">
-      <div class="chip-section-label" style="color:var(--success);">Metrics</div>
+      <div class="chip-section-label">Metrics</div>
       <span class="chip-toggle">+</span>
     </div>
     <div id="m-chip-group" class="chip-group"></div>
   </div>
   {% endif %}
   {% if dashboards %}
-  <div class="chip-section collapsed" style="border-top:3px solid var(--warn);">
+  <div class="chip-section collapsed">
     <div class="chip-section-header" onclick="toggleSection(this)">
-      <div class="chip-section-label" style="color:var(--warn);">Dashboards</div>
+      <div class="chip-section-label">Dashboards</div>
       <span class="chip-toggle">+</span>
     </div>
     <div id="d-chip-group" class="chip-group"></div>
   </div>
   {% endif %}
   {% if thresholds %}
-  <div class="chip-section collapsed" style="border-top:3px solid var(--hl-error);">
+  <div class="chip-section collapsed">
     <div class="chip-section-header" onclick="toggleSection(this)">
-      <div class="chip-section-label" style="color:var(--hl-error);">Thresholds</div>
+      <div class="chip-section-label">Thresholds</div>
       <span class="chip-toggle">+</span>
     </div>
     <div id="t-chip-group" class="chip-group"></div>
@@ -92,7 +193,7 @@
   {% endif %}
   <div class="field-group">
     <label>Time Override</label>
-    <select id="q-time-select" onchange="onQTimeChange(this.value)" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;">
+    <select id="q-time-select" class="form-input" onchange="onQTimeChange(this.value)">
       <option value="">(query default)</option>
       {% for label, code in time_options %}
       <option value="{{ code }}" {% if code == current_time %}selected{% endif %}>{{ label }}</option>
@@ -102,14 +203,21 @@
   {% with prefix="q-" %}
   {% include "_time_picker.html" %}
   {% endwith %}
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-    <button class="btn btn-ghost btn-sm" onclick="clearOut()">✕ Clear</button>
+  <div class="query-actions">
+    <button type="button" class="btn btn-ghost btn-sm" onclick="clearOut()">✕ Clear</button>
     <a id="builder-link" href="/query-builder" class="btn btn-ghost btn-sm">Query Builder</a>
   </div>
 </div>
 
+</div>
+</div>
+
 <div id="result-area"></div>
 
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ av('/static/js/time_picker.js') }}"></script>
 <script src="{{ av('/static/js/widgets.js') }}"></script>
 <script src="{{ av('/static/js/record_table.js') }}"></script>
 <script src="{{ av('/static/js/chips.js') }}"></script>
@@ -121,6 +229,8 @@
     dashboards: {{ dashboards | tojson }},
     thresholds: {{ thresholds | tojson }},
     catalog: {{ catalog | tojson }},
+    folders: {{ folders | tojson }},
+    unfiled_count: {{ unfiled_count | tojson }},
     fieldTypes: {{ field_types | tojson }},
     yearRange: {{ year_range | tojson }}
   };
@@ -128,9 +238,4 @@
     window.QueriesController.init(window.QUERIES_DATA);
   });
 </script>
-
-{% block scripts %}
-<script src="{{ av('/static/js/time_picker.js') }}"></script>
-{% endblock %}
-
 {% endblock %}
