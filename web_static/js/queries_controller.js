@@ -215,7 +215,52 @@ window.QueriesController = (function () {
   function onQTimeChange(val) { if (tp) tp.onSelectChange(val); }
   window._qGetTime = function () { return tp ? tp.getTime() : null; };
 
-  function runQuery() {
+  ﻿ // Folder rename handler
+function showFolderRenameModal() {
+  var folder = prompt("Enter new folder name (or leave empty to clear):");
+  if (folder === null) return; // user cancelled
+  folder = folder.trim();
+  if (!folder) {
+    // Clear folder - move items to Unfiled
+    _folder = "";
+    _renderFolderStrip();
+    _renderAllChips();
+    try {
+      var url = new URL(window.location.href);
+      if (_folder) url.searchParams.set("folder", _folder); else url.searchParams.delete("folder");
+      history.replaceState(null, "", url.toString());
+    } catch (e) {}
+    onFolderSelect("");
+    return;
+  }
+  // Rename folder - reassign all items from old to new name
+  _folder = folder;
+  _renderFolderStrip();
+  _renderAllChips();
+  try {
+    var url = new URL(window.location.href);
+    if (_folder) url.searchParams.set("folder", _folder); else url.searchParams.delete("folder");
+    history.replaceState(null, "", url.toString());
+  } catch (e) {}
+  onFolderSelect(folder);
+}
+
+// Folder clear handler
+function showFolderClearModal() {
+  if (!confirm("Move all items from current folder to Unfiled?")) return;
+  _folder = "";
+  _renderFolderStrip();
+  _renderAllChips();
+  try {
+    var url = new URL(window.location.href);
+    if (_folder) url.searchParams.set("folder", _folder); else url.searchParams.delete("folder");
+    history.replaceState(null, "", url.toString());
+  } catch (e) {}
+  onFolderSelect("");
+}
+
+// end folder handlers
+function runQuery() {
     var time = window._qGetTime();
     var timeVal = document.getElementById("q-time-select") ? document.getElementById("q-time-select").value : "";
     if (timeVal === "custom" && !time) return;

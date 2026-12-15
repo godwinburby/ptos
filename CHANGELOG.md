@@ -5,6 +5,28 @@ Format: `[version or date] — description`
 
 ---
 
+
+
+## 2026-12-15
+
+### Folder organization for queries/metrics/dashboards/thresholds
+
+- **Folder field on all item editors** — Queries, metrics, dashboards and thresholds editors now have a **Folder (optional)** field; values like `finance` or `finance/expenses` (max 3 levels) are written to `queries.toml`. Clearing the field removes the folder (goes to Unfiled).
+- **Queries page folder strip** — All / detected folders / Unfiled filter chip list with search. Folder selection reflected in URL (`?folder=...`). Explicit folders take priority over auto-prefix folders.
+- **Query Builder** — Folder editor in query entry, metric, dashboard and threshold cards; `folder` carried through `buildCfgForSection()`/save payloads.
+- **Bulk move** — `POST /api/queries/bulk-move` with `{"items":[{"kind":"queries|metrics|dashboards|thresholds","name":"..."}], "folder":"A/B"}` clears or re-assigns folders programmatically.
+- **Names unchanged** — query/metric/dashboard/threshold names are never modified; only the `folder` value changes.
+
+
+---
+
+# CHANGELOG
+
+All notable changes to PTOS are recorded here.
+Format: `[version or date] — description`
+
+---
+
 ## 2026-12-10
 
 ### Templates editor — every `templates/*.md` file is editable from the web and CLI
