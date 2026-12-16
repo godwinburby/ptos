@@ -17,6 +17,9 @@ Format: `[version or date] — description`
 - **Queries layout** — folder controls now stack above query chips at all widths, and the section heading follows the Todo saved-view text-and-chevron toggle pattern.
 - **Folder creation and cleanup** — New folder asks for a validated path, then lets the user select items to move into it. Empty Pinned/Recent rows and the unused mobile folder strip were removed.
 - **Tests** — regression coverage was added for moves, nested trees, depth errors, doctor warnings, mobile panel behavior and folder creation.
+- **Add threshold previews** — the Add form now uses the shared threshold bar styles with compact sizing and escaped labels/units; preview widths are clamped to 0–100%.
+- **Queries section colours** — Queries, Metrics, Dashboards and Thresholds sections have their kind-specific top borders and label colours restored through CSS classes.
+- **Folder defaults** — CSS now chooses the initial open state for desktop and mobile without a JavaScript layout flash; JavaScript synchronizes accessibility state at the breakpoint.
 
 ---
 

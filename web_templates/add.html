@@ -347,8 +347,8 @@ function esc(s) { var d = document.createElement('div'); d.textContent = s; retu
     </div>
 
     <!-- threshold match indicator -->
-    <div id="threshold-match-area" class="d-none mt-2">
-      <div class="fs-xs text-muted mb-1">Thresholds</div>
+    <div id="threshold-match-area" class="d-none add-threshold-match-area">
+      <div class="add-threshold-match-heading">Thresholds</div>
       <div id="threshold-match-bars"></div>
     </div>
 
@@ -710,6 +710,11 @@ document.getElementById("add-form").addEventListener("submit", function() {
 
 // ── Threshold matching ──────────────────────────────────────────────────────
 var _thresholdTimer = null;
+function _thresholdEsc(s) {
+  var node = document.createElement("div");
+  node.textContent = String(s == null ? "" : s);
+  return node.innerHTML;
+}
 function _checkThresholds() {
   if (_thresholdTimer) clearTimeout(_thresholdTimer);
   _thresholdTimer = setTimeout(function() {
@@ -738,6 +743,7 @@ function _checkThresholds() {
         }
         var previewRaw = m.raw + pendingAmount;
         var previewPct = m.target ? (previewRaw / m.target * 100) : 0;
+        previewPct = Math.max(0, Math.min(previewPct, 100));
         var previewStatus;
         if (m.direction === "max") {
           previewStatus = previewPct >= 100 ? "over" : previewPct >= 80 ? "warning" : "ok";
@@ -750,15 +756,14 @@ function _checkThresholds() {
         } else {
           label = previewStatus === "met" ? "WILL MEET" : previewPct < 50 ? "WARN" : "OK";
         }
-        var _thrColor = {ok:"var(--hl-success)",warning:"var(--hl-warn)",over:"var(--hl-error)",met:"var(--hl-accent)"};
-        var statusColor = _thrColor[previewStatus] || 'var(--sub)';
-        return '<div class="d-flex items-center gap-2 mb-1">'
-          + '<span class="fw-600 min-w-100 fs-xs">' + m.name.replace(/_/g, ' ') + '</span>'
-          + '<div class="flex-1 min-w-120 h-14 bg-border rounded-7 overflow-hidden">'
-          + '<div class="h-full rounded-7" style="width:' + Math.min(previewPct, 100) + '%;background:' + statusColor + '"></div>'
-          + '</div>'
-          + '<span class="text-sub-fs11 nowrap">' + previewRaw + '/' + m.target + (m.unit ? ' ' + m.unit : '') + '</span>'
-          + '<span class="fw-700 fs-xs nowrap" style="color:' + statusColor + ';">' + label + '</span>'
+        return '<div class="thr-row thr-compact">'
+          + '<span class="thr-name">' + _thresholdEsc(String(m.name || "").replace(/_/g, " ")) + '</span>'
+          + '<div class="thr-bar-wrap"><div class="thr-bar-bg">'
+          + '<div class="thr-bar-fill ' + previewStatus + '" style="width:' + previewPct + '%"></div>'
+          + '</div></div>'
+          + '<span class="thr-vals">' + _thresholdEsc(previewRaw) + '/' + _thresholdEsc(m.target)
+          + (m.unit ? ' ' + _thresholdEsc(m.unit) : '') + '</span>'
+          + '<span class="thr-status ' + previewStatus + '">' + label + '</span>'
           + '</div>';
       }).join("");
     })

@@ -569,6 +569,14 @@
       line-height: 1;
     }
     .chip-section.collapsed > *:not(.chip-section-header) { display: none; }
+    .chip-section-queries { border-top: 3px solid var(--accent); }
+    .chip-section-metrics { border-top: 3px solid var(--success); }
+    .chip-section-dashboards { border-top: 3px solid var(--warn); }
+    .chip-section-thresholds { border-top: 3px solid var(--hl-error); }
+    .chip-section-queries .chip-section-label { color: var(--accent); }
+    .chip-section-metrics .chip-section-label { color: var(--success); }
+    .chip-section-dashboards .chip-section-label { color: var(--warn); }
+    .chip-section-thresholds .chip-section-label { color: var(--hl-error); }
 
     /* preset chips */
     .preset-chip {
@@ -777,6 +785,13 @@
   .thr-row { display:flex;align-items:center;gap:16px;flex-wrap:wrap; }
   .thr-name { font-size: var(--fs-md);font-weight:700;min-width:160px; }
   .thr-bar-wrap { flex:1;min-width:200px; }
+  .thr-compact { gap:var(--space-2); }
+  .thr-compact .thr-name { min-width:100px; }
+  .thr-compact .thr-bar-wrap { min-width:120px; }
+  .thr-compact .thr-bar-bg { height:14px; }
+
+  .add-threshold-match-area { margin-top:var(--space-2); }
+  .add-threshold-match-heading { font-size:var(--fs-xs);color:var(--sub);margin-bottom:var(--space-1); }
 
   /* ── Favorites star button (topbar on mobile, sidebar header on desktop) ── */
   .fav-star {

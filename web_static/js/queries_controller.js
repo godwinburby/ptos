@@ -190,8 +190,9 @@ window.QueriesController = (function () {
     if (moveTarget) moveTarget.addEventListener("input", _validateFolderInput);
     var newFolderInput = document.getElementById("new-folder-name");
     if (newFolderInput) newFolderInput.addEventListener("input", _updateNewFolderPreview);
+    _syncFolderTreeAria();
+    _watchFolderTreeBreakpoint();
     if (new URLSearchParams(window.location.search).get("manage") === "1") bulkSelectEnter();
-    else _setFolderTreeOpen(!_isMobile());
     _renderFolderStrip();
     _syncFolderTreeActive();
     _renderAllChips();
@@ -362,7 +363,7 @@ window.QueriesController = (function () {
 
   function toggleFolderTree() {
     var tree = document.getElementById("q-folder-tree");
-    if (tree) _setFolderTreeOpen(!tree.classList.contains("open"));
+    if (tree) _setFolderTreeOpen(!_folderTreeIsOpen());
   }
 
   function toggleFolderTreeKey(ev) {
@@ -377,7 +378,29 @@ window.QueriesController = (function () {
     var button = tree && tree.querySelector(".folder-tree-heading");
     if (!tree) return;
     tree.classList.toggle("open", !!open);
+    tree.classList.toggle("collapsed", !open);
     if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function _folderTreeIsOpen() {
+    var tree = document.getElementById("q-folder-tree");
+    if (!tree) return !_isMobile();
+    if (tree.classList.contains("open")) return true;
+    if (tree.classList.contains("collapsed")) return false;
+    return !_isMobile();
+  }
+
+  function _syncFolderTreeAria() {
+    var tree = document.getElementById("q-folder-tree");
+    var heading = tree && tree.querySelector(".folder-tree-heading");
+    if (heading) heading.setAttribute("aria-expanded", _folderTreeIsOpen() ? "true" : "false");
+  }
+
+  function _watchFolderTreeBreakpoint() {
+    if (!window.matchMedia) return;
+    var media = window.matchMedia("(max-width: 767px)");
+    if (media.addEventListener) media.addEventListener("change", _syncFolderTreeAria);
+    else if (media.addListener) media.addListener(_syncFolderTreeAria);
   }
 
   function _refreshFolderTree(done) {

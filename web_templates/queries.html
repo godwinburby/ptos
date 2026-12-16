@@ -161,7 +161,7 @@
 <div class="card">
   <label class="query-group-toggle"><input type="checkbox" id="q-group-by-kind" checked> Group by kind</label>
   <div id="q-combined-folder-chips" class="chip-group combined-folder-chips"></div>
-  <div class="chip-section">
+  <div class="chip-section chip-section-queries">
     <div class="chip-section-header" onclick="toggleSection(this)">
       <div class="chip-section-label">Queries</div>
       <span class="chip-toggle">−</span>
@@ -169,7 +169,7 @@
     <div id="q-chip-group" class="chip-group"></div>
   </div>
   {% if metrics %}
-  <div class="chip-section collapsed">
+  <div class="chip-section chip-section-metrics collapsed">
     <div class="chip-section-header" onclick="toggleSection(this)">
       <div class="chip-section-label">Metrics</div>
       <span class="chip-toggle">+</span>
@@ -178,7 +178,7 @@
   </div>
   {% endif %}
   {% if dashboards %}
-  <div class="chip-section collapsed">
+  <div class="chip-section chip-section-dashboards collapsed">
     <div class="chip-section-header" onclick="toggleSection(this)">
       <div class="chip-section-label">Dashboards</div>
       <span class="chip-toggle">+</span>
@@ -187,7 +187,7 @@
   </div>
   {% endif %}
   {% if thresholds %}
-  <div class="chip-section collapsed">
+  <div class="chip-section chip-section-thresholds collapsed">
     <div class="chip-section-header" onclick="toggleSection(this)">
       <div class="chip-section-label">Thresholds</div>
       <span class="chip-toggle">+</span>

@@ -30,13 +30,18 @@ function setup(mobile = true) {
     <div id="result-area"></div><select id="q-time-select"></select>
   </body>`, { url: "http://ptos.test/queries", runScripts: "outside-only" });
   const win = dom.window;
+  let mobileWidth = mobile;
+  let mediaListener = null;
   win.setTimeout = function () { return 0; };
   win.RecordTable = function () {};
   win.TimePicker = function () { this.setTime = function () {}; this.reset = function () {}; };
   win.TimePicker.prototype.onSelectChange = function () {};
   win.TimePicker.prototype.getTime = function () { return ""; };
   win.TimePicker.prototype.getRange = function () { return null; };
-  win.matchMedia = () => ({matches: mobile});
+  win.matchMedia = () => ({
+    get matches() { return mobileWidth; },
+    addEventListener: function (name, callback) { if (name === "change") mediaListener = callback; }
+  });
   win.renderChipGroup = function () {};
   win.fetch = async (url, options) => {
     if (!options) return {json: async () => ({folders: [], unfiled: 0, suggested: [], html: "", catalog: {items: []}})};
@@ -58,7 +63,7 @@ function setup(mobile = true) {
     ]}], unfiled: 2, suggested: [{path: "alpha", count: 2}]},
     yearRange: [2020, 2030]
   });
-  return { dom, win };
+  return { dom, win, setMobile: function (value) { mobileWidth = value; if (mediaListener) mediaListener(); } };
 }
 
 test("suggested prefixes render as Make folder actions, not folder filters", async () => {
@@ -90,10 +95,29 @@ test("folder header toggles accessibly and closes after selecting a folder on mo
 test("folder panel starts open on desktop and can be collapsed", () => {
   const { dom, win } = setup(false);
   const tree = win.document.getElementById("q-folder-tree");
-  assert.equal(tree.classList.contains("open"), true);
+  assert.equal(tree.classList.contains("open"), false);
+  assert.equal(tree.classList.contains("collapsed"), false);
+  assert.equal(win.document.querySelector(".folder-tree-heading").getAttribute("aria-expanded"), "true");
   win.QueriesController.toggleFolderTree();
   assert.equal(tree.classList.contains("open"), false);
+  assert.equal(tree.classList.contains("collapsed"), true);
   assert.equal(win.document.querySelector(".folder-tree-heading").getAttribute("aria-expanded"), "false");
+  dom.window.close();
+});
+
+test("folder panel defaults come from CSS and breakpoint changes only sync aria state", () => {
+  const { dom, win, setMobile } = setup(true);
+  const tree = win.document.getElementById("q-folder-tree");
+  const heading = win.document.querySelector(".folder-tree-heading");
+  assert.equal(tree.classList.contains("open"), false);
+  assert.equal(tree.classList.contains("collapsed"), false);
+  assert.equal(heading.getAttribute("aria-expanded"), "false");
+  setMobile(false);
+  assert.equal(heading.getAttribute("aria-expanded"), "true");
+  assert.equal(tree.classList.contains("open"), false);
+  assert.equal(tree.classList.contains("collapsed"), false);
+  setMobile(true);
+  assert.equal(heading.getAttribute("aria-expanded"), "false");
   dom.window.close();
 });
 

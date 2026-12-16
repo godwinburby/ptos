@@ -121,6 +121,22 @@ class TestTemplateToggles:
         assert 'msg.classList.add("d-none")' in src
         assert 'document.getElementById("preset-msg").classList.add("d-none")' in src
 
+    def test_threshold_preview_uses_defined_threshold_bar_classes(self):
+        src = TEMPLATE.read_text(encoding="utf-8")
+        area = re.search(r'<div id="threshold-match-area"[^>]*>', src).group(0)
+        heading = re.search(r'<div class="add-threshold-match-heading">Thresholds</div>', src)
+        assert 'class="d-none add-threshold-match-area"' in area
+        assert heading
+        js = src[src.index("function _checkThresholds()"):src.index("// ── Save as Preset")]
+        assert "h-14" not in js
+        assert "h-full" not in js
+        css = (TEMPLATE.parents[1] / "web_static" / "css" / "base.css").read_text(encoding="utf-8")
+        for selector in (".thr-row", ".thr-compact", ".thr-name", ".thr-bar-wrap",
+                         ".thr-bar-bg", ".thr-bar-fill.over", ".thr-bar-fill.met",
+                         ".thr-vals", ".thr-status.over", ".thr-status.met",
+                         ".add-threshold-match-area", ".add-threshold-match-heading"):
+            assert selector in css
+
     def test_preset_dialog_is_flex_when_shown(self):
         src = TEMPLATE.read_text(encoding="utf-8")
         tag = re.search(r'<[^>]*id="preset-dialog"[^>]*>', src).group(0)

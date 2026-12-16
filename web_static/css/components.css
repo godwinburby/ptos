@@ -1739,7 +1739,7 @@ button.area-link {
 .folder-tree-heading:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .folder-tree-summary { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--sub); font-size:var(--fs-xs); }
 .folder-tree-manage { min-height:44px; }
-.folder-tree:not(.open) .folder-tree-body { display:none; }
+.folder-tree-body { display:block; }
 .folder-tree-panel { margin-top:var(--space-2); max-height:20rem; overflow:auto; }
 .folder-tree-actions {
   display:flex; flex-wrap:wrap; gap:var(--space-2);
@@ -1826,4 +1826,9 @@ button.area-link {
   .folder-tree-kind-badges { display:none; }
   .folder-tree-summary { flex:1 1 auto; }
   .folder-tree-manage { min-height:44px; }
+  .folder-tree:not(.open) .folder-tree-body { display:none; }
+}
+
+@media (min-width:768px) {
+  .folder-tree.collapsed .folder-tree-body { display:none; }
 }

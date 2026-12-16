@@ -1,6 +1,7 @@
 """Folder management for the Queries page (explicit folder values only)."""
 import pytest
 import tomli_w
+import re
 
 import ptos
 import ptos_service as svc
@@ -298,6 +299,7 @@ class TestRoutes:
         assert 'class="queries-folder-column"' in html
         assert html.index('class="queries-folder-column"') < html.index('class="queries-main-column"')
         css = open("web_static/css/components.css", encoding="utf-8").read()
+        base_css = open("web_static/css/base.css", encoding="utf-8").read()
         assert "grid-template-columns:minmax(0,1fr);" in css.split(".queries-layout", 1)[1].split("}", 1)[0]
         assert "bulkSelectEnter()" in html
         assert 'id="q-folder-tree-body"' in html
@@ -306,8 +308,24 @@ class TestRoutes:
         assert 'onclick="showNewFolderModal()"' in body
         assert 'class="btn btn-link folder-tree-manage"' in body
         assert 'class="folder-tree-body collapsed"' not in html
+        assert ".folder-tree-body { display:block; }" in css
+        assert "@media (max-width:767px)" in css
         assert ".folder-tree:not(.open) .folder-tree-body { display:none; }" in css
+        assert ".folder-tree.collapsed .folder-tree-body { display:none; }" in css
+        tree = re.search(r'<div class="folder-tree" id="q-folder-tree">', html)
+        assert tree
+        assert "open" not in tree.group(0) and "collapsed" not in tree.group(0)
         assert ".folder-tree-panel.collapsed" not in css
+        for kind in ("queries", "metrics", "dashboards", "thresholds"):
+            section = re.search(r'<div class="[^"]*chip-section-' + kind + r'[^"]*"[^>]*>', html)
+            assert section
+            assert "style=" not in section.group(0)
+            label = html[section.end():html.find("</div>", section.end())]
+            assert 'class="chip-section-label"' in label
+        for kind, token in (("queries", "accent"), ("metrics", "success"),
+                            ("dashboards", "warn"), ("thresholds", "hl-error")):
+            assert f".chip-section-{kind} {{ border-top: 3px solid var(--{token}); }}" in base_css
+            assert f".chip-section-{kind} .chip-section-label {{ color: var(--{token}); }}" in base_css
         assert "{{" not in html.split("window.QUERIES_DATA", 1)[1]
         for dead_id in ("q-folder-strip-mobile", "q-folder-strip-items-mobile",
                         "q-pinned-row", "q-pinned-chip-group",
