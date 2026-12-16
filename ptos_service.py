@@ -3679,6 +3679,9 @@ def list_folders():
     explicit = [it for it in items
                 if it.get("folder_source") == "explicit" and it.get("folder")]
     paths = sorted({it["folder"] for it in explicit})
+    nodes = {"/".join(path.split("/")[:depth])
+             for path in paths
+             for depth in range(1, len(path.split("/")) + 1)}
 
     def descendant_count(path):
         return sum(1 for it in explicit
@@ -3686,7 +3689,7 @@ def list_folders():
 
     def children_of(prefix):
         children = []
-        for path in paths:
+        for path in sorted(nodes):
             if not path.startswith(prefix + "/"):
                 continue
             rest = path[len(prefix) + 1:]
@@ -3703,7 +3706,7 @@ def list_folders():
         "path": path,
         "count": descendant_count(path),
         "children": children_of(path),
-    } for path in paths if "/" not in path]
+    } for path in sorted(nodes) if "/" not in path]
 
     suggested_counts = {}
     for it in items:
@@ -3759,7 +3762,6 @@ def move_items_to_folder(items, folder):
                 continue
 
             entry = None
-            key = name
             if kind == "queries":
                 if name in _RESERVED_TOP_KEYS or name.startswith(_DOTTED_PREFIXES):
                     errors.append(f"Query '{name}' not found")
@@ -3778,7 +3780,6 @@ def move_items_to_folder(items, folder):
 
             undo[f"{kind}:{name}"] = _explicit_folder(entry)
             _set_entry_folder(entry, folder)
-            existing[key] = entry
             moved += 1
         if moved:
             _write_queries(existing)
@@ -3801,7 +3802,6 @@ def rename_folder(old_name, new_name, merge=False):
         return clear_folder(old)
 
     plans = []
-    errors = []
     with ptos.file_lock(ptos.QUERIES_PATH):
         q = _load_queries_toml()
         existing_paths = {_explicit_folder(entry) for _, _, entry in _iter_catalog_entries(q)}
@@ -3815,15 +3815,11 @@ def rename_folder(old_name, new_name, merge=False):
                 continue
             suffix = folder[len(old) + 1:] if folder.startswith(old + "/") else ""
             target = new + (("/" + suffix) if suffix else "")
-            try:
-                target = _normalize_folder(target)
-            except PTOSError as e:
-                errors.append(str(e))
-                continue
+            parts = target.split("/")
+            if len(parts) > 3:
+                return {"ok": False, "errors": [
+                    f"Renaming to '{new}' would make '{target}' deeper than 3 levels"]}
             plans.append((kind, name, entry, target))
-        if errors:
-            return {"ok": False, "errors": errors}
-
         undo = {}
         for kind, name, entry, target in plans:
             undo[f"{kind}:{name}"] = _explicit_folder(entry)
@@ -3833,7 +3829,7 @@ def rename_folder(old_name, new_name, merge=False):
     if plans:
         _invalidate_history_cache()
         _emit_changed("config")
-    return {"ok": True, "moved_count": len(plans), "errors": errors,
+    return {"ok": True, "moved_count": len(plans), "errors": [],
             "undo": undo, "from": old, "to": new}
 
 

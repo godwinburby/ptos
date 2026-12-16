@@ -7,6 +7,19 @@ Format: `[version or date] — description`
 
 
 
+## 2026-12-16
+
+### Queries folder management fixes
+
+- **Folder moves preserve catalog sections** — moving metrics and dashboards no longer writes duplicate top-level query entries, and the doctor warns about matching duplicate sections left by earlier moves.
+- **Nested folders stay visible** — folder trees include inferred ancestors and show descendant counts; rename depth errors return one HTTP 400 response before writing.
+- **Folder controls** — the folder tree, suggestions, Manage items and New folder actions share an accessible collapsible panel with a current-folder summary. It starts open on desktop and closed on mobile, and the header toggles it at every width; selecting a folder closes it on mobile, and folder changes refresh the tree before the undo toast expires.
+- **Queries layout** — folder controls now stack above query chips at all widths, and the section heading follows the Todo saved-view text-and-chevron toggle pattern.
+- **Folder creation and cleanup** — New folder asks for a validated path, then lets the user select items to move into it. Empty Pinned/Recent rows and the unused mobile folder strip were removed.
+- **Tests** — regression coverage was added for moves, nested trees, depth errors, doctor warnings, mobile panel behavior and folder creation.
+
+---
+
 ## 2026-12-15
 
 ### Folder organization for queries/metrics/dashboards/thresholds

@@ -6119,7 +6119,11 @@ def api_queries_bulk_move():
 @app.route("/api/queries/folders", methods=["GET"])
 def api_queries_folders():
     """List explicit folders as a tree plus inferred prefix suggestions."""
-    return jsonify(ok=True, **svc.list_folders())
+    folder_data = svc.list_folders()
+    catalog = svc.get_queries_catalog()
+    items = catalog.get("items") or []
+    return jsonify(ok=True, **folder_data, catalog=catalog,
+                    html=_render_query_folder_tree(folder_data, len(items), items))
 
 
 @app.route("/api/queries/folders/move", methods=["POST"])
@@ -6152,6 +6156,8 @@ def api_queries_folders_rename():
                                merge=bool(data.get("merge")))
     if result.get("error") and not result.get("needs_merge"):
         return jsonify(ok=False, error=result["error"]), 400
+    if result.get("errors"):
+        return jsonify(ok=False, error=result["errors"][0]), 400
     payload = {
         "ok": result.get("ok", False),
         "moved": result.get("moved_count", 0),

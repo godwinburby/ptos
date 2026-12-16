@@ -2281,6 +2281,23 @@ def doctor_check(verbose=False, fix=False, json_output=False):
                 messages.append((f"TOML {label}", "Valid syntax"))
             except tomllib.TOMLDecodeError as e:
                 errors.append(f"{label}: invalid TOML — {e}")
+
+    if os.path.isfile(QUERIES_PATH):
+        try:
+            with open(QUERIES_PATH, "rb") as f:
+                queries_config = tomllib.load(f)
+            for section in ("metrics", "dashboards"):
+                entries = queries_config.get(section, {})
+                if not isinstance(entries, dict):
+                    continue
+                for name, entry in entries.items():
+                    if (name in queries_config and isinstance(entry, dict)
+                            and queries_config[name] == entry):
+                        warnings.append(
+                            f"queries.toml: top-level [{name}] duplicates "
+                            f"[{section}.{name}]; possible folder move corruption")
+        except (OSError, tomllib.TOMLDecodeError):
+            pass
     
     # Config shape sanity — check for numeric fields in schema
     if os.path.isfile(SCHEMA_PATH):

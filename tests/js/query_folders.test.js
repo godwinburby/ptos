@@ -9,10 +9,11 @@ const { JSDOM } = require("jsdom");
 const ROOT = path.join(__dirname, "..", "..");
 const script = fs.readFileSync(path.join(ROOT, "web_static", "js", "queries_controller.js"), "utf8");
 
-function setup() {
+function setup(mobile = true) {
   const dom = new JSDOM(`<!doctype html><body>
-    <div id="q-folder-tree"><div id="q-folder-tree-panel"></div><div id="q-folder-suggestions"></div></div>
-    <div id="q-folder-strip-mobile"><div id="q-folder-strip-items-mobile"></div></div>
+    <div id="q-folder-tree"><div class="folder-tree-heading" aria-expanded="false"></div><span id="q-folder-tree-summary"></span>
+    <button id="folder-rename-action"></button><button id="folder-move-action"></button><button id="folder-clear-action"></button>
+    <div id="q-folder-tree-body"><div id="q-folder-tree-panel"></div><div id="q-folder-suggestions"></div></div></div>
     <input id="folder-picker-search"><div id="folder-picker-options"></div>
     <div id="q-folder-message"></div><div id="folder-undo-toast"><span id="folder-undo-label"></span><button data-folder-undo></button></div>
     <div id="q-folder-modals"><div class="folder-modal" id="rename-folder-modal"></div>
@@ -20,12 +21,12 @@ function setup() {
     <input id="rename-folder-path"><input id="rename-new-name"><input id="move-folder-path"><input id="move-folder-target"><input id="delete-folder-path">
     <p id="rename-merge-warning"></p><button id="rename-folder-confirm"></button>
     <p id="move-folder-merge-warning"></p><button id="move-folder-confirm"></button><p id="delete-folder-confirm-count"></p>
-    <div id="q-bulk-select-overlay"></div><button data-select-all-view>Select all in view</button>
+    <div id="new-folder-modal" class="modal-overlay"><input id="new-folder-name"><p id="new-folder-path-preview"></p></div>
+    <div id="q-bulk-select-overlay"></div><p id="bulk-select-target-banner"></p><button id="bulk-select-move-button"></button><button data-select-all-view>Select all in view</button>
     <div id="q-bulk-select-chips"></div><span class="bulk-select-count"></span>
     <input id="bulk-move-target"><small id="folder-path-validation"></small><div class="card"><label><input id="q-group-by-kind" type="checkbox"></label>
     <div id="q-combined-folder-chips"></div><div class="chip-section"><div id="q-chip-group"></div>
     <div id="m-chip-group"></div><div id="d-chip-group"></div><div id="t-chip-group"></div></div></div>
-    <div id="q-pinned-chip-group"></div><div id="q-recent-chip-group"></div>
     <div id="result-area"></div><select id="q-time-select"></select>
   </body>`, { url: "http://ptos.test/queries", runScripts: "outside-only" });
   const win = dom.window;
@@ -35,8 +36,10 @@ function setup() {
   win.TimePicker.prototype.onSelectChange = function () {};
   win.TimePicker.prototype.getTime = function () { return ""; };
   win.TimePicker.prototype.getRange = function () { return null; };
+  win.matchMedia = () => ({matches: mobile});
   win.renderChipGroup = function () {};
   win.fetch = async (url, options) => {
+    if (!options) return {json: async () => ({folders: [], unfiled: 0, suggested: [], html: "", catalog: {items: []}})};
     win.lastRequest = {url, body: JSON.parse(options.body)};
     win.requestCount = (win.requestCount || 0) + 1;
     if (win.lastRequest.body.folder === "finance/expenses") return new Promise(() => {});
@@ -60,7 +63,6 @@ function setup() {
 
 test("suggested prefixes render as Make folder actions, not folder filters", async () => {
   const { dom, win } = setup();
-  assert.equal(win.document.querySelector("#q-folder-strip-items-mobile [data-folder='alpha']"), null);
   const action = win.document.querySelector("[data-make-folder='alpha']");
   assert.ok(action);
   action.click();
@@ -71,6 +73,78 @@ test("suggested prefixes render as Make folder actions, not folder filters", asy
   win.document.querySelector("[data-folder-undo]").click();
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(win.lastRequest.body.folder, "finance/expenses");
+  dom.window.close();
+});
+
+test("folder header toggles accessibly and closes after selecting a folder on mobile", () => {
+  const { dom, win } = setup();
+  win.QueriesController.toggleFolderTree();
+  assert.equal(win.document.getElementById("q-folder-tree").classList.contains("open"), true);
+  assert.equal(win.document.querySelector(".folder-tree-heading").getAttribute("aria-expanded"), "true");
+  win.QueriesController.onFolderSelect("finance/expenses");
+  assert.equal(win.document.getElementById("q-folder-tree").classList.contains("open"), false);
+  assert.match(win.document.getElementById("q-folder-tree-summary").textContent, /finance\/expenses \(1\)/);
+  dom.window.close();
+});
+
+test("folder panel starts open on desktop and can be collapsed", () => {
+  const { dom, win } = setup(false);
+  const tree = win.document.getElementById("q-folder-tree");
+  assert.equal(tree.classList.contains("open"), true);
+  win.QueriesController.toggleFolderTree();
+  assert.equal(tree.classList.contains("open"), false);
+  assert.equal(win.document.querySelector(".folder-tree-heading").getAttribute("aria-expanded"), "false");
+  dom.window.close();
+});
+
+test("folder heading toggles on Enter and Space", () => {
+  const { dom, win } = setup();
+  const heading = win.document.querySelector(".folder-tree-heading");
+  const enter = new win.KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true});
+  win.QueriesController.toggleFolderTreeKey(enter);
+  assert.equal(heading.getAttribute("aria-expanded"), "true");
+  const space = new win.KeyboardEvent("keydown", {key: " ", bubbles: true, cancelable: true});
+  win.QueriesController.toggleFolderTreeKey(space);
+  assert.equal(heading.getAttribute("aria-expanded"), "false");
+  assert.equal(space.defaultPrevented, true);
+  dom.window.close();
+});
+
+test("entering item selection closes the folder panel on mobile", () => {
+  const { dom, win } = setup();
+  win.QueriesController.toggleFolderTree();
+  win.QueriesController.bulkSelectEnter();
+  assert.equal(win.document.getElementById("q-folder-tree").classList.contains("open"), false);
+  dom.window.close();
+});
+
+test("new folder flow validates a name, enters targeted selection, and posts one move", async () => {
+  const { dom, win } = setup();
+  win.QueriesController.showNewFolderModal();
+  win.document.getElementById("new-folder-name").value = "finance/new";
+  win.QueriesController.newFolderConfirm();
+  assert.equal(win.document.getElementById("bulk-move-target").value, "finance/new");
+  assert.equal(win.document.getElementById("bulk-select-target-banner").textContent, "Select items for finance/new");
+  assert.equal(win.document.getElementById("bulk-select-move-button").textContent, "Move here");
+  win.document.querySelector("[data-bulk-kind='queries']").click();
+  win.QueriesController.bulkSelectMove();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(win.requestCount, 1);
+  assert.equal(win.lastRequest.url, "/api/queries/folders/move");
+  assert.equal(win.lastRequest.body.folder, "finance/new");
+  dom.window.close();
+});
+
+test("cancelling new folder makes no request and selecting an existing folder reuses it", () => {
+  const { dom, win } = setup();
+  win.QueriesController.showNewFolderModal();
+  win.document.getElementById("new-folder-name").value = "finance/expenses";
+  win.QueriesController.newFolderConfirm();
+  assert.equal(win.lastRequest, undefined);
+  assert.equal(win.document.getElementById("q-folder-tree-summary").textContent, "finance/expenses (1)");
+  win.QueriesController.showNewFolderModal();
+  win.QueriesController.newFolderCancel();
+  assert.equal(win.lastRequest, undefined);
   dom.window.close();
 });
 

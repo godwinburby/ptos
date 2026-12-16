@@ -34,12 +34,41 @@ def _seed():
     return data
 
 
+def _without_folder(value):
+    if isinstance(value, dict):
+        return {key: _without_folder(item) for key, item in value.items()
+                if key != "folder"}
+    if isinstance(value, list):
+        return [_without_folder(item) for item in value]
+    return value
+
+
 @pytest.fixture(autouse=True)
 def _seed_queries():
     _seed()
 
 
 class TestListFolders:
+    def test_nested_only_path_creates_all_ancestor_nodes(self):
+        _write_queries({f"item_{i}": {"where": "type=x", "folder": "finance/expenses"}
+                        for i in range(4)})
+        folders = svc.list_folders()["folders"]
+        assert len(folders) == 1
+        assert folders[0]["path"] == "finance"
+        assert folders[0]["count"] == 4
+        assert folders[0]["children"][0]["path"] == "finance/expenses"
+        assert folders[0]["children"][0]["count"] == 4
+
+    def test_counts_accumulate_through_three_ancestor_levels(self):
+        _write_queries({
+            "one": {"where": "x", "folder": "a"},
+            "two": {"where": "x", "folder": "a/b"},
+            "three": {"where": "x", "folder": "a/b/c"},
+        })
+        a = svc.list_folders()["folders"][0]
+        assert [a["count"], a["children"][0]["count"],
+                a["children"][0]["children"][0]["count"]] == [3, 2, 1]
+
     def test_explicit_folders_are_nested_with_descendant_counts(self):
         result = svc.list_folders()
         paths = {node["path"]: node for node in result["folders"]}
@@ -70,6 +99,7 @@ class TestListFolders:
 
 class TestMoveItems:
     def test_one_write_moves_all_four_kinds_and_returns_undo(self, monkeypatch):
+        before = _seed()
         writes = []
         real_write = svc._write_queries
 
@@ -90,10 +120,13 @@ class TestMoveItems:
         assert result["undo"]["queries:alpha_one"] == "finance/expenses"
         assert result["undo"]["thresholds:finance_cap"] == "finance"
         q = svc.get_queries()
+        assert _without_folder(q) == _without_folder(before)
         assert q["alpha_one"]["folder"] == "money"
         assert q["metrics"]["alpha_metric"]["folder"] == "money"
         assert q["dashboards"]["alpha_dash"]["folder"] == "money"
         assert q["threshold.finance_cap"]["folder"] == "money"
+        assert "alpha_metric" not in q
+        assert "alpha_dash" not in q
 
     def test_empty_folder_unfiles_without_deleting_items(self):
         result = svc.move_items_to_folder(
@@ -128,10 +161,12 @@ class TestMoveItems:
 
 class TestRenameAndDelete:
     def test_rename_updates_descendants_only(self):
+        before = svc.get_queries()
         result = svc.rename_folder("finance", "money")
         assert result["ok"] is True
         assert result["moved_count"] == 4
         q = svc.get_queries()
+        assert _without_folder(q) == _without_folder(before)
         assert q["alpha_one"]["folder"] == "money/expenses"
         assert q["alpha_two"]["folder"] == "money/income"
         assert q["threshold.finance_cap"]["folder"] == "money"
@@ -152,15 +187,20 @@ class TestRenameAndDelete:
         assert q["metrics"]["alpha_metric"]["folder"] == "health"
 
     def test_rename_beyond_three_levels_is_rejected(self):
+        before = svc.get_queries()
         result = svc.rename_folder("finance", "a/b/c")
         assert result["ok"] is False
-        assert svc.get_queries()["alpha_one"]["folder"] == "finance/expenses"
+        assert len(result["errors"]) == 1
+        assert "a/b/c/expenses" in result["errors"][0]
+        assert svc.get_queries() == before
 
     def test_delete_moves_descendants_to_unfiled(self):
+        before = svc.get_queries()
         result = svc.delete_folder("finance")
         assert result["ok"] is True
         assert result["moved_count"] == 4
         q = svc.get_queries()
+        assert _without_folder(q) == _without_folder(before)
         assert "folder" not in q["alpha_one"]
         assert "folder" not in q["alpha_two"]
         assert q["alpha_one"]["where"] == "type=x"
@@ -175,6 +215,7 @@ class TestRoutes:
         assert data["ok"] is True
         assert any(n["path"] == "finance" for n in data["folders"])
         assert data["unfiled"] == 3
+        assert 'data-folder="finance/expenses"' in data["html"]
 
     def test_move_rename_delete_routes(self):
         client = app.test_client()
@@ -230,6 +271,14 @@ class TestRoutes:
         assert renamed.status_code == 400
         assert deleted.status_code == 400
 
+    def test_deep_folder_rename_returns_one_400_error_without_writing(self):
+        before = svc.get_queries()
+        response = app.test_client().post("/api/queries/folders/rename", json={
+            "from": "finance", "to": "a/b/c"})
+        assert response.status_code == 400
+        assert "a/b/c/expenses" in response.get_json()["error"]
+        assert svc.get_queries() == before
+
     def test_json_content_type_required(self):
         for path in ("/api/queries/folders/move", "/api/queries/folders/rename",
                      "/api/queries/folders/delete"):
@@ -247,8 +296,32 @@ class TestRoutes:
         assert 'data-folder-action="move"' in html
         assert 'data-folder-action="subfolder"' in html
         assert 'class="queries-folder-column"' in html
+        assert html.index('class="queries-folder-column"') < html.index('class="queries-main-column"')
+        css = open("web_static/css/components.css", encoding="utf-8").read()
+        assert "grid-template-columns:minmax(0,1fr);" in css.split(".queries-layout", 1)[1].split("}", 1)[0]
         assert "bulkSelectEnter()" in html
+        assert 'id="q-folder-tree-body"' in html
+        assert 'aria-controls="q-folder-tree-body"' in html
+        body = html.split('id="q-folder-tree-body"', 1)[1].split("</div>\n</div>", 1)[0]
+        assert 'onclick="showNewFolderModal()"' in body
+        assert 'class="btn btn-link folder-tree-manage"' in body
+        assert 'class="folder-tree-body collapsed"' not in html
+        assert ".folder-tree:not(.open) .folder-tree-body { display:none; }" in css
+        assert ".folder-tree-panel.collapsed" not in css
         assert "{{" not in html.split("window.QUERIES_DATA", 1)[1]
+        for dead_id in ("q-folder-strip-mobile", "q-folder-strip-items-mobile",
+                        "q-pinned-row", "q-pinned-chip-group",
+                        "q-recent-row", "q-recent-chip-group"):
+            assert f'id="{dead_id}"' not in html
+
+    def test_doctor_reports_matching_metric_and_dashboard_duplicates(self):
+        data = _seed()
+        data["alpha_metric"] = dict(data["metrics"]["alpha_metric"])
+        data["alpha_dash"] = dict(data["dashboards"]["alpha_dash"])
+        _write_queries(data)
+        warnings = ptos.doctor_check()[1]
+        assert any("[metrics.alpha_metric]" in warning for warning in warnings)
+        assert any("[dashboards.alpha_dash]" in warning for warning in warnings)
 
     def test_builder_has_a_folder_datalist_and_management_link(self):
         html = app.test_client().get("/query-builder").get_data(as_text=True)

@@ -19,19 +19,37 @@
 <aside class="queries-folder-column" aria-label="Query folders">
 <div class="folder-tree" id="q-folder-tree">
   <div class="folder-tree-header">
-    <button type="button" class="btn btn-link folder-tree-btn" onclick="toggleFolderTree()" aria-label="Toggle folders">Folders</button>
-    <span class="folder-tree-count">All ({{ all_count }})</span>
-    <button type="button" class="btn btn-small" onclick="bulkSelectEnter()">+ New folder</button>
+    <div class="chip-toggle-bar folder-tree-heading" role="button" tabindex="0" onclick="toggleFolderTree()" onkeydown="toggleFolderTreeKey(event)" aria-expanded="false" aria-controls="q-folder-tree-body"><span class="chip-toggle-arrow" aria-hidden="true">›</span><span class="folder-tree-title">Folders</span></div>
+    <span class="folder-tree-summary" id="q-folder-tree-summary" title="All">All ({{ all_count }})</span>
   </div>
-  <div class="folder-tree-panel" id="q-folder-tree-panel">
-    {{ folder_tree_html | safe }}
+  <div class="folder-tree-body" id="q-folder-tree-body">
+    <div class="folder-tree-panel" id="q-folder-tree-panel">
+      {{ folder_tree_html | safe }}
+    </div>
+    <div id="q-folder-suggestions" class="folder-suggestions"></div>
+    <div class="folder-tree-actions">
+      <button type="button" class="btn btn-small" onclick="showNewFolderModal()">+ New folder</button>
+      <button type="button" class="btn btn-link folder-tree-manage" onclick="bulkSelectEnter()">Manage items</button>
+      <button type="button" class="btn btn-link" id="folder-rename-action" onclick="showFolderRenameModal()" title="Select a saved folder first">Rename folder</button>
+      <button type="button" class="btn btn-link" id="folder-move-action" onclick="showFolderMoveModal()" title="Select a saved folder first">Move folder</button>
+      <button type="button" class="btn btn-link" id="folder-clear-action" onclick="showFolderClearModal()" title="Select a saved folder first">Clear folder</button>
+    </div>
   </div>
-  <div id="q-folder-suggestions" class="folder-suggestions"></div>
-  <div class="folder-tree-actions">
-    <button type="button" class="btn btn-link" onclick="showFolderRenameModal()">Rename folder</button>
-    <button type="button" class="btn btn-link" onclick="showFolderMoveModal()">Move folder</button>
-    <button type="button" class="btn btn-link" onclick="showFolderClearModal()">Clear folder</button>
-    <button type="button" class="btn btn-link" onclick="bulkSelectEnter()">Manage items</button>
+</div>
+
+<div id="new-folder-modal" class="modal-overlay folder-modals">
+  <div class="modal-box folder-modal">
+    <div class="modal-header"><span class="modal-title">New folder</span>
+      <button type="button" class="btn btn-link modal-close" onclick="newFolderCancel()">×</button></div>
+    <div class="modal-body">
+      <label for="new-folder-name">Folder name</label>
+      <input type="text" id="new-folder-name" class="form-input" placeholder="e.g. finance/expenses">
+      <p id="new-folder-path-preview" class="form-hint" aria-live="polite"></p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="newFolderCancel()">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="newFolderConfirm()">Choose items</button>
+    </div>
   </div>
 </div>
 </aside>
@@ -43,6 +61,7 @@
       <button type="button" class="btn btn-link modal-close" onclick="bulkSelectCancel()">×</button>
     </div>
     <div class="modal-body bulk-select-content">
+      <p id="bulk-select-target-banner" class="form-hint" hidden></p>
       <div class="form-group">
         <label for="bulk-move-target">Move selected to folder</label>
         <input type="text" id="bulk-move-target" class="form-input" list="query-folder-options" placeholder="e.g. finance/expenses">
@@ -65,7 +84,7 @@
     </div>
     <div class="modal-footer bulk-select-action-bar">
       <span class="bulk-select-count">0 selected</span>
-      <button type="button" class="btn btn-primary" onclick="bulkSelectMove()">Move to folder</button>
+      <button type="button" class="btn btn-primary" id="bulk-select-move-button" onclick="bulkSelectMove()">Move to folder</button>
       <button type="button" class="btn btn-secondary" onclick="bulkSelectRemove()">Remove from folder</button>
       <button type="button" class="btn btn-link" onclick="bulkSelectCancel()">Cancel</button>
     </div>
@@ -139,21 +158,6 @@
 </div>
 
 <div class="queries-main-column">
-<div class="folder-strip-mobile" id="q-folder-strip-mobile">
-  <span class="folder-strip-label">Folder:</span>
-  <div class="folder-strip-items" id="q-folder-strip-items-mobile" role="tablist"></div>
-</div>
-
-<div class="pinned-row" id="q-pinned-row">
-  <div class="pinned-row-label">Pinned</div>
-  <div class="pinned-chip-group" id="q-pinned-chip-group"></div>
-</div>
-
-<div class="recent-row" id="q-recent-row">
-  <div class="recent-row-label">Recent</div>
-  <div class="recent-chip-group" id="q-recent-chip-group"></div>
-</div>
-
 <div class="card">
   <label class="query-group-toggle"><input type="checkbox" id="q-group-by-kind" checked> Group by kind</label>
   <div id="q-combined-folder-chips" class="chip-group combined-folder-chips"></div>
