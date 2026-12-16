@@ -20,6 +20,7 @@ Format: `[version or date] — description`
 - **Add threshold previews** — the Add form now uses the shared threshold bar styles with compact sizing and escaped labels/units; preview widths are clamped to 0–100%.
 - **Queries section colours** — Queries, Metrics, Dashboards and Thresholds sections have their kind-specific top borders and label colours restored through CSS classes.
 - **Folder defaults** — CSS now chooses the initial open state for desktop and mobile without a JavaScript layout flash; JavaScript synchronizes accessibility state at the breakpoint.
+- **Mobile folder bar interaction** — the whole Folders header row, including its summary, now opens and closes the folder section.
 
 ---
 

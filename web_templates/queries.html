@@ -18,8 +18,8 @@
 <div class="queries-layout">
 <aside class="queries-folder-column" aria-label="Query folders">
 <div class="folder-tree" id="q-folder-tree">
-  <div class="folder-tree-header">
-    <div class="chip-toggle-bar folder-tree-heading" role="button" tabindex="0" onclick="toggleFolderTree()" onkeydown="toggleFolderTreeKey(event)" aria-expanded="false" aria-controls="q-folder-tree-body"><span class="chip-toggle-arrow" aria-hidden="true">›</span><span class="folder-tree-title">Folders</span></div>
+  <div class="folder-tree-header" role="button" tabindex="0" data-folder-toggle aria-expanded="false" aria-controls="q-folder-tree-body">
+    <div class="chip-toggle-bar folder-tree-heading"><span class="chip-toggle-arrow" aria-hidden="true">›</span><span class="folder-tree-title">Folders</span></div>
     <span class="folder-tree-summary" id="q-folder-tree-summary" title="All">All ({{ all_count }})</span>
   </div>
   <div class="folder-tree-body" id="q-folder-tree-body">

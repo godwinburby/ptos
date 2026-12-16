@@ -190,6 +190,11 @@ window.QueriesController = (function () {
     if (moveTarget) moveTarget.addEventListener("input", _validateFolderInput);
     var newFolderInput = document.getElementById("new-folder-name");
     if (newFolderInput) newFolderInput.addEventListener("input", _updateNewFolderPreview);
+    var folderToggle = document.querySelector("[data-folder-toggle]");
+    if (folderToggle) {
+      folderToggle.addEventListener("click", toggleFolderTree);
+      folderToggle.addEventListener("keydown", toggleFolderTreeKey);
+    }
     _syncFolderTreeAria();
     _watchFolderTreeBreakpoint();
     if (new URLSearchParams(window.location.search).get("manage") === "1") bulkSelectEnter();
@@ -375,7 +380,7 @@ window.QueriesController = (function () {
 
   function _setFolderTreeOpen(open) {
     var tree = document.getElementById("q-folder-tree");
-    var button = tree && tree.querySelector(".folder-tree-heading");
+    var button = tree && tree.querySelector("[data-folder-toggle]");
     if (!tree) return;
     tree.classList.toggle("open", !!open);
     tree.classList.toggle("collapsed", !open);
@@ -392,7 +397,7 @@ window.QueriesController = (function () {
 
   function _syncFolderTreeAria() {
     var tree = document.getElementById("q-folder-tree");
-    var heading = tree && tree.querySelector(".folder-tree-heading");
+    var heading = tree && tree.querySelector("[data-folder-toggle]");
     if (heading) heading.setAttribute("aria-expanded", _folderTreeIsOpen() ? "true" : "false");
   }
 

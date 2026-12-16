@@ -1731,12 +1731,12 @@ button.area-link {
   border-radius:var(--radius-md); padding:var(--space-3);
   margin-bottom:var(--space-3);
 }
-.folder-tree-header { display:flex; align-items:center; gap:var(--space-2); }
+.folder-tree-header { display:flex; align-items:center; gap:var(--space-2); cursor:pointer; user-select:none; }
 .folder-tree-count { color:var(--sub); font-size:var(--fs-xs); }
 .folder-tree-heading { flex:0 0 auto; padding:0; margin:0; font-weight:700; }
 .folder-tree-heading .chip-toggle-arrow { display:inline-block; transition:transform .15s ease; }
 .folder-tree.open .folder-tree-heading .chip-toggle-arrow { transform:rotate(90deg); }
-.folder-tree-heading:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.folder-tree-header:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .folder-tree-summary { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--sub); font-size:var(--fs-xs); }
 .folder-tree-manage { min-height:44px; }
 .folder-tree-body { display:block; }

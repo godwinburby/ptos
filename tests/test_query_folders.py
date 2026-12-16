@@ -315,6 +315,9 @@ class TestRoutes:
         tree = re.search(r'<div class="folder-tree" id="q-folder-tree">', html)
         assert tree
         assert "open" not in tree.group(0) and "collapsed" not in tree.group(0)
+        header = re.search(r'<div class="folder-tree-header"[^>]*data-folder-toggle[^>]*>', html)
+        assert header
+        assert "onclick=" not in header.group(0) and "onkeydown=" not in header.group(0)
         assert ".folder-tree-panel.collapsed" not in css
         for kind in ("queries", "metrics", "dashboards", "thresholds"):
             section = re.search(r'<div class="[^"]*chip-section-' + kind + r'[^"]*"[^>]*>', html)
