@@ -190,6 +190,11 @@ window.QueriesController = (function () {
     if (moveTarget) moveTarget.addEventListener("input", _validateFolderInput);
     var newFolderInput = document.getElementById("new-folder-name");
     if (newFolderInput) newFolderInput.addEventListener("input", _updateNewFolderPreview);
+    var folderToggle = document.querySelector("[data-folder-toggle]");
+    if (folderToggle) {
+      folderToggle.addEventListener("click", toggleFolderTree);
+      folderToggle.addEventListener("keydown", toggleFolderTreeKey);
+    }
     _syncFolderTreeAria();
     _watchFolderTreeBreakpoint();
     if (new URLSearchParams(window.location.search).get("manage") === "1") bulkSelectEnter();

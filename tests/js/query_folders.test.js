@@ -11,7 +11,7 @@ const script = fs.readFileSync(path.join(ROOT, "web_static", "js", "queries_cont
 
 function setup(mobile = true) {
   const dom = new JSDOM(`<!doctype html><body>
-    <div id="q-folder-tree"><div class="folder-tree-heading" aria-expanded="false"></div><span id="q-folder-tree-summary"></span>
+    <div id="q-folder-tree"><div class="folder-tree-heading" data-folder-toggle role="button" tabindex="0" aria-expanded="false"></div><span id="q-folder-tree-summary"></span>
     <button id="folder-rename-action"></button><button id="folder-move-action"></button><button id="folder-clear-action"></button>
     <div id="q-folder-tree-body"><div id="q-folder-tree-panel"></div><div id="q-folder-suggestions"></div></div></div>
     <input id="folder-picker-search"><div id="folder-picker-options"></div>
@@ -83,7 +83,7 @@ test("suggested prefixes render as Make folder actions, not folder filters", asy
 
 test("folder header toggles accessibly and closes after selecting a folder on mobile", () => {
   const { dom, win } = setup();
-  win.QueriesController.toggleFolderTree();
+  win.document.querySelector("[data-folder-toggle]").click();
   assert.equal(win.document.getElementById("q-folder-tree").classList.contains("open"), true);
   assert.equal(win.document.querySelector(".folder-tree-heading").getAttribute("aria-expanded"), "true");
   win.QueriesController.onFolderSelect("finance/expenses");
@@ -125,10 +125,10 @@ test("folder heading toggles on Enter and Space", () => {
   const { dom, win } = setup();
   const heading = win.document.querySelector(".folder-tree-heading");
   const enter = new win.KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true});
-  win.QueriesController.toggleFolderTreeKey(enter);
+  heading.dispatchEvent(enter);
   assert.equal(heading.getAttribute("aria-expanded"), "true");
   const space = new win.KeyboardEvent("keydown", {key: " ", bubbles: true, cancelable: true});
-  win.QueriesController.toggleFolderTreeKey(space);
+  heading.dispatchEvent(space);
   assert.equal(heading.getAttribute("aria-expanded"), "false");
   assert.equal(space.defaultPrevented, true);
   dom.window.close();
