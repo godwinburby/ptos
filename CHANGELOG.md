@@ -9,6 +9,10 @@ Format: `[version or date] — description`
 
 ## 2026-12-18
 
+### Datetime field input standardised
+
+- **Record datetime fields** — Add/Edit record schema `datetime` fields now use a single native `datetime-local` picker (5-minute step), matching the record table's datetime editor. Optional values stay blank (no forced default), and stored `YYYY-MM-DDTHH:MM` values round-trip unchanged; other date/time/month controls are unchanged.
+
 ### Smaller display zoom options
 
 - **Display size** — added 75%, 85% and 90% to the per-device display zoom (Settings → Display buttons and sidebar A−/A+ stepper), keeping 100%/115%/130%/150% and the 100% default. The pre-paint script applies the saved value before first paint so the chosen scale does not flash on load.

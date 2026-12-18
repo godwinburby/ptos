@@ -1,5 +1,5 @@
 {
-  "count": 449,
+  "count": 448,
   "classes": [
     "ac-desc",
     "ac-item",
@@ -75,7 +75,6 @@
     "count",
     "ctx",
     "cursor-default",
-    "datetime-picker-wrap",
     "due",
     "duration-100",
     "dw-cell",
