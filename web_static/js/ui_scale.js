@@ -3,12 +3,12 @@
 // values — config.toml is synced across devices, so a shared value would be
 // wrong. The tiny head script in base.html applies the stored value before
 // first paint; this file owns the API the Settings row and the sidebar
-// A-/A+ stepper call. Values are a fixed allowlist (1, 1.15, 1.3, 1.5) and
+// A-/A+ stepper call. Values are a fixed allowlist (0.75, 0.85, 0.9, 1, 1.15, 1.3, 1.5) and
 // the whole feature stands down on browsers without CSS zoom support: the
 // stored value is ignored and every control hides itself.
 (function () {
   var KEY = "ptos.uiScale";
-  var SIZES = [1, 1.15, 1.3, 1.5];
+  var SIZES = [0.75, 0.85, 0.9, 1, 1.15, 1.3, 1.5];
 
   function supported() {
     try {
