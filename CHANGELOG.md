@@ -7,6 +7,12 @@ Format: `[version or date] — description`
 
 
 
+## 2026-12-18
+
+### Smaller display zoom options
+
+- **Display size** — added 75%, 85% and 90% to the per-device display zoom (Settings → Display buttons and sidebar A−/A+ stepper), keeping 100%/115%/130%/150% and the 100% default. The pre-paint script applies the saved value before first paint so the chosen scale does not flash on load.
+
 ## 2026-12-16
 
 ### Queries folder management fixes

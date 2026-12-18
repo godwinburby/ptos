@@ -71,6 +71,12 @@ class TestAllowlistParity:
         m = re.search(r"var SIZES = \[([\d.,\s]+)\];", _ui_scale_js())
         assert 1.0 in [float(x) for x in m.group(1).split(",")]
 
+    def test_sizes_are_ascending_and_include_all_levels(self):
+        m = re.search(r"var SIZES = \[([\d.,\s]+)\];", _ui_scale_js())
+        vals = [float(x) for x in m.group(1).split(",")]
+        assert vals == sorted(vals)
+        assert vals == [0.75, 0.85, 0.9, 1.0, 1.15, 1.3, 1.5]
+
 
 class TestUiScaleJs:
     def test_file_is_external_and_substantial(self):
@@ -123,7 +129,7 @@ class TestSettingsControl:
         html = client.get("/settings").get_data(as_text=True)
         assert "Display size" in html
         assert "data-uiscale" in html
-        for scale in ("1", "1.15", "1.3", "1.5"):
+        for scale in ("0.75", "0.85", "0.9", "1", "1.15", "1.3", "1.5"):
             assert 'data-scale="%s"' % scale in html, scale
         assert "uiscale-sample" in html
         assert 'class="uiscale-btn"' in html

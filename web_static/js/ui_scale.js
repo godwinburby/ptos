@@ -8,7 +8,7 @@
 // stored value is ignored and every control hides itself.
 (function () {
   var KEY = "ptos.uiScale";
-  var SIZES = [1, 1.15, 1.3, 1.5];
+  var SIZES = [0.75, 0.85, 0.9, 1, 1.15, 1.3, 1.5];
 
   function supported() {
     try {
