@@ -258,13 +258,33 @@
     /* ── Mobile topbar ── */
     .topbar {
       background: var(--card); border-bottom: 1px solid var(--border);
-      padding: 12px 18px; display: flex; align-items: center;
+      padding: 12px 18px; display: flex; align-items: center; gap: 10px;
       justify-content: space-between; position: sticky; top: 0; z-index: 100;
     }
-    .brand     { font-size: var(--fs-lg); font-weight: 800; color: var(--accent); }
-    .brand-tag { font-size: var(--fs-xs); color: var(--sub); margin-left: 6px; }
-    .topbar-date { font-size: var(--fs-sm); color: var(--sub); }
-    .last-change { font-size: var(--fs-xs); color: var(--sub); opacity: .85; }
+    .topbar > div:first-child {
+      display: flex; align-items: baseline; flex: 0 1 auto;
+      min-width: 0; white-space: nowrap;
+    }
+    .brand     { font-size: var(--fs-lg); font-weight: 800; color: var(--accent); white-space: nowrap; }
+    .brand-tag { font-size: var(--fs-xs); color: var(--sub); margin-left: 6px; white-space: nowrap; }
+    .topbar-date {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto; align-items: center; column-gap: 6px;
+      flex: 0 1 auto; min-width: 0; text-align: right;
+      font-size: var(--fs-sm); color: var(--sub);
+    }
+    .last-change {
+      grid-column: 1; grid-row: 2; justify-self: end;
+      font-size: var(--fs-xs); color: var(--sub); opacity: .85;
+      white-space: nowrap;
+    }
+    .topbar-date .fav-star {
+      grid-column: 2; grid-row: 1 / span 2;
+      flex-shrink: 0; white-space: nowrap;
+    }
+    @media (max-width: 380px) {
+      .brand-tag { display: none; }
+    }
     .sidebar { display: none; }
     body.quick-edit-mode .topbar,
     body.quick-edit-mode .sidebar,
