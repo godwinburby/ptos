@@ -62,11 +62,6 @@
           '<span class="sr-only">Clear ' + esc(key) + ' filter</span></button>';
       });
     });
-    if (hideRoutines) {
-      chips += '<button type="button" class="todo-shell-chip" data-todo-show-routines>' +
-        '<span>Routines hidden</span><b aria-hidden="true">×</b>' +
-        '<span class="sr-only">Show routines</span></button>';
-    }
     return chips;
   }
 
@@ -191,16 +186,16 @@
       esc(filters.search) + '" placeholder="Search tasks; use +Project @context pri:A due:today * for wildcard">' +
       '<button type="submit" class="btn btn-primary btn-sm" data-search-submit hidden>Search</button></form>' +
       '</div>' +
+        '<div class="todo-shell-filter-row">' +
         '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
          currentChips(filters, state.hide_routines) +
         ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
-          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }) ||
-          state.hide_routines)
+          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }))
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "") +
-
-       '<label class="todo-shell-routines" style="margin-left:auto;"><input type="checkbox" data-todo-hide-routines' +
-       (state.hide_routines ? " checked" : "") + '> Hide routines</label>' +
-       '</div>' +
+        '</div>' +
+        '<label class="todo-shell-routines"><input type="checkbox" data-todo-hide-routines' +
+        (state.hide_routines ? " checked" : "") + '> Hide routines</label>' +
+        '</div>' +
       '<div class="groupby-bar todo-shell-groupby" role="tablist" aria-label="Group tasks">' +
       GROUP_TABS.map(function (entry) {
         var active = (state.groupby || "timeline") === entry[0];
