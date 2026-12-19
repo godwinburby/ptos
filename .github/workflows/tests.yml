@@ -57,7 +57,7 @@ jobs:
             BASE=${{ github.event.before }}
             HEAD=${{ github.event.after }}
           fi
-          ./scripts/check_changelog.sh "$BASE" "$HEAD"
+          bash ./scripts/check_changelog.sh "$BASE" "$HEAD"
 
   pytest:
     name: pytest (${{ matrix.os }}, Python ${{ matrix.python-version }})
