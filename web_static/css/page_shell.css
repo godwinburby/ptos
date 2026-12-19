@@ -459,3 +459,115 @@
     font-size:var(--fs-xs);
   }
 }
+
+
+/* Mobile grouping: keep Group by and multi-select visible; tuck secondary
+   grouping and filter controls into the expandable panel. Desktop is unchanged. */
+.groupby-mobile-topline,
+.groupby-options-panel { display:contents; }
+@media (max-width:767px) {
+  .todo-shell-groupby {
+    display:block;
+    padding:5px;
+    overflow:visible;
+  }
+  .todo-shell-groupby .groupby-mobile-topline {
+    display:flex;
+    align-items:stretch;
+    gap:6px;
+    width:100%;
+  }
+  .todo-shell-groupby .groupby-mobile-toggle {
+    display:flex;
+    align-items:center;
+    flex:1 1 auto;
+    min-width:0;
+    min-height:40px;
+    gap:8px;
+    padding:6px 10px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
+    color:var(--text);
+    text-align:left;
+    font:inherit;
+    cursor:pointer;
+  }
+  .todo-shell-groupby .groupby-mobile-label {
+    flex:0 0 auto;
+    color:var(--sub);
+    font-size:var(--fs-xs);
+    font-weight:600;
+    letter-spacing:.04em;
+  }
+  .todo-shell-groupby .groupby-mobile-toggle strong {
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font-size:var(--fs-sm);
+  }
+  .todo-shell-groupby .groupby-mobile-chevron {
+    flex:0 0 auto;
+    margin-left:auto;
+    color:var(--sub);
+    font-size:18px;
+    transition:transform .15s;
+  }
+  .todo-shell-groupby.groupby-open .groupby-mobile-chevron { transform:rotate(180deg); }
+  .todo-shell-groupby .groupby-sel {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+    min-height:40px;
+    padding:6px 13px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
+    color:var(--text);
+    font-size:var(--fs-sm);
+    white-space:nowrap;
+  }
+  .todo-shell-groupby .groupby-options-panel {
+    display:none;
+    flex-wrap:wrap;
+    align-items:stretch;
+    gap:5px;
+    margin-top:6px;
+    padding-top:6px;
+    border-top:1px solid var(--border);
+  }
+  .todo-shell-groupby.groupby-open .groupby-options-panel { display:flex; }
+  .todo-shell-groupby .groupby-tabs-panel {
+    display:flex;
+    flex:1 0 100%;
+    flex-wrap:wrap;
+    gap:4px;
+  }
+  .todo-shell-groupby .groupby-tabs-panel .groupby-btn {
+    flex:1 1 calc(50% - 4px);
+    min-width:0;
+    min-height:36px;
+    padding:7px 9px;
+    font-size:var(--fs-sm);
+    text-align:center;
+  }
+  .todo-shell-groupby .groupby-options-panel .groupby-sort-wrap {
+    display:flex;
+    flex:1 1 calc(50% - 5px);
+    min-width:0;
+    min-height:38px;
+    box-sizing:border-box;
+    border:1px solid var(--border);
+    border-radius:var(--radius-sm);
+    background:var(--bg);
+  }
+  .todo-shell-groupby .groupby-options-panel .groupby-sort {
+    width:100%;
+    min-width:0;
+    min-height:36px;
+    padding:0 8px;
+    color:var(--text);
+    font-size:var(--fs-xs);
+  }
+}
