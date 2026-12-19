@@ -341,3 +341,31 @@
   }
 }
 
+
+
+/* Todo search action stays visible inside the search control on every screen. */
+.todo-shell-search button[data-search-submit] {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 38px;
+  width:38px;
+  min-width:38px;
+  height:38px;
+  padding:0;
+  font-size:22px;
+  line-height:1;
+}
+.todo-shell-filter-row:has(.todo-shell-active:empty) {
+  display:none;
+}
+@media (max-width:767px) {
+  .todo-shell-search button[data-search-submit] {
+    flex-basis:38px;
+    width:38px;
+    min-width:38px;
+    height:38px;
+    padding:0;
+    font-size:22px;
+  }
+}
