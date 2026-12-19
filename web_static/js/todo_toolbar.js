@@ -111,7 +111,8 @@
       : "";
 
     root.innerHTML = '<div class="todo-shell-toolbar">' +
-      '<button type="button" class="todo-mobile-add-toggle" data-todo-add-toggle aria-expanded="false">＋ Add task</button>' +
+      '<button type="button" class="todo-mobile-add-toggle" data-todo-add-toggle aria-expanded="false" aria-controls="todo-mobile-add-panel">＋ Add a task</button>' +
+      '<div class="todo-mobile-add-panel" id="todo-mobile-add-panel">' +
       '<form class="todo-shell-add" data-todo-add-form>' +
       '<label class="sr-only" for="todo-shell-add-input">Add a task</label>' +
       '<input id="todo-shell-add-input" type="text" data-todo-add-input ' +
@@ -182,6 +183,7 @@
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-update-view>Update view</button>' +
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-delete-view>Delete view</button>' +
        '<span class="todo-shell-view-message" data-todo-view-message role="status" aria-live="polite"></span></div>' +
+      '</div>' +
       '</div>' +
       '<div class="todo-shell-search-section">' +
       '<form class="todo-shell-search" data-todo-search-form role="search">' +
