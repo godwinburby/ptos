@@ -94,7 +94,7 @@ def _icon_path():
         base = sys._MEIPASS
     except AttributeError:
         base = os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(base, "icon.ico")
+    return os.path.join(base, "ptos-icon.ico")
 
 def _create_window(port):
     global _window
@@ -133,7 +133,7 @@ def _destroy_window():
 def _run_tray(port):
     try:
         import pystray
-        from PIL import Image, ImageDraw
+        from PIL import Image
     except ImportError:
         _log("pystray/PIL not available, running without tray icon")
         while True:
@@ -141,59 +141,14 @@ def _run_tray(port):
         return
 
     def _make_image():
-        # 64px tray icon matching the PTOS compass+monogram design
-        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(img)
-        K = 64 / 512
-        blue = (36, 86, 245)
-        red  = (240, 75, 55)
-        dark = (23, 68, 200)
-
-        def rx(x): return int(x * K)
-        def ry(y): return int(y * K)
-
-        # Outer ring
-        r = int(215 * K)
-        w = max(1, int(24 * K))
-        draw.ellipse([32 - r, 32 - r, 32 + r, 32 + r], outline=blue, width=w)
-
-        # Break cover
-        bx, by = rx(430), ry(82)
-        br = int(28 * K)
-        draw.ellipse([bx - br, by - br, bx + br, by + br], fill=(255, 255, 255, 255))
-
-        # Orbit node
-        nr = int(12 * K)
-        draw.ellipse([bx - nr, by - nr, bx + nr, by + nr], fill=blue)
-
-        # P stem
-        draw.rounded_rectangle([rx(188), ry(150), rx(188) + int(26*K), ry(150) + int(215*K)],
-                               radius=int(13*K), fill=dark)
-        # P top
-        draw.rounded_rectangle([rx(188), ry(150), rx(188) + int(145*K), ry(150) + int(26*K)],
-                               radius=int(13*K), fill=dark)
-        # P bowl as thick arc approximation
-        draw.arc([rx(333)-3, ry(163), rx(333)+3, ry(255)], 90, 180, fill=dark, width=int(6*K))
-        draw.arc([rx(333)-3, ry(189), rx(333)+3, ry(229)], 90, 180, fill=dark, width=int(6*K))
-        # fill the gap between arcs with a rect
-        draw.rectangle([rx(333)-3, ry(189), rx(333)+3, ry(229)], fill=dark)
-        # fill left side of bowl
-        draw.rectangle([rx(256), ry(163), rx(333), ry(255)], fill=dark)
-
-        # T stem
-        draw.rounded_rectangle([rx(240), ry(280), rx(240) + int(32*K), ry(280) + int(140*K)],
-                               radius=int(16*K), fill=dark)
-        # T crossbar
-        draw.rounded_rectangle([rx(165), ry(280), rx(165) + int(150*K), ry(280) + int(24*K)],
-                               radius=int(12*K), fill=dark)
-
-        # Compass arrow
-        draw.polygon([(rx(318), ry(165)), (rx(392), ry(126)), (rx(344), ry(205))], fill=red)
-
-        # Center pivot
-        pr = int(22 * K)
-        draw.ellipse([32 - pr, 32 - pr, 32 + pr, 32 + pr], fill=blue)
-        return img
+        # Tray icon: the 64px frame of ptos-icon.ico (same artwork as the app icon)
+        img = Image.open(_icon_path())
+        try:
+            img.size = (64, 64)   # select the 64x64 frame of the .ico
+            img.load()
+        except (ValueError, KeyError):
+            pass                   # fall back to the default (largest) frame
+        return img.convert("RGBA")
 
     def _open():
         if _has_webview():

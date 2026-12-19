@@ -21,6 +21,12 @@ Format: `[version or date] — description`
 - **Icon set** — Added `icon-192.png`, `icon-512.png`, `icon-512-maskable.png` and `apple-touch-icon.png`. The manifest lists the 192px and 512px icons again (the 192px entry had been dropped) plus a maskable 512px icon, so installed Android PWAs fill the launcher shape. The favicon uses the 192px icon and the iOS home-screen icon uses `apple-touch-icon.png`.
 - **Tests** — `tests/test_pwa_icons.py` checks the manifest, the files on disk and their sizes, that every icon link in `base.html` resolves to a real file, and the exact tile and background colours of the artwork.
 
+### Desktop app uses the new PTOS icon
+
+- **Desktop icon** — The Windows desktop app now uses `ptos-icon.ico` (the same four-tile artwork as the Android and web icons) for the window icon, the packaged exe icon and the system-tray icon. The tray icon is loaded from the `.ico` instead of being drawn in code, and `ptos.spec` no longer falls back to a missing icon silently.
+- **Old artwork removed** — The old `icon.ico` and the unused `web_static/compass.svg` are deleted, so the previous "P in a circle" logo is no longer in the repo.
+- **Tests** — `tests/test_desktop_icon.py` checks the `.ico` sizes and colours, that `desktop_app.py` and `ptos.spec` reference `ptos-icon.ico`, and that no file still refers to the old icon.
+
 ## 2026-12-18
 
 ### Datetime field input standardised

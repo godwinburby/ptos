@@ -11,7 +11,7 @@ a = Analysis(
         ("web_templates",    "web_templates"),
         ("web_static",       "web_static"),
         ("starters",         "starters"),
-        ("icon.ico",         "."),
+        ("ptos-icon.ico",         "."),
     ],
     hiddenimports=[
         "ptos",
@@ -58,5 +58,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon="icon.ico" if os.path.exists("icon.ico") else None,
+    icon="ptos-icon.ico",
 )
