@@ -124,8 +124,7 @@
       : "";
 
     root.innerHTML = '<div class="todo-shell-toolbar">' +
-      '<button type="button" class="todo-mobile-add-toggle" data-todo-add-toggle aria-expanded="false" aria-controls="todo-mobile-add-panel">＋ Add a task</button>' +
-      '<div class="todo-mobile-add-panel" id="todo-mobile-add-panel">' +
+      '<div class="todo-mobile-add-panel">' +
       '<form class="todo-shell-add" data-todo-add-form>' +
       '<label class="sr-only" for="todo-shell-add-input">Add a task</label>' +
       '<input id="todo-shell-add-input" type="text" data-todo-add-input ' +
@@ -393,35 +392,7 @@
       syncChrome();
       onChange(params);
     });
-    var toolbar = root.querySelector(".todo-shell-toolbar");
-    var addToggle = root.querySelector("[data-todo-add-toggle]");
     var addInput = root.querySelector("[data-todo-add-input]");
-    function setAddOpen(open, focusInput) {
-      if (!toolbar || !addToggle) return;
-      toolbar.classList.toggle("todo-add-open", !!open);
-      addToggle.setAttribute("aria-expanded", open ? "true" : "false");
-      if (focusInput && open && addInput) addInput.focus();
-    }
-    var addPanel = root.querySelector("#todo-mobile-add-panel");
-    if (addToggle) on(addToggle, "click", function () {
-      setAddOpen(!toolbar.classList.contains("todo-add-open"), true);
-    });
-    if (addPanel) {
-      // Close only when focus leaves the entire Add Task panel, not when it
-      // moves between the input, Quick pick, Saved views, or their controls.
-      on(addPanel, "focusout", function (event) {
-        if (!toolbar.classList.contains("todo-add-open")) return;
-        if (event.relatedTarget && addPanel.contains(event.relatedTarget)) return;
-        setAddOpen(false, false);
-      });
-      on(addPanel, "keydown", function (event) {
-        if (event.key === "Escape" && toolbar.classList.contains("todo-add-open")) {
-          event.preventDefault();
-          setAddOpen(false, false);
-          if (addToggle) addToggle.focus();
-        }
-      });
-    }
     on(root.querySelector("[data-todo-add-form]"), "submit", function (event) {
       event.preventDefault();
       var input = root.querySelector("[data-todo-add-input]");
@@ -445,11 +416,9 @@
         if (!result || !result.ok) {
           message.textContent = (result && result.error) || "Could not add task";
           message.hidden = false;
-          setAddOpen(true, false);
           return;
         }
         input.value = "";
-        setAddOpen(false, false);
         root.querySelectorAll("[data-qp-chips] .add-chip.selected").forEach(function (chip) {
           chip.classList.remove("selected");
         });
@@ -457,7 +426,6 @@
       }).catch(function () {
         message.textContent = "Could not add task. Check your connection and try again.";
         message.hidden = false;
-        setAddOpen(true, false);
       }).then(function () { button.disabled = false; });
     });
     on(root.querySelector("[data-todo-form-add]"), "click", function () {
@@ -609,12 +577,7 @@
     function qpIsOpen() {
       return !!qpToggle && qpToggle.getAttribute("aria-expanded") === "true";
     }
-    function focusStaysInQuickPick(node) {
-      if (!node) return false;
-      if (addForm && (addForm === node || addForm.contains(node))) return true;
-      if (qpToggle && qpToggle.contains(node)) return true;
-      return !!(qpChips && qpChips.contains(node));
-    }
+
     if (qpToggle) {
       on(qpToggle, "click", function () { setQpOpen(!qpIsOpen()); });
       on(qpToggle, "keydown", function (event) {
@@ -622,20 +585,6 @@
           event.preventDefault();
           setQpOpen(!qpIsOpen());
         }
-      });
-    }
-    var qpBlurTimer = null;
-    if (addInput) {
-      on(addInput, "focus", function () {
-        if (qpBlurTimer) { clearTimeout(qpBlurTimer); qpBlurTimer = null; }
-        setQpOpen(true);
-      });
-      on(addInput, "blur", function () {
-        qpBlurTimer = setTimeout(function () {
-          qpBlurTimer = null;
-          if (focusStaysInQuickPick(document.activeElement)) return;
-          setQpOpen(false);
-        }, 200);
       });
     }
     if (qpChips) {
