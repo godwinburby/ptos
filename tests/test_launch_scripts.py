@@ -13,6 +13,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "run_ptos_android.sh")
 LINUX = os.path.join(ROOT, "run_ptos_linux.sh")
+CHANGELOG_CHECKER = os.path.join(ROOT, "scripts", "check_changelog.sh")
 BAT = os.path.join(ROOT, "run_ptos.bat")
 
 requires_bash = pytest.mark.skipif(shutil.which("bash") is None,
@@ -20,8 +21,41 @@ requires_bash = pytest.mark.skipif(shutil.which("bash") is None,
 
 
 def _read(path):
-    with open(path, encoding="utf-8") as f:
-        return f.read()
+    """Read a text file, trying UTF-8 first and falling back to UTF-16."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except UnicodeDecodeError:
+        with open(path, encoding="utf-16") as f:
+            return f.read()
+
+
+def test__read_handles_utf8_and_utf16():
+    """Verify _read can read both UTF-8 and UTF-16 encoded files."""
+    import tempfile
+    import os
+
+    # Test UTF-8 file
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8") as f:
+        f.write("UTF-8 content\n")
+        utf8_path = f.name
+
+    try:
+        text = _read(utf8_path)
+        assert "UTF-8 content" in text
+    finally:
+        os.unlink(utf8_path)
+
+    # Test UTF-16 file
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-16") as f:
+        f.write("UTF-16 content\n")
+        utf16_path = f.name
+
+    try:
+        text = _read(utf16_path)
+        assert "UTF-16 content" in text
+    finally:
+        os.unlink(utf16_path)
 
 
 def _extract_function(text, name):
@@ -40,8 +74,16 @@ class TestScriptSyntax:
     @requires_bash
     @pytest.mark.parametrize("script", [ANDROID, LINUX])
     def test_bash_n(self, script):
-        result = subprocess.run(["bash", "-n", script], capture_output=True, text=True)
-        assert result.returncode == 0, result.stderr
+        result = subprocess.run(
+            ["bash", "-n"], input=_read(script).encode("utf-8"), capture_output=True)
+        assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+
+    @requires_bash
+    def test_changelog_checker_syntax(self):
+        result = subprocess.run(
+            ["bash", "-n"], input=_read(CHANGELOG_CHECKER).encode("utf-8"),
+            capture_output=True)
+        assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
 class TestAndroidLauncher:

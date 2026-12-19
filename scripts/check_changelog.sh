@@ -13,7 +13,7 @@ HEAD="${2:-}"
 if [[ -z "$BASE" || -z "$HEAD" ]]; then
     echo "Usage: $0 <base> <head>" >&2
     exit 1
-done
+fi
 
 # Escape hatch: any commit message in the range contains [no-changelog]
 if git log --format=%s "$BASE..$HEAD" | grep -q '\[no-changelog\]'; then
@@ -24,14 +24,15 @@ fi
 # Product-file patterns (must match scripts/pre-commit line 13)
 PATTERN='^(ptos[^/]*\.py|desktop_app\.py|web_templates/.+|web_static/.+|starters/.+|schema\.toml|config\.toml)$'
 
-CHANGED=$(git diff --name-only "$BASE..$HEAD" | grep -E "$PATTERN" || true)
+ALL_CHANGED=$(git diff --name-only "$BASE..$HEAD")
+CHANGED=$(printf '%s\n' "$ALL_CHANGED" | grep -E "$PATTERN" || true)
 
 if [[ -z "$CHANGED" ]]; then
     echo "No product-file changes in $BASE..$HEAD — CHANGELOG check passed."
     exit 0
 fi
 
-if echo "$CHANGED" | grep -q '^CHANGELOG\.md$'; then
+if printf '%s\n' "$ALL_CHANGED" | grep -qx 'CHANGELOG.md'; then
     echo "CHANGELOG.md is present among product-file changes — check passed."
     exit 0
 fi

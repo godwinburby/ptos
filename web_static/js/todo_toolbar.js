@@ -39,6 +39,19 @@
     return { A: "Critical", B: "Important", C: "Moderate", D: "Low" };
   }
 
+  function hasActiveFilters(filters, hideRoutines) {
+    return Object.keys(filters || {}).some(function (key) {
+      if (key === "attrs") return false;
+      // "-routine" is the internal representation of the Hide routines
+      // preference, not a user-selected filter.
+      if (key === "project" && hideRoutines &&
+          String(filters.project || "").toLowerCase() === "-routine") return false;
+      return !!filters[key];
+    }) || Object.keys((filters && filters.attrs) || {}).some(function (key) {
+      return attrValues(filters.attrs[key]).length > 0;
+    });
+  }
+
   function currentChips(filters, hideRoutines) {
     var labels = {
       project: "Project", context: "Context", priority: "Priority",
@@ -62,11 +75,6 @@
           '<span class="sr-only">Clear ' + esc(key) + ' filter</span></button>';
       });
     });
-    if (hideRoutines) {
-      chips += '<button type="button" class="todo-shell-chip" data-todo-show-routines>' +
-        '<span>Routines hidden</span><b aria-hidden="true">×</b>' +
-        '<span class="sr-only">Show routines</span></button>';
-    }
     return chips;
   }
 
@@ -75,6 +83,9 @@
     var filters = Object.assign({
       project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: ""
     }, state.filters || {});
+    // Remember the user's broad Hide routines preference while an explicit +routine
+    // project filter temporarily overrides it.
+    var restoreHideRoutinesAfterProjectClear = false;
     var attrOptions = normalizeAttrs(state.attrs);
     filters.attrs = normalizeAttrs((state.filters && state.filters.attrs) || {});
     if (filters.area && !filters.attrs.area) {
@@ -113,6 +124,8 @@
       : "";
 
     root.innerHTML = '<div class="todo-shell-toolbar">' +
+      '<button type="button" class="todo-mobile-add-toggle" data-todo-add-toggle aria-expanded="false" aria-controls="todo-mobile-add-panel">＋ Add a task</button>' +
+      '<div class="todo-mobile-add-panel" id="todo-mobile-add-panel">' +
       '<form class="todo-shell-add" data-todo-add-form>' +
       '<label class="sr-only" for="todo-shell-add-input">Add a task</label>' +
       '<input id="todo-shell-add-input" type="text" data-todo-add-input ' +
@@ -121,6 +134,7 @@
       '<button type="button" class="btn btn-ghost todo-shell-add-form" data-todo-form-add ' +
       'title="Form add (n)" aria-label="Open task form">+</button></form>' +
       '<div class="todo-shell-add-error" data-todo-add-error role="alert" hidden></div>' +
+      '<div class="todo-shell-section-toggles">' +
       '<div class="chip-toggle-bar" data-qp-toggle role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;font-size:12px;color:var(--sub);user-select:none;margin-top:6px;">' +
       '<span class="chip-toggle-arrow" style="display:inline-block;transition:transform .15s;">&#9654;</span> Quick pick</div>' +
       '<div class="add-chips" id="add-chips" data-qp-chips style="display:none;gap:6px;margin-top:6px;">' +
@@ -170,7 +184,7 @@
       '<button class="add-chip" data-token="rec:1y " data-qp-group="rec">yearly</button>' +
       '</div></div>' +
       '</div>' +
-       '<div class="chip-toggle-bar" data-saved-toggle role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;font-size:12px;color:var(--sub);user-select:none;margin-top:6px;">' +
+      '<div class="chip-toggle-bar" data-saved-toggle role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;font-size:12px;color:var(--sub);user-select:none;margin-top:6px;">' +
        '<span class="chip-toggle-arrow" style="display:inline-block;transition:transform .15s;">&#9654;</span> Saved views' +
        '<span data-todo-saved-name>' + (activeViewLabel ? ' &middot; ' + esc(activeViewLabel) : "") + '</span></div>' +
        '<div class="todo-shell-saved-panel" data-saved-panel style="display:none;gap:6px;margin-top:6px;">' +
@@ -182,29 +196,39 @@
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-update-view>Update view</button>' +
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-delete-view>Delete view</button>' +
        '<span class="todo-shell-view-message" data-todo-view-message role="status" aria-live="polite"></span></div>' +
+      '</div>' +
+      '</div>' +
+      '<div class="todo-shell-search-section">' +
       '<form class="todo-shell-search" data-todo-search-form role="search">' +
       '<label class="sr-only" for="todo-shell-search-input">Search tasks</label>' +
       '<input id="todo-shell-search-input" type="search" data-todo-search value="' +
       esc(filters.search) + '" placeholder="Search tasks; use +Project @context pri:A due:today * for wildcard">' +
-      '<button type="submit" class="btn btn-primary btn-sm">Search</button></form>' +
+      '<button type="submit" class="btn btn-primary btn-sm" data-search-submit aria-label="Search tasks" title="Search tasks"><span aria-hidden="true">⌕</span></button></form>' +
+      '</div>' +
+        '<div class="todo-shell-filter-row">' +
         '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
          currentChips(filters, state.hide_routines) +
-        ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
-          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }) ||
-          state.hide_routines)
+        (hasActiveFilters(filters, state.hide_routines)
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "") +
-
-       '<label class="todo-shell-routines" style="margin-left:auto;"><input type="checkbox" data-todo-hide-routines' +
-       (state.hide_routines ? " checked" : "") + '> Hide routines</label>' +
-       '</div>' +
-      '<div class="groupby-bar todo-shell-groupby" role="tablist" aria-label="Group tasks">' +
+        '</div>' +
+         '</div>' +
+      '<div class="groupby-bar todo-shell-groupby">' +
+      '<div class="groupby-mobile-topline">' +
+      '<button type="button" class="groupby-mobile-toggle" data-groupby-toggle aria-expanded="false" aria-controls="todo-groupby-options">' +
+      '<span class="groupby-mobile-label">GROUP BY</span><strong data-groupby-current>' +
+      (GROUP_TABS.filter(function (entry) { return entry[0] === (state.groupby || "timeline"); })[0] || GROUP_TABS[0])[1] +
+      '</strong><span class="groupby-mobile-chevron" aria-hidden="true">▾</span></button>' +
+      '<button type="button" class="groupby-sel" onclick="toggleSelectMode()" title="Select multiple tasks">☐ Select</button>' +
+      '</div>' +
+      '<div class="groupby-options-panel" id="todo-groupby-options">' +
+      '<div class="groupby-tabs-panel" role="tablist" aria-label="Group tasks">' +
       GROUP_TABS.map(function (entry) {
         var active = (state.groupby || "timeline") === entry[0];
         return '<button type="button" class="groupby-btn' + (active ? " active" : "") +
           '" role="tab" aria-controls="page-widget" aria-selected="' +
           (active ? "true" : "false") + '" tabindex="' + (active ? "0" : "-1") +
           '" data-todo-groupby="' + entry[0] + '">' + entry[1] + '</button>';
-      }).join("") +
+      }).join("") + '</div>' +
       '<label class="groupby-sort-wrap"><span class="sr-only">Sort sections</span>' +
       '<select class="groupby-sort" data-todo-filter="sort" aria-label="Sort sections">' +
       sortChoices.map(function (entry) {
@@ -220,7 +244,6 @@
             return option(value, value, selected);
           }).join("") + '</select></label>';
       }).join("") +
-      '<button type="button" class="groupby-sel" onclick="toggleSelectMode()" title="Select multiple tasks">☐ Select</button>' +
       '</div>' +
       '</div>';
 
@@ -255,16 +278,26 @@
         onChange(changes);
       });
     });
+    var groupbyToggle = root.querySelector("[data-groupby-toggle]");
+    var groupbyBar = root.querySelector(".todo-shell-groupby");
+    var groupbyOptions = root.querySelector("#todo-groupby-options");
+    function setGroupbyOpen(open) {
+      if (!groupbyToggle || !groupbyBar) return;
+      groupbyBar.classList.toggle("groupby-open", !!open);
+      groupbyToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    if (groupbyToggle) on(groupbyToggle, "click", function () {
+      setGroupbyOpen(groupbyToggle.getAttribute("aria-expanded") !== "true");
+    });
     root.querySelectorAll("[data-todo-groupby]").forEach(function (node) {
       on(node, "click", function () {
         state.groupby = node.getAttribute("data-todo-groupby");
+        setGroupbyOpen(false);
         syncChrome();
         onChange({ groupby: state.groupby });
       });
     });
-    var groupbyBar = root.querySelector("[data-todo-groupby]");
-    if (groupbyBar) groupbyBar = groupbyBar.closest(".todo-shell-groupby");
-    if (groupbyBar) {
+    if (groupbyOptions) {
       on(groupbyBar, "keydown", function (event) {
         var tabs = Array.prototype.slice.call(
           groupbyBar.querySelectorAll("[data-todo-groupby]"));
@@ -317,6 +350,7 @@
          try { window.localStorage.setItem("ptos.todo.savedOpen", savedIsOpen() ? "1" : "0"); } catch (e) {}
        });
      }
+    var searchInput = root.querySelector("[data-todo-search]");
     on(root.querySelector("[data-todo-search-form]"), "submit", function (event) {
       event.preventDefault();
       var raw = root.querySelector("[data-todo-search]").value.trim();
@@ -336,7 +370,15 @@
       params.search = search;
       // Clear filter tokens from the search input — only the search term remains
       root.querySelector("[data-todo-search]").value = search;
-      if (params.project !== undefined) filters.project = params.project;
+      if (params.project !== undefined) {
+        filters.project = params.project;
+        // An explicit +routine inclusion overrides the broad Hide routines exclusion.
+        if (state.hide_routines && String(params.project).toLowerCase() === "routine") {
+          restoreHideRoutinesAfterProjectClear = true;
+          state.hide_routines = false;
+          params.hide_routines = false;
+        }
+      }
       if (params.context !== undefined) filters.context = params.context;
       if (params.priority !== undefined) filters.priority = params.priority;
       if (params.due !== undefined) filters.due = params.due;
@@ -351,6 +393,35 @@
       syncChrome();
       onChange(params);
     });
+    var toolbar = root.querySelector(".todo-shell-toolbar");
+    var addToggle = root.querySelector("[data-todo-add-toggle]");
+    var addInput = root.querySelector("[data-todo-add-input]");
+    function setAddOpen(open, focusInput) {
+      if (!toolbar || !addToggle) return;
+      toolbar.classList.toggle("todo-add-open", !!open);
+      addToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (focusInput && open && addInput) addInput.focus();
+    }
+    var addPanel = root.querySelector("#todo-mobile-add-panel");
+    if (addToggle) on(addToggle, "click", function () {
+      setAddOpen(!toolbar.classList.contains("todo-add-open"), true);
+    });
+    if (addPanel) {
+      // Close only when focus leaves the entire Add Task panel, not when it
+      // moves between the input, Quick pick, Saved views, or their controls.
+      on(addPanel, "focusout", function (event) {
+        if (!toolbar.classList.contains("todo-add-open")) return;
+        if (event.relatedTarget && addPanel.contains(event.relatedTarget)) return;
+        setAddOpen(false, false);
+      });
+      on(addPanel, "keydown", function (event) {
+        if (event.key === "Escape" && toolbar.classList.contains("todo-add-open")) {
+          event.preventDefault();
+          setAddOpen(false, false);
+          if (addToggle) addToggle.focus();
+        }
+      });
+    }
     on(root.querySelector("[data-todo-add-form]"), "submit", function (event) {
       event.preventDefault();
       var input = root.querySelector("[data-todo-add-input]");
@@ -374,9 +445,11 @@
         if (!result || !result.ok) {
           message.textContent = (result && result.error) || "Could not add task";
           message.hidden = false;
+          setAddOpen(true, false);
           return;
         }
         input.value = "";
+        setAddOpen(false, false);
         root.querySelectorAll("[data-qp-chips] .add-chip.selected").forEach(function (chip) {
           chip.classList.remove("selected");
         });
@@ -384,6 +457,7 @@
       }).catch(function () {
         message.textContent = "Could not add task. Check your connection and try again.";
         message.hidden = false;
+        setAddOpen(true, false);
       }).then(function () { button.disabled = false; });
     });
     on(root.querySelector("[data-todo-form-add]"), "click", function () {
@@ -621,19 +695,12 @@
       });
     }
 
-    var hrNode = root.querySelector("[data-todo-hide-routines]");
-    if (hrNode) on(hrNode, "change", function (event) {
-      state.hide_routines = !!event.target.checked;
-      if (state.hide_routines) filters.project = "-routine";
-      else if (filters.project === "-routine") filters.project = "";
-      syncChrome();
-      onChange({ project: filters.project, hide_routines: state.hide_routines });
-    });
-    on(root.querySelector("[data-todo-active]"), "click", function (event) {
+     on(root.querySelector("[data-todo-active]"), "click", function (event) {
       var remove = event.target.closest && event.target.closest("[data-todo-remove]");
       if (remove) {
         var key = remove.getAttribute("data-todo-remove");
         var wasExclusion = String(filters[key] || "").charAt(0) === "-";
+        var wasExplicitRoutine = key === "project" && String(filters.project || "").toLowerCase() === "routine";
         var changes = {}; changes[key] = ""; filters[key] = "";
         if (key === "area") {
           var areaAttrs = Object.assign({}, filters.attrs);
@@ -642,7 +709,12 @@
           changes.attrs = areaAttrs;
         }
         if (key === "project" && wasExclusion) {
-          changes.hide_routines = false; state.hide_routines = false;
+          restoreHideRoutinesAfterProjectClear = false;
+        } else if (wasExplicitRoutine && restoreHideRoutinesAfterProjectClear) {
+          state.hide_routines = true;
+          filters.project = "-routine";
+          changes.project = "-routine";
+           restoreHideRoutinesAfterProjectClear = false;
         }
         syncChrome();
         onChange(changes);
@@ -674,20 +746,25 @@
           if (key !== "attrs") filters[key] = "";
         });
         filters.attrs = {};
-        state.hide_routines = false;
+        if (restoreHideRoutinesAfterProjectClear) state.hide_routines = true;
+        restoreHideRoutinesAfterProjectClear = false;
+        filters.project = state.hide_routines ? "-routine" : "";
         syncChrome();
-        onChange({ project: "", context: "", priority: "", due: "", search: "",
-          linked_to: "", area: "", attrs: {}, hide_routines: false });
+        onChange({ project: filters.project, context: "", priority: "", due: "", search: "",
+          linked_to: "", area: "", attrs: {}, hide_routines: state.hide_routines });
       }
     });
 
     function syncChrome() {
       var active = root.querySelector("[data-todo-active]");
       active.innerHTML = currentChips(filters, state.hide_routines) +
-        ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
-          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }) ||
-          state.hide_routines)
+        (hasActiveFilters(filters, state.hide_routines)
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "");
+      var groupLabel = root.querySelector("[data-groupby-current]");
+      if (groupLabel) {
+        var selectedGroup = GROUP_TABS.filter(function (entry) { return entry[0] === (state.groupby || "timeline"); })[0];
+        groupLabel.textContent = selectedGroup ? selectedGroup[1] : "Timeline";
+      }
       root.querySelectorAll("[data-todo-filter]").forEach(function (node) {
         var key = node.getAttribute("data-todo-filter");
         var value = key === "sort" ? (state.sort || "default") : (filters[key] || "");
@@ -709,9 +786,7 @@
       if (searchInput && searchInput !== document.activeElement) {
         searchInput.value = filters.search || "";
       }
-      var hr = root.querySelector("[data-todo-hide-routines]");
-      if (hr) hr.checked = !!state.hide_routines;
-    }
+     }
     return { destroy: function () {
       listeners.forEach(function (entry) {
         entry[0].removeEventListener(entry[1], entry[2]);

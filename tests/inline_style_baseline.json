@@ -363,7 +363,7 @@
     "hex": 3,
     "radius": 0,
     "shadow": 0,
-    "fontsize": 2
+    "fontsize": 1
   },
   "web_templates/project_delete.html": {
     "hex": 0,

@@ -86,7 +86,7 @@
   &:hover {
     background: var(--accent-d);
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(79, 107, 237, 0.3);
+    box-shadow: var(--shadow-md);
   }
   &:active {
     background: var(--accent-d);
@@ -163,4 +163,604 @@
   .todo-shell-toolbar { overflow:hidden; }
   .todo-shell-add input,.todo-shell-search input { font-size: var(--fs-md); }
   .todo-shell-add button[type="submit"],.todo-shell-search button { padding:0 11px; }
+}
+
+/* ── Todo mobile ergonomics ─────────────────────────────────────────────── */
+@media (max-width:767px) {
+  .page-shell-toolbar {
+    padding:10px;
+    margin-bottom:10px;
+  }
+  .todo-shell-toolbar {
+    gap:8px;
+  }
+  .todo-shell-add {
+    gap:6px;
+    min-height:54px;
+    padding:6px;
+  }
+  .todo-shell-add input {
+    min-width:0;
+    font-size:var(--fs-md);
+  }
+  .todo-shell-add button[type="submit"] {
+    height:36px;
+    padding:0 10px;
+  }
+  .todo-shell-add .todo-shell-add-form {
+    width:40px;
+    min-width:40px;
+    height:40px;
+  }
+  .todo-shell-search {
+    min-height:52px;
+    gap:6px;
+  }
+  .todo-shell-search input {
+    min-width:0;
+    padding:0 8px;
+    font-size:var(--fs-md);
+  }
+  .todo-shell-search button {
+    height:36px;
+    padding:0 10px;
+  }
+  /* Keep a long Quick pick catalogue usable above the on-screen keyboard.
+     Scroll the chip catalogue itself instead of letting it dominate the page. */
+  .add-chips {
+    grid-template-columns:minmax(0,1fr);
+    align-content:start;
+    max-height:min(42dvh,360px);
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    padding:2px 3px 8px;
+  }
+  .add-chips > *,
+  .add-chips .chip-group-card {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+  .add-chips .chip-row {
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+  }
+  .add-chips .add-chip {
+    min-height:40px;
+    max-width:100%;
+    box-sizing:border-box;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .todo-shell-active {
+    align-items:center;
+  }
+  .todo-shell-routines {
+    margin-left:auto;
+    min-height:36px;
+  }
+  .todo-shell-groupby {
+    gap:3px;
+    padding:4px;
+    scroll-snap-type:x proximity;
+  }
+  .todo-shell-groupby .groupby-btn {
+    flex:0 0 auto;
+    min-width:max-content;
+    padding:9px 12px;
+    scroll-snap-align:start;
+  }
+}
+
+
+/* Compact Todo section controls on mobile; desktop toolbar stays unchanged. */
+@media (max-width:767px) {
+  .todo-shell-section-toggles {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:6px;
+    align-items:start;
+    min-width:0;
+  }
+  .todo-shell-section-toggles > [data-qp-toggle],
+  .todo-shell-section-toggles > [data-saved-toggle] {
+    display:flex;
+    align-items:center;
+    min-width:0;
+    min-height:38px;
+    box-sizing:border-box;
+    margin:0 !important;
+    padding:7px 8px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
+    font-size:var(--fs-sm) !important;
+  }
+  .todo-shell-section-toggles > [data-qp-toggle] { grid-column:1; grid-row:1; }
+  .todo-shell-section-toggles > [data-saved-toggle] { grid-column:2; grid-row:1; }
+  .todo-shell-section-toggles > [data-qp-chips] {
+    grid-column:1 / -1;
+    grid-row:2;
+    min-width:0;
+    margin-top:0 !important;
+  }
+  .todo-shell-section-toggles > [data-saved-panel] {
+    grid-column:1 / -1;
+    grid-row:3;
+    flex-wrap:wrap;
+    align-items:center;
+    min-width:0;
+    margin-top:0 !important;
+  }
+  .todo-shell-section-toggles .chip-toggle-arrow {
+    flex:0 0 auto;
+    margin-right:6px;
+    transition:transform .15s;
+  }
+  .todo-shell-section-toggles > [data-saved-toggle] [data-todo-saved-name] {
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .todo-shell-search-section { display:grid; gap:6px; min-width:0; }
+  .todo-shell-search-section .todo-shell-search { margin:0; }
+  .todo-shell-search button[hidden] { display:none !important; }
+  .add-chips {
+    max-height:min(52dvh,420px);
+    padding-bottom:18px;
+    scrollbar-width:thin;
+  }
+}
+/* Keep the routines preference control outside the replaceable filter-chip list. */
+.todo-shell-filter-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-width:0;
+}
+.todo-shell-filter-row .todo-shell-active {
+  flex:1 1 auto;
+  min-width:0;
+}
+.todo-shell-filter-row .todo-shell-routines {
+  flex:0 0 auto;
+  margin-left:0 !important;
+  white-space:nowrap;
+}
+@media (max-width:767px) {
+  .todo-shell-filter-row {
+    flex-wrap:nowrap;
+    gap:6px;
+  }
+  .todo-shell-filter-row .todo-shell-routines {
+    font-size:var(--fs-xs);
+  }
+}
+
+
+
+/* Todo search action stays visible inside the search control on every screen. */
+.todo-shell-search button[data-search-submit] {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 38px;
+  width:38px;
+  min-width:38px;
+  height:38px;
+  padding:0;
+  font-size:var(--fs-2xl);
+  line-height:1;
+}
+.todo-shell-filter-row:has(.todo-shell-active:empty) {
+  display:none;
+}
+@media (max-width:767px) {
+  .todo-shell-search button[data-search-submit] {
+    flex-basis:38px;
+    width:38px;
+    min-width:38px;
+    height:38px;
+    padding:0;
+    font-size:var(--fs-2xl);
+  }
+}
+
+
+/* Compact mobile grouping selector; desktop retains the full tab bar. */
+.groupby-mobile-toggle {
+  display:none;
+}
+.groupby-tabs-panel {
+  display:flex;
+  flex:1 1 auto;
+  min-width:0;
+  gap:4px;
+}
+@media (max-width:767px) {
+  .todo-shell-groupby {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:4px;
+    padding:5px;
+    overflow:visible;
+  }
+  .todo-shell-groupby .groupby-mobile-toggle {
+    display:flex;
+    align-items:center;
+    gap:9px;
+    width:100%;
+    min-height:36px;
+    padding:5px 8px;
+    border:0;
+    border-radius:var(--radius-sm);
+    background:transparent;
+    color:var(--text);
+    text-align:left;
+    font:inherit;
+    cursor:pointer;
+  }
+  .groupby-mobile-label {
+    color:var(--sub);
+    font-size:var(--fs-xs);
+    font-weight:600;
+    letter-spacing:.04em;
+  }
+  .groupby-mobile-toggle strong {
+    font-size:var(--fs-sm);
+    font-weight:700;
+  }
+  .groupby-mobile-chevron {
+    margin-left:auto;
+    color:var(--sub);
+    font-size:var(--fs-lg);
+    transition:transform .15s;
+  }
+  .todo-shell-groupby.groupby-open .groupby-mobile-chevron {
+    transform:rotate(180deg);
+  }
+  .todo-shell-groupby .groupby-tabs-panel {
+    display:none;
+    flex:1 0 100%;
+    flex-wrap:wrap;
+    gap:4px;
+    padding:4px 2px 2px;
+    border-top:1px solid var(--border);
+  }
+  .todo-shell-groupby.groupby-open .groupby-tabs-panel {
+    display:flex;
+  }
+  .todo-shell-groupby .groupby-tabs-panel .groupby-btn {
+    flex:1 1 calc(50% - 4px);
+    min-width:0;
+    min-height:34px;
+    padding:7px 9px;
+    font-size:var(--fs-sm);
+    text-align:center;
+  }
+  .todo-shell-groupby .groupby-sort-wrap,
+  .todo-shell-groupby .groupby-sel {
+    min-height:32px;
+    flex:1 1 auto;
+    border-left:0;
+    border-top:1px solid var(--border);
+  }
+  .todo-shell-groupby .groupby-sort {
+    min-height:32px;
+    font-size:var(--fs-xs);
+  }
+  .todo-shell-groupby .groupby-sel {
+    padding:4px 8px;
+    font-size:var(--fs-xs);
+  }
+}
+
+
+/* Mobile grouping: keep Group by and multi-select visible; tuck secondary
+   grouping and filter controls into the expandable panel. Desktop is unchanged. */
+.groupby-mobile-topline,
+.groupby-options-panel { display:contents; }
+@media (max-width:767px) {
+  .todo-shell-groupby {
+    display:block;
+    padding:5px;
+    overflow:visible;
+  }
+  .todo-shell-groupby .groupby-mobile-topline {
+    display:flex;
+    align-items:stretch;
+    gap:6px;
+    width:100%;
+  }
+  .todo-shell-groupby .groupby-mobile-toggle {
+    display:flex;
+    align-items:center;
+    flex:1 1 auto;
+    min-width:0;
+    min-height:40px;
+    gap:8px;
+    padding:6px 10px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
+    color:var(--text);
+    text-align:left;
+    font:inherit;
+    cursor:pointer;
+  }
+  .todo-shell-groupby .groupby-mobile-label {
+    flex:0 0 auto;
+    color:var(--sub);
+    font-size:var(--fs-xs);
+    font-weight:600;
+    letter-spacing:.04em;
+  }
+  .todo-shell-groupby .groupby-mobile-toggle strong {
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font-size:var(--fs-sm);
+  }
+  .todo-shell-groupby .groupby-mobile-chevron {
+    flex:0 0 auto;
+    margin-left:auto;
+    color:var(--sub);
+    font-size:var(--fs-lg);
+    transition:transform .15s;
+  }
+  .todo-shell-groupby.groupby-open .groupby-mobile-chevron { transform:rotate(180deg); }
+  .todo-shell-groupby .groupby-sel {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+    min-height:40px;
+    padding:6px 13px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
+    color:var(--text);
+    font-size:var(--fs-sm);
+    white-space:nowrap;
+  }
+  .todo-shell-groupby .groupby-options-panel {
+    display:none;
+    flex-wrap:wrap;
+    align-items:stretch;
+    gap:5px;
+    margin-top:6px;
+    padding-top:6px;
+    border-top:1px solid var(--border);
+  }
+  .todo-shell-groupby.groupby-open .groupby-options-panel { display:flex; }
+  .todo-shell-groupby .groupby-tabs-panel {
+    display:flex;
+    flex:1 0 100%;
+    flex-wrap:wrap;
+    gap:4px;
+  }
+  .todo-shell-groupby .groupby-tabs-panel .groupby-btn {
+    flex:1 1 calc(50% - 4px);
+    min-width:0;
+    min-height:36px;
+    padding:7px 9px;
+    font-size:var(--fs-sm);
+    text-align:center;
+  }
+  .todo-shell-groupby .groupby-options-panel .groupby-sort-wrap {
+    display:flex;
+    flex:1 1 calc(50% - 5px);
+    min-width:0;
+    min-height:38px;
+    box-sizing:border-box;
+    border:1px solid var(--border);
+    border-radius:var(--radius-sm);
+    background:var(--bg);
+  }
+  .todo-shell-groupby .groupby-options-panel .groupby-sort {
+    width:100%;
+    min-width:0;
+    min-height:36px;
+    padding:0 8px;
+    color:var(--text);
+    font-size:var(--fs-xs);
+  }
+}
+
+
+/* Keep Todo format help beside the page title instead of using a full row. */
+.page-shell-header { display:flex; align-items:center; gap:8px; }
+.page-shell-header h1 { margin-right:auto; }
+.todo-help-inline {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 26px;
+  width:26px;
+  height:26px;
+  padding:0;
+  border:1px solid var(--border);
+  border-radius:50%;
+  background:var(--bg);
+  color:var(--sub);
+  font:inherit;
+  font-size:var(--fs-sm);
+  font-weight:700;
+  line-height:1;
+  cursor:pointer;
+}
+.todo-help-inline:hover,
+.todo-help-inline[aria-expanded="true"] {
+  border-color:var(--accent);
+  color:var(--accent);
+}
+
+
+/* Mobile task-first mode: keep task entry available but collapsed until requested. */
+.todo-mobile-add-toggle { display:none; }
+@media (max-width:767px) {
+  .todo-shell-toolbar {
+    gap:5px;
+  }
+  .todo-mobile-add-toggle {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    align-self:stretch;
+    min-height:34px;
+    padding:5px 12px;
+    border:1px dashed var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
+    color:var(--accent);
+    font:inherit;
+    font-size:var(--fs-sm);
+    font-weight:600;
+    cursor:pointer;
+  }
+  .todo-shell-toolbar:not(.todo-add-open) > .todo-shell-add {
+    display:none;
+  }
+  .todo-shell-toolbar.todo-add-open > .todo-mobile-add-toggle {
+    display:none;
+  }
+  .todo-shell-toolbar.todo-add-open > .todo-shell-add {
+    display:flex;
+  }
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-qp-toggle],
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-saved-toggle] {
+    min-height:32px;
+    padding:5px 8px;
+  }
+  .todo-shell-toolbar .todo-shell-search {
+    min-height:40px;
+    padding:4px 7px;
+  }
+  .todo-shell-toolbar .todo-shell-search input {
+    height:32px;
+  }
+  .todo-shell-toolbar .todo-shell-search button[data-search-submit] {
+    height:32px;
+    width:34px;
+    min-width:34px;
+    flex-basis:34px;
+  }
+  .todo-shell-toolbar .todo-shell-groupby {
+    padding:3px;
+  }
+  .todo-shell-toolbar .groupby-mobile-topline {
+    min-height:34px;
+  }
+  .todo-shell-toolbar .groupby-mobile-toggle,
+  .todo-shell-toolbar .groupby-sel {
+    min-height:34px;
+  }
+  .page-shell-toolbar {
+    padding:7px;
+    margin-bottom:6px;
+  }
+}
+
+
+/* Unified mobile Add Task disclosure: entry, Quick pick and Saved views travel together. */
+.todo-mobile-add-panel { display:contents; }
+@media (max-width:767px) {
+  .todo-shell-toolbar {
+    gap:5px;
+  }
+  .todo-mobile-add-toggle {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    min-height:42px;
+    padding:7px 12px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
+    color:var(--text);
+    font:inherit;
+    font-size:var(--fs-sm);
+    font-weight:600;
+    text-align:left;
+    cursor:pointer;
+  }
+  .todo-mobile-add-toggle::after {
+    content:"▾";
+    color:var(--sub);
+    font-size:var(--fs-lg);
+    transition:transform .15s;
+  }
+  .todo-shell-toolbar.todo-add-open .todo-mobile-add-toggle::after {
+    transform:rotate(180deg);
+  }
+  .todo-shell-toolbar:not(.todo-add-open) > .todo-mobile-add-panel {
+    display:none;
+  }
+  .todo-shell-toolbar.todo-add-open > .todo-mobile-add-panel {
+    display:grid;
+    gap:5px;
+    min-width:0;
+  }
+  .todo-shell-toolbar .todo-shell-add {
+    min-height:44px;
+    padding:5px 7px;
+  }
+  .todo-shell-toolbar .todo-shell-add input {
+    min-width:0;
+    font-size:var(--fs-md);
+  }
+  .todo-shell-toolbar .todo-shell-section-toggles {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:5px;
+  }
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-qp-toggle],
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-saved-toggle] {
+    display:flex;
+    align-items:center;
+    min-width:0;
+    min-height:34px;
+    box-sizing:border-box;
+    margin:0 !important;
+    padding:5px 8px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-sm);
+    background:var(--bg);
+    font-size:var(--fs-xs) !important;
+  }
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-qp-chips],
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-saved-panel] {
+    grid-column:1 / -1;
+    min-width:0;
+    margin:0 !important;
+  }
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-saved-panel] {
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  .todo-shell-toolbar .todo-shell-search {
+    min-height:40px;
+    padding:4px 7px;
+  }
+  .todo-shell-toolbar .todo-shell-search input { height:32px; }
+  .todo-shell-toolbar .todo-shell-search button[data-search-submit] {
+    height:32px;
+    width:34px;
+    min-width:34px;
+    flex-basis:34px;
+  }
+  .todo-shell-toolbar .todo-shell-groupby { padding:3px; }
+  .todo-shell-toolbar .groupby-mobile-topline,
+  .todo-shell-toolbar .groupby-mobile-toggle,
+  .todo-shell-toolbar .groupby-sel { min-height:34px; }
+  .page-shell-toolbar {
+    padding:7px;
+    margin-bottom:6px;
+  }
 }
