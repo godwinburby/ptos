@@ -329,15 +329,15 @@ function RecordTable(opts) {
       var cb = "";
       if (enableBulk) {
         cb = r._line
-          ? '<td style="text-align:center;width:32px;"><input type="checkbox" class="rt-row-cb" data-idx="'+globalIdx+'"></td>'
-          : '<td style="width:32px;"></td>';
+          ? '<td style="text-align:center;width:32px;min-width: 0;"><input type="checkbox" class="rt-row-cb" data-idx="'+globalIdx+'"></td>'
+          : '<td style="width:32px;min-width: 0;"></td>';
       }
 
       var quickAction = quickEdit
         ? '<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:12px;" data-rt="quickedit" data-row="'+encodeURIComponent(JSON.stringify(r))+'" title="Quick edit">Edit in dialog</button> '
         : "";
       var acts = r._line
-        ? '<td style="white-space:nowrap;">' +
+        ? '<td style="white-space:nowrap;min-width: 0;">' +
           quickAction +
           '<a class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:12px;" href="/edit?filepath='+encodeURIComponent(r._filepath)+'&lineno='+r._lineno+'&line='+encodeURIComponent(r._line)+'&return_to='+encodeURIComponent(returnTo)+'" title="Edit">✎</a> ' +
           '<a class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:12px;color:var(--warn);" href="/edit?convert=1&filepath='+encodeURIComponent(r._filepath)+'&lineno='+r._lineno+'&line='+encodeURIComponent(r._line)+'&return_to='+encodeURIComponent(returnTo)+'" title="Convert to another type">⇄</a> ' +
@@ -409,7 +409,7 @@ function RecordTable(opts) {
       _cols.map(function(c){
         return '<th class="sortable" data-col="'+esc(c)+'" style="cursor:pointer;">'+esc(c)+'</th>';
       }).join("") +
-      '<th style="width:80px;"></th>';
+      '<th style="width:80px;min-width: 0;"></th>';
 
     container.innerHTML =
       '<div class="card">' +

@@ -114,4 +114,16 @@
 <script src="{{ av('/static/js/filter_builder.js') }}"></script>
 <script src="{{ av('/static/js/time_picker.js') }}"></script>
 {% endblock %}
+### Type filters
+
+<div class="chip-section chip-section-type">
+  <div class="chip-section-header" onclick="toggleSection(this)">
+    <div class="chip-section-label">Type</div>
+    <div class="chip-section-arrow" aria-hidden="true">&#9660;</div>
+  </div>
+  <div id="type-section-content" style="display:none;">
+    <!-- Type chips will be injected here -->
+  </div>
+</div>
+
 {% endblock %}

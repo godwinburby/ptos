@@ -1,5 +1,5 @@
 {
-  "count": 448,
+  "count": 451,
   "classes": [
     "ac-desc",
     "ac-item",
@@ -448,6 +448,9 @@
     "w-80",
     "w-full",
     "warn-toggle",
-    "wp-configure"
+    "wp-configure",
+    "cal-manage-disclosure",
+    "chip-section-type",
+    "chip-section-arrow"
   ]
 }

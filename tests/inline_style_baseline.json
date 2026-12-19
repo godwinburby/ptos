@@ -1,42 +1,42 @@
 {
   "web_templates/_board_manage.html": {
     "hex": 0,
-    "radius": 0,
+    "radius": 1,
     "shadow": 0,
-    "fontsize": 5
+    "fontsize": 6
   },
   "web_templates/_calendar_manage.html": {
     "hex": 0,
-    "radius": 3,
+    "radius": 4,
     "shadow": 1,
     "fontsize": 10
   },
   "web_templates/_due_manage.html": {
     "hex": 0,
-    "radius": 0,
+    "radius": 1,
     "shadow": 0,
-    "fontsize": 4
+    "fontsize": 5
   },
   "web_templates/_habit_manage.html": {
     "hex": 0,
-    "radius": 2,
+    "radius": 3,
     "shadow": 1,
-    "fontsize": 9
+    "fontsize": 10
   },
   "web_templates/_habit_quick_create.html": {
     "hex": 0,
-    "radius": 2,
+    "radius": 3,
     "shadow": 0,
-    "fontsize": 8
+    "fontsize": 9
   },
   "web_templates/_habit_source_select.html": {
     "hex": 0,
-    "radius": 1,
+    "radius": 2,
     "shadow": 0,
-    "fontsize": 1
+    "fontsize": 2
   },
   "web_templates/_markdown_editor.html": {
-    "hex": 9,
+    "hex": 0,
     "radius": 21,
     "shadow": 1,
     "fontsize": 46
@@ -45,49 +45,49 @@
     "hex": 0,
     "radius": 2,
     "shadow": 0,
-    "fontsize": 2
+    "fontsize": 3
   },
   "web_templates/_threshold_manage.html": {
     "hex": 0,
     "radius": 3,
     "shadow": 1,
-    "fontsize": 9
+    "fontsize": 10
   },
   "web_templates/_time_picker.html": {
     "hex": 0,
     "radius": 8,
     "shadow": 1,
-    "fontsize": 9
+    "fontsize": 10
   },
   "web_templates/_todo_modal.html": {
     "hex": 0,
     "radius": 0,
     "shadow": 0,
-    "fontsize": 0
+    "fontsize": 1
   },
   "web_templates/add.html": {
-    "hex": 10,
+    "hex": 0,
+    "radius": 0,
+    "shadow": 0,
+    "fontsize": 2
+  },
+  "web_templates/areas.html": {
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 1
-  },
-  "web_templates/areas.html": {
-    "hex": 1,
-    "radius": 0,
-    "shadow": 0,
-    "fontsize": 0
   },
   "web_templates/backup.html": {
     "hex": 0,
     "radius": 0,
     "shadow": 0,
-    "fontsize": 0
+    "fontsize": 1
   },
   "web_templates/base.html": {
-    "hex": 8,
+    "hex": 0,
     "radius": 9,
     "shadow": 0,
-    "fontsize": 7
+    "fontsize": 8
   },
   "web_templates/board.html": {
     "hex": 0,
@@ -96,23 +96,18 @@
     "fontsize": 15
   },
   "web_templates/browse.html": {
-    "hex": 1,
+    "hex": 0,
     "radius": 4,
     "shadow": 1,
-    "fontsize": 6
+    "fontsize": 7
   },
   "web_templates/browse_legacy.html": {
-    "hex": 1,
+    "hex": 0,
     "radius": 4,
     "shadow": 1,
-    "fontsize": 8
+    "fontsize": 9
   },
-  "web_templates/calendar.html": {
-    "hex": 0,
-    "radius": 6,
-    "shadow": 0,
-    "fontsize": 17
-  },
+  "web_templates/calendar.html": 164,
   "web_templates/conflicts.html": {
     "hex": 0,
     "radius": 8,
@@ -123,13 +118,13 @@
     "hex": 0,
     "radius": 0,
     "shadow": 0,
-    "fontsize": 3
+    "fontsize": 4
   },
   "web_templates/due.html": {
     "hex": 0,
     "radius": 0,
     "shadow": 0,
-    "fontsize": 9
+    "fontsize": 10
   },
   "web_templates/edit.html": {
     "hex": 0,
@@ -138,7 +133,7 @@
     "fontsize": 26
   },
   "web_templates/editor.html": {
-    "hex": 9,
+    "hex": 0,
     "radius": 12,
     "shadow": 0,
     "fontsize": 13
@@ -153,28 +148,28 @@
     "hex": 0,
     "radius": 0,
     "shadow": 0,
-    "fontsize": 1
+    "fontsize": 2
   },
   "web_templates/favorites.html": {
-    "hex": 4,
+    "hex": 0,
     "radius": 3,
     "shadow": 0,
     "fontsize": 9
   },
   "web_templates/habits.html": {
-    "hex": 1,
+    "hex": 0,
     "radius": 6,
     "shadow": 0,
     "fontsize": 14
   },
   "web_templates/home.html": {
-    "hex": 2,
+    "hex": 0,
     "radius": 7,
     "shadow": 2,
     "fontsize": 6
   },
   "web_templates/icons/add.html": {
-    "hex": 1,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
@@ -186,19 +181,19 @@
     "fontsize": 0
   },
   "web_templates/icons/backup.html": {
-    "hex": 4,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/board.html": {
-    "hex": 6,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/browse.html": {
-    "hex": 3,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
@@ -210,19 +205,19 @@
     "fontsize": 0
   },
   "web_templates/icons/due.html": {
-    "hex": 5,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/editor.html": {
-    "hex": 3,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/entity.html": {
-    "hex": 4,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
@@ -234,25 +229,25 @@
     "fontsize": 0
   },
   "web_templates/icons/habits.html": {
-    "hex": 24,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/home.html": {
-    "hex": 4,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/journal.html": {
-    "hex": 4,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/lint.html": {
-    "hex": 1,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
@@ -264,7 +259,7 @@
     "fontsize": 0
   },
   "web_templates/icons/notes.html": {
-    "hex": 4,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
@@ -276,37 +271,37 @@
     "fontsize": 0
   },
   "web_templates/icons/query.html": {
-    "hex": 4,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/query_builder.html": {
-    "hex": 3,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/routines.html": {
-    "hex": 4,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/schema_builder.html": {
-    "hex": 1,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/search.html": {
-    "hex": 3,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/settings.html": {
-    "hex": 2,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
@@ -324,13 +319,13 @@
     "fontsize": 0
   },
   "web_templates/icons/todo.html": {
-    "hex": 3,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_templates/icons/types.html": {
-    "hex": 1,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
@@ -348,7 +343,7 @@
     "fontsize": 15
   },
   "web_templates/notes.html": {
-    "hex": 6,
+    "hex": 0,
     "radius": 14,
     "shadow": 1,
     "fontsize": 20
@@ -360,7 +355,7 @@
     "fontsize": 6
   },
   "web_templates/page_shell.html": {
-    "hex": 3,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 1
@@ -372,7 +367,7 @@
     "fontsize": 5
   },
   "web_templates/project_form.html": {
-    "hex": 1,
+    "hex": 0,
     "radius": 3,
     "shadow": 0,
     "fontsize": 6
@@ -396,7 +391,7 @@
     "fontsize": 3
   },
   "web_templates/query_builder.html": {
-    "hex": 5,
+    "hex": 0,
     "radius": 47,
     "shadow": 0,
     "fontsize": 111
@@ -438,13 +433,13 @@
     "fontsize": 3
   },
   "web_templates/types.html": {
-    "hex": 2,
+    "hex": 0,
     "radius": 14,
     "shadow": 0,
     "fontsize": 40
   },
   "web_static/js/bracket_links.js": {
-    "hex": 4,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 5
@@ -486,13 +481,13 @@
     "fontsize": 0
   },
   "web_static/js/favorites.js": {
-    "hex": 2,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
   },
   "web_static/js/filter_builder.js": {
-    "hex": 1,
+    "hex": 0,
     "radius": 4,
     "shadow": 0,
     "fontsize": 14
@@ -546,7 +541,7 @@
     "fontsize": 0
   },
   "web_static/js/nav_chords.js": {
-    "hex": 2,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 4
@@ -594,7 +589,7 @@
     "fontsize": 0
   },
   "web_static/js/sse.js": {
-    "hex": 3,
+    "hex": 0,
     "radius": 1,
     "shadow": 1,
     "fontsize": 4
@@ -606,7 +601,7 @@
     "fontsize": 0
   },
   "web_static/js/time_picker.js": {
-    "hex": 1,
+    "hex": 0,
     "radius": 1,
     "shadow": 0,
     "fontsize": 1
@@ -630,7 +625,7 @@
     "fontsize": 0
   },
   "web_static/js/todo_popups.js": {
-    "hex": 1,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 0
@@ -642,7 +637,7 @@
     "fontsize": 0
   },
   "web_static/js/todo_toolbar.js": {
-    "hex": 2,
+    "hex": 0,
     "radius": 0,
     "shadow": 0,
     "fontsize": 2

@@ -25,6 +25,10 @@ Format: `[version or date] — description`
 
 ## 2026-12-19
 
+
+### Mobile layout spec implementation
+
+- **Responsive presentation** - 767px breakpoint, collapsible sections, compact toolbars, calendar management disclosure, and touch-friendly 44px min-height across mobile pages
 ### Web/PWA icon matches the Android launcher icon
 
 - **App icon** — The web app icon is now the same four-tile artwork as the Android launcher icon (calendar, checklist, folder, chart on the blue gradient), rendered directly from the Android vector sources (`web_static/icon-source.svg`). Replaces the old "P in a circle" logo.

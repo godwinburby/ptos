@@ -501,6 +501,12 @@
  }
 @media (max-width:767px) {  .modal-overlay { align-items:flex-end;  }
 
+.toolbar-compact { display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-md); }
+.toolbar-compact .toolbar-action { flex:1; min-height:40px; padding:2px; }
+.toolbar-compact .toolbar-action .btn { padding:2px 6px; font-size:12px; }
+.toolbar-compact .toolbar-title { flex:0 0 auto; margin-right:8px; font-size:12px; color:var(--sub); white-space:nowrap; }
+.toolbar-compact .toolbar-separator { width:1px; background:var(--border); margin:0 4px; }
+
 .modal-box { 
   width:100%; max-width:none; max-height:95vh;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
