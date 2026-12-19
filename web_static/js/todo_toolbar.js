@@ -747,8 +747,7 @@
       var active = root.querySelector("[data-todo-active]");
       active.innerHTML = currentChips(filters, state.hide_routines) +
         ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
-          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }) ||
-          state.hide_routines)
+          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }))
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "");
       var groupLabel = root.querySelector("[data-groupby-current]");
       if (groupLabel) {
