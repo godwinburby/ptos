@@ -599,3 +599,69 @@
   border-color:var(--accent);
   color:var(--accent);
 }
+
+
+/* Mobile task-first mode: keep task entry available but collapsed until requested. */
+.todo-mobile-add-toggle { display:none; }
+@media (max-width:767px) {
+  .todo-shell-toolbar {
+    gap:5px;
+  }
+  .todo-mobile-add-toggle {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    align-self:stretch;
+    min-height:34px;
+    padding:5px 12px;
+    border:1px dashed var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
+    color:var(--accent);
+    font:inherit;
+    font-size:var(--fs-sm);
+    font-weight:600;
+    cursor:pointer;
+  }
+  .todo-shell-toolbar:not(.todo-add-open) > .todo-shell-add {
+    display:none;
+  }
+  .todo-shell-toolbar.todo-add-open > .todo-mobile-add-toggle {
+    display:none;
+  }
+  .todo-shell-toolbar.todo-add-open > .todo-shell-add {
+    display:flex;
+  }
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-qp-toggle],
+  .todo-shell-toolbar .todo-shell-section-toggles > [data-saved-toggle] {
+    min-height:32px;
+    padding:5px 8px;
+  }
+  .todo-shell-toolbar .todo-shell-search {
+    min-height:40px;
+    padding:4px 7px;
+  }
+  .todo-shell-toolbar .todo-shell-search input {
+    height:32px;
+  }
+  .todo-shell-toolbar .todo-shell-search button[data-search-submit] {
+    height:32px;
+    width:34px;
+    min-width:34px;
+    flex-basis:34px;
+  }
+  .todo-shell-toolbar .todo-shell-groupby {
+    padding:3px;
+  }
+  .todo-shell-toolbar .groupby-mobile-topline {
+    min-height:34px;
+  }
+  .todo-shell-toolbar .groupby-mobile-toggle,
+  .todo-shell-toolbar .groupby-sel {
+    min-height:34px;
+  }
+  .page-shell-toolbar {
+    padding:7px;
+    margin-bottom:6px;
+  }
+}
