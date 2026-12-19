@@ -314,3 +314,30 @@
     scrollbar-width:thin;
   }
 }
+/* Keep the routines preference control outside the replaceable filter-chip list. */
+.todo-shell-filter-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-width:0;
+}
+.todo-shell-filter-row .todo-shell-active {
+  flex:1 1 auto;
+  min-width:0;
+}
+.todo-shell-filter-row .todo-shell-routines {
+  flex:0 0 auto;
+  margin-left:0 !important;
+  white-space:nowrap;
+}
+@media (max-width:767px) {
+  .todo-shell-filter-row {
+    flex-wrap:nowrap;
+    gap:6px;
+  }
+  .todo-shell-filter-row .todo-shell-routines {
+    font-size:var(--fs-xs);
+  }
+}
+
