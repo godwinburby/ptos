@@ -432,8 +432,10 @@ window.QueriesController = (function () {
   function toggleSection(el) {
     var section = el.parentElement;
     section.classList.toggle("collapsed");
+    var collapsed = section.classList.contains("collapsed");
+    el.setAttribute("aria-expanded", collapsed ? "false" : "true");
     var t = el.querySelector(".chip-toggle");
-    if (t) t.textContent = section.classList.contains("collapsed") ? "+" : "\u2212";
+    if (t) t.textContent = collapsed ? "+" : "\u2212";
   }
 
   function _selectChip(kind, name) {

@@ -15,9 +15,54 @@ ANDROID = os.path.join(ROOT, "run_ptos_android.sh")
 LINUX = os.path.join(ROOT, "run_ptos_linux.sh")
 CHANGELOG_CHECKER = os.path.join(ROOT, "scripts", "check_changelog.sh")
 BAT = os.path.join(ROOT, "run_ptos.bat")
+BASH = shutil.which("bash")
 
-requires_bash = pytest.mark.skipif(shutil.which("bash") is None,
-                                   reason="bash not available")
+
+def _real_bash_available(bash=None):
+    if bash is None:
+        bash = shutil.which("bash")
+    if bash is None:
+        return False
+    try:
+        result = subprocess.run(
+            [bash, "-c", "printf ok"],
+            capture_output=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == b"ok"
+
+
+requires_bash = pytest.mark.skipif(
+    not _real_bash_available(BASH),
+    reason="real bash not available",
+)
+
+
+def test_real_bash_probe_returns_false_when_missing(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert not _real_bash_available()
+
+
+def test_real_bash_probe_returns_false_when_stub_fails(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: "bash-stub")
+
+    def failed_probe(*args, **kwargs):
+        return subprocess.CompletedProcess(args[0], 1, b"", b"Windows Subsystem")
+
+    monkeypatch.setattr(subprocess, "run", failed_probe)
+    assert not _real_bash_available()
+
+
+def test_real_bash_probe_returns_true_when_command_succeeds(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: "bash")
+
+    def successful_probe(*args, **kwargs):
+        return subprocess.CompletedProcess(args[0], 0, b"ok", b"")
+
+    monkeypatch.setattr(subprocess, "run", successful_probe)
+    assert _real_bash_available()
 
 
 def _read(path):
@@ -75,13 +120,13 @@ class TestScriptSyntax:
     @pytest.mark.parametrize("script", [ANDROID, LINUX])
     def test_bash_n(self, script):
         result = subprocess.run(
-            ["bash", "-n"], input=_read(script).encode("utf-8"), capture_output=True)
+            [BASH, "-n"], input=_read(script).encode("utf-8"), capture_output=True)
         assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
     @requires_bash
     def test_changelog_checker_syntax(self):
         result = subprocess.run(
-            ["bash", "-n"], input=_read(CHANGELOG_CHECKER).encode("utf-8"),
+            [BASH, "-n"], input=_read(CHANGELOG_CHECKER).encode("utf-8"),
             capture_output=True)
         assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 

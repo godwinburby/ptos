@@ -41,6 +41,7 @@
     self._cache  = {};
     self._lru    = [];
     self._timer  = null;
+    self._typeSectionTouched = false;
 
     var rawId = (opts.containerId || ("fb_" + Math.random().toString(36).slice(2)));
     self._id  = rawId.replace(/[^a-zA-Z0-9]/g, "_");
@@ -56,10 +57,16 @@
       if (!c) return;
       var id = self._id;
       c.innerHTML =
-        '<div style="margin-bottom:10px;">' +
-          '<div style="font-size:11px;color:var(--sub);font-weight:600;margin-bottom:6px;">TYPE</div>' +
-          '<div id="fb_'+id+'_type_row" class="chip-group"></div>' +
-        '</div>' +
+        '<section id="fb_'+id+'_type_section" class="fb-type-section">' +
+          '<button type="button" id="fb_'+id+'_type_toggle" class="fb-type-toggle" aria-expanded="true" aria-controls="fb_'+id+'_type_content">' +
+            '<span class="fb-type-heading">TYPE</span>' +
+            '<span id="fb_'+id+'_type_summary" class="fb-type-summary">All types</span>' +
+            '<span class="fb-type-chevron" aria-hidden="true">⌄</span>' +
+          '</button>' +
+          '<div id="fb_'+id+'_type_content" class="fb-type-content">' +
+            '<div id="fb_'+id+'_type_row" class="chip-group"></div>' +
+          '</div>' +
+        '</section>' +
         '<div id="fb_'+id+'_active_wrap" style="display:none;margin-bottom:10px;">' +
           '<div style="font-size:11px;color:var(--sub);font-weight:600;margin-bottom:6px;">ACTIVE FILTERS</div>' +
           '<div id="fb_'+id+'_active_list" class="chip-group"></div>' +
@@ -104,6 +111,28 @@
           '<div id="fb_'+id+'_expr_err" style="display:none;font-size:11px;color:var(--error);margin-top:4px;"></div>' +
         '</div>';
 
+      var typeSection = self.$("type_section");
+      var typeToggle = self.$("type_toggle");
+      var typeMedia = window.matchMedia ? window.matchMedia("(max-width: 767px)") : null;
+      function setTypeSectionCollapsed(collapsed) {
+        if (!typeSection || !typeToggle) return;
+        typeSection.classList.toggle("collapsed", !!collapsed);
+        typeToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      }
+      if (typeToggle) {
+        typeToggle.addEventListener("click", function () {
+          self._typeSectionTouched = true;
+          setTypeSectionCollapsed(!typeSection.classList.contains("collapsed"));
+        });
+      }
+      if (typeMedia) {
+        setTypeSectionCollapsed(typeMedia.matches);
+        var onTypeBreakpointChange = function (event) {
+          if (!self._typeSectionTouched) setTypeSectionCollapsed(event.matches);
+        };
+        if (typeMedia.addEventListener) typeMedia.addEventListener("change", onTypeBreakpointChange);
+        else if (typeMedia.addListener) typeMedia.addListener(onTypeBreakpointChange);
+      }
       self._renderTypeRow();
     };
 
@@ -111,6 +140,8 @@
     self._renderTypeRow = function() {
       var el = self.$("type_row"); if (!el) return;
       el.innerHTML = "";
+      var summary = self.$("type_summary");
+      if (summary) summary.textContent = self._type || "All types";
       var all = document.createElement("button");
       all.className = "qb-chip" + (!self._type ? " active" : "");
       all.textContent = "all types";
