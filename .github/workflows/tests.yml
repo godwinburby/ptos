@@ -51,13 +51,13 @@ jobs:
       - name: Check CHANGELOG
         run: |
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            BASE=$(git merge-base ${{ github.base_ref }} ${{ github.sha }})
+            BASE=$(git merge-base origin/${{ github.base_ref }} ${{ github.sha }})
             HEAD=${{ github.sha }}
           else
             BASE=${{ github.event.before }}
             HEAD=${{ github.event.after }}
           fi
-          ./scripts/check_changelog.sh "$BASE" "$HEAD"
+          bash ./scripts/check_changelog.sh "$BASE" "$HEAD"
 
   pytest:
     name: pytest (${{ matrix.os }}, Python ${{ matrix.python-version }})

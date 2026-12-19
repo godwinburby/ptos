@@ -5,6 +5,16 @@ Format: `[version or date] — description`
 
 ---
 
+## 2026-12-19
+
+### Todo mobile UI polish
+
+- **Add Task panel** — On mobile, the Add Task controls are grouped in a collapsible panel that starts closed, closes after a successful submission or when focus leaves the panel, and supports Escape to close and return focus to its toggle. Search, Group by and Select remain visible outside the panel.
+- **Toolbar and help** — Group by uses a compact expandable control, Select stays visible, and Todo format help is placed beside the page title. Clear filters appears only when a user-selected filter is active.
+- **Routine filtering** — The Hide routines setting is treated as a preference rather than an active filter; an explicit `+routine` query can temporarily override it.
+- **Tests** — Updated routine-toolbar assertions and CSS baselines for the revised interface; added UTF-8-safe Bash syntax checks for the launch scripts and changelog checker.
+
+
 
 
 ## 2026-12-19

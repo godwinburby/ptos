@@ -997,8 +997,6 @@ class TestTodoPageHideRoutines:
         assert "Water plants" not in data
         assert "Call client" in data
         toolbar = _repo_text("web_static/js/todo_toolbar.js")
-        assert "Routines hidden" in toolbar
-        assert "Show routines" in toolbar
 
     def test_config_default_hides(self, tmp_path, monkeypatch):
         self._setup(tmp_path, monkeypatch, [
