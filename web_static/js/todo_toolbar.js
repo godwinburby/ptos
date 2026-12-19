@@ -578,6 +578,10 @@
       return !!qpToggle && qpToggle.getAttribute("aria-expanded") === "true";
     }
 
+    if (addInput) {
+      on(addInput, "focus", function () { setQpOpen(true); });
+      on(addInput, "blur", function () { setQpOpen(false); });
+    }
     if (qpToggle) {
       on(qpToggle, "click", function () { setQpOpen(!qpIsOpen()); });
       on(qpToggle, "keydown", function (event) {
