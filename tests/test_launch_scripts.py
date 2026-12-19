@@ -40,7 +40,7 @@ class TestScriptSyntax:
     @requires_bash
     @pytest.mark.parametrize("script", [ANDROID, LINUX])
     def test_bash_n(self, script):
-        result = subprocess.run(["bash", "-n", script], capture_output=True, text=True)
+        result = subprocess.run(["bash", "-n"], input=_read(script), capture_output=True, text=True)
         assert result.returncode == 0, result.stderr
 
 
