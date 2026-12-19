@@ -183,7 +183,8 @@
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-update-view>Update view</button>' +
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-delete-view>Delete view</button>' +
        '<span class="todo-shell-view-message" data-todo-view-message role="status" aria-live="polite"></span></div>' +
-      '<div class="todo-shell-search-section">' +
+      '</div>' +
+      '<div class="todo-shell-search-section">'' +
       '<div class="todo-shell-search-toggle chip-toggle-bar" data-search-toggle role="button" tabindex="0" aria-expanded="false">' +
       '<span class="chip-toggle-arrow">&#9654;</span> Search tasks</div>' +
       '<form class="todo-shell-search" data-todo-search-form role="search" style="display:none;">' +
@@ -191,7 +192,6 @@
       '<input id="todo-shell-search-input" type="search" data-todo-search value="' +
       esc(filters.search) + '" placeholder="Search tasks; use +Project @context pri:A due:today * for wildcard">' +
       '<button type="submit" class="btn btn-primary btn-sm">Search</button></form>' +
-      '</div>' +
       '</div>' +
         '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
          currentChips(filters, state.hide_routines) +
