@@ -7,6 +7,12 @@ Format: `[version or date] — description`
 
 
 
+## 2026-12-19
+
+### Add page reorder
+
+- **Add page (no type selected)** ? presets show first, record type selection second, and the raw-paste tool is moved last into a collapsed ?Paste raw record (advanced)? details bar (closed by default, focuses the textarea when opened).
+
 ## 2026-12-18
 
 ### Datetime field input standardised

@@ -187,3 +187,92 @@ class TestPresetsCard:
         assert 'data-name="exercise"' in html
         assert "function addMultiPreset(" in html
         assert 'id="presets-card"' in html
+
+
+class TestAddPageOrder:
+    def _type_card(self, tree):
+        cards = [n for n in tree.nodes
+                 if tree.has_class(n, "card") and "Select Record Type" in tree.text_of(n)]
+        assert len(cards) == 1
+        return cards[0]
+
+    def test_presets_before_type_before_paste(self, tmp_path, monkeypatch):
+        _write_presets(multi=True)
+        tree = _Tree()
+        tree.feed(_add_html())
+        tree.close()
+        presets = tree.by_id("presets-card")
+        type_card = self._type_card(tree)
+        paste = tree.by_id("paste-card")
+        assert presets["end"] < type_card["start"]
+        assert type_card["end"] < paste["start"]
+
+    def test_no_presets_type_before_paste(self, tmp_path, monkeypatch):
+        presets_path = Path(ptos.PRESETS_PATH)
+        presets_path.parent.mkdir(parents=True, exist_ok=True)
+        presets_path.write_text("", encoding="utf-8")
+        ptos._invalidate("presets")
+        tree = _Tree()
+        tree.feed(_add_html())
+        tree.close()
+        assert not [n for n in tree.nodes if n["attrs"].get("id") == "presets-card"]
+        type_card = self._type_card(tree)
+        paste = tree.by_id("paste-card")
+        assert type_card["end"] < paste["start"]
+
+    def test_paste_is_collapsed_details_with_expected_content(self, tmp_path, monkeypatch):
+        _write_presets(multi=False)
+        tree = _Tree()
+        tree.feed(_add_html())
+        tree.close()
+        paste = tree.by_id("paste-card")
+        assert paste["tag"] == "details"
+        assert "open" not in paste["attrs"]
+        summaries = [n for n in tree.nodes
+                     if n["tag"] == "summary"
+                     and paste["start"] < n["start"] < (paste["end"] or 10**9)]
+        assert len(summaries) == 1
+        assert "Paste raw record" in tree.text_of(summaries[0])
+        for inner_id in ("paste-input", "paste-result", "paste-clipboard-btn"):
+            node = tree.by_id(inner_id)
+            assert paste["start"] < node["start"] < (paste["end"] or 10**9)
+        buttons = [n for n in tree.nodes
+                   if n["tag"] == "button"
+                   and paste["start"] < n["start"] < (paste["end"] or 10**9)]
+        labels = [tree.text_of(b) for b in buttons]
+        assert any("Add" == l for l in labels)
+        assert any("Dry run" in l for l in labels)
+
+    def test_type_selected_hides_paste_card(self):
+        from ptos_web import app
+        client = app.test_client()
+        resp = client.get("/add?type=expense")
+        assert resp.status_code == 200
+        html = resp.get_data(as_text=True)
+        assert 'id="paste-card"' not in html
+
+    def test_clipboard_button_label_not_mojibake(self, tmp_path, monkeypatch):
+        _write_presets(multi=False)
+        html = _add_html()
+        assert "?? From clipboard" not in html
+        assert "From clipboard" in html
+
+
+class TestAddAdvancedCss:
+    def test_add_advanced_rules_token_only(self):
+        css = (TEMPLATE.parents[1] / "web_static" / "css" / "components.css").read_text(encoding="utf-8")
+        assert ".add-advanced" in css
+        # Extract the block(s) for .add-advanced selectors
+        blocks = []
+        i = 0
+        while True:
+            m = re.search(r'\.add-advanced[^{]*\{([^}]*)\}', css[i:])
+            if not m:
+                break
+            blocks.append(m.group(1))
+            i += m.end()
+        assert blocks, "no .add-advanced CSS blocks found"
+        combined = "\n".join(blocks)
+        assert not re.search(r'font-size\s*:\s*[^;]*\d+px', combined)
+        assert not re.search(r'#[0-9a-fA-F]{3,8}\b', combined)
+        assert "min-height" in combined or "padding" in combined
