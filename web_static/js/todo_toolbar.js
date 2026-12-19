@@ -364,7 +364,14 @@
       params.search = search;
       // Clear filter tokens from the search input — only the search term remains
       root.querySelector("[data-todo-search]").value = search;
-      if (params.project !== undefined) filters.project = params.project;
+      if (params.project !== undefined) {
+        filters.project = params.project;
+        // An explicit +routine inclusion overrides the broad Hide routines exclusion.
+        if (state.hide_routines && String(params.project).toLowerCase() === "routine") {
+          state.hide_routines = false;
+          params.hide_routines = false;
+        }
+      }
       if (params.context !== undefined) filters.context = params.context;
       if (params.priority !== undefined) filters.priority = params.priority;
       if (params.due !== undefined) filters.due = params.due;
