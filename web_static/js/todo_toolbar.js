@@ -197,14 +197,19 @@
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "") +
         '</div>' +
          '</div>' +
-      '<div class="groupby-bar todo-shell-groupby" role="tablist" aria-label="Group tasks">' +
+      '<div class="groupby-bar todo-shell-groupby">' +
+      '<button type="button" class="groupby-mobile-toggle" data-groupby-toggle aria-expanded="false" aria-controls="todo-groupby-options">' +
+      '<span class="groupby-mobile-label">GROUP BY</span><strong data-groupby-current>' +
+      (GROUP_TABS.filter(function (entry) { return entry[0] === (state.groupby || "timeline"); })[0] || GROUP_TABS[0])[1] +
+      '</strong><span class="groupby-mobile-chevron" aria-hidden="true">▾</span></button>' +
+      '<div class="groupby-tabs-panel" id="todo-groupby-options" role="tablist" aria-label="Group tasks">' +
       GROUP_TABS.map(function (entry) {
         var active = (state.groupby || "timeline") === entry[0];
         return '<button type="button" class="groupby-btn' + (active ? " active" : "") +
           '" role="tab" aria-controls="page-widget" aria-selected="' +
           (active ? "true" : "false") + '" tabindex="' + (active ? "0" : "-1") +
           '" data-todo-groupby="' + entry[0] + '">' + entry[1] + '</button>';
-      }).join("") +
+      }).join("") + '</div>' +
       '<label class="groupby-sort-wrap"><span class="sr-only">Sort sections</span>' +
       '<select class="groupby-sort" data-todo-filter="sort" aria-label="Sort sections">' +
       sortChoices.map(function (entry) {
@@ -255,16 +260,26 @@
         onChange(changes);
       });
     });
+    var groupbyToggle = root.querySelector("[data-groupby-toggle]");
+    var groupbyBar = root.querySelector(".todo-shell-groupby");
+    var groupbyOptions = root.querySelector("#todo-groupby-options");
+    function setGroupbyOpen(open) {
+      if (!groupbyToggle || !groupbyBar) return;
+      groupbyBar.classList.toggle("groupby-open", !!open);
+      groupbyToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    if (groupbyToggle) on(groupbyToggle, "click", function () {
+      setGroupbyOpen(groupbyToggle.getAttribute("aria-expanded") !== "true");
+    });
     root.querySelectorAll("[data-todo-groupby]").forEach(function (node) {
       on(node, "click", function () {
         state.groupby = node.getAttribute("data-todo-groupby");
+        setGroupbyOpen(false);
         syncChrome();
         onChange({ groupby: state.groupby });
       });
     });
-    var groupbyBar = root.querySelector("[data-todo-groupby]");
-    if (groupbyBar) groupbyBar = groupbyBar.closest(".todo-shell-groupby");
-    if (groupbyBar) {
+    if (groupbyOptions) {
       on(groupbyBar, "keydown", function (event) {
         var tabs = Array.prototype.slice.call(
           groupbyBar.querySelectorAll("[data-todo-groupby]"));
@@ -697,6 +712,11 @@
           Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }) ||
           state.hide_routines)
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "");
+      var groupLabel = root.querySelector("[data-groupby-current]");
+      if (groupLabel) {
+        var selectedGroup = GROUP_TABS.filter(function (entry) { return entry[0] === (state.groupby || "timeline"); })[0];
+        groupLabel.textContent = selectedGroup ? selectedGroup[1] : "Timeline";
+      }
       root.querySelectorAll("[data-todo-filter]").forEach(function (node) {
         var key = node.getAttribute("data-todo-filter");
         var value = key === "sort" ? (state.sort || "default") : (filters[key] || "");
