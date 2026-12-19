@@ -5,6 +5,15 @@ Format: `[version or date] — description`
 
 ---
 
+
+## 2026-12-19
+
+### Mobile query and browse filter fixes
+
+- **Queries** — Keep the Queries chip section collapsed on mobile and expanded on desktop at initialisation; expose and update its expanded state accessibly without overriding later user toggles.
+- **Browse** — Place the TYPE label and type chips in a mobile collapsible section. The collapsed summary reflects the selected type, and disclosure changes preserve all filter state.
+- **Tests** — Added a jsdom regression test for mobile collapse, selection summary, disclosure toggling and expression preservation.
+
 ## 2026-12-19
 
 ### Todo mobile UI polish

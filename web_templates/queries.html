@@ -162,7 +162,7 @@
   <label class="query-group-toggle"><input type="checkbox" id="q-group-by-kind" checked> Group by kind</label>
   <div id="q-combined-folder-chips" class="chip-group combined-folder-chips"></div>
   <div class="chip-section chip-section-queries collapsed">
-    <div class="chip-section-header" onclick="toggleSection(this)">
+    <div class="chip-section-header" role="button" tabindex="0" aria-expanded="false" onclick="toggleSection(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSection(this)}">
       <div class="chip-section-label">Queries</div>
       <span class="chip-toggle">−</span>
     </div>
@@ -250,11 +250,9 @@ document.addEventListener('DOMContentLoaded', function() {
     var isMobile = windowWidth <= 767;
     var querySection = document.querySelector('.chip-section-queries');
     if (querySection) {
-        if (isMobile) {
-            querySection.classList.add('collapsed');
-        } else {
-            querySection.classList.remove('collapsed');
-        }
+        querySection.classList.toggle('collapsed', isMobile);
+        var header = querySection.querySelector('.chip-section-header');
+        if (header) header.setAttribute('aria-expanded', isMobile ? 'false' : 'true');
     }
 });
 </script>

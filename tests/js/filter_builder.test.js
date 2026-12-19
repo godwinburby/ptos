@@ -34,3 +34,29 @@ test("FilterBuilder renders type chips and round-trips an expression", () => {
   fb.clear();
   assert.equal(fb.getExpr(), "");
 });
+
+
+test("FilterBuilder type section collapses on mobile and keeps the selected type in its summary", () => {
+  const win = load();
+  win.matchMedia = query => ({
+    matches: query === "(max-width: 767px)",
+    addEventListener: function () {},
+    removeEventListener: function () {}
+  });
+  const fb = new win.FilterBuilder({
+    containerId: "fb", types: ["expense", "income"], onRun: function () {} });
+  fb.init();
+  const section = win.document.getElementById("fb_fb_type_section");
+  const toggle = win.document.getElementById("fb_fb_type_toggle");
+  const summary = win.document.getElementById("fb_fb_type_summary");
+  assert.ok(section.classList.contains("collapsed"));
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  fb.setExpr("type=expense");
+  assert.equal(summary.textContent, "expense");
+  toggle.click();
+  assert.ok(!section.classList.contains("collapsed"));
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  toggle.click();
+  assert.ok(section.classList.contains("collapsed"));
+  assert.equal(fb.getExpr(), "type=expense");
+});
