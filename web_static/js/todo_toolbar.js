@@ -681,10 +681,10 @@
           if (key !== "attrs") filters[key] = "";
         });
         filters.attrs = {};
-        state.hide_routines = false;
+        restoreHideRoutinesAfterProjectClear = false;
         syncChrome();
         onChange({ project: "", context: "", priority: "", due: "", search: "",
-          linked_to: "", area: "", attrs: {}, hide_routines: false });
+          linked_to: "", area: "", attrs: {} });
       }
     });
 
