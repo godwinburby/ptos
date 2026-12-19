@@ -39,6 +39,19 @@
     return { A: "Critical", B: "Important", C: "Moderate", D: "Low" };
   }
 
+  function hasActiveFilters(filters, hideRoutines) {
+    return Object.keys(filters || {}).some(function (key) {
+      if (key === "attrs") return false;
+      // "-routine" is the internal representation of the Hide routines
+      // preference, not a user-selected filter.
+      if (key === "project" && hideRoutines &&
+          String(filters.project || "").toLowerCase() === "-routine") return false;
+      return !!filters[key];
+    }) || Object.keys((filters && filters.attrs) || {}).some(function (key) {
+      return attrValues(filters.attrs[key]).length > 0;
+    });
+  }
+
   function currentChips(filters, hideRoutines) {
     var labels = {
       project: "Project", context: "Context", priority: "Priority",
@@ -195,8 +208,7 @@
         '<div class="todo-shell-filter-row">' +
         '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
          currentChips(filters, state.hide_routines) +
-        ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
-          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }))
+        (hasActiveFilters(filters, state.hide_routines)
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "") +
         '</div>' +
          '</div>' +
@@ -746,8 +758,7 @@
     function syncChrome() {
       var active = root.querySelector("[data-todo-active]");
       active.innerHTML = currentChips(filters, state.hide_routines) +
-        ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
-          Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }))
+        (hasActiveFilters(filters, state.hide_routines)
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "");
       var groupLabel = root.querySelector("[data-groupby-current]");
       if (groupLabel) {
