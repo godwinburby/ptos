@@ -121,6 +121,7 @@
       '<button type="button" class="btn btn-ghost todo-shell-add-form" data-todo-form-add ' +
       'title="Form add (n)" aria-label="Open task form">+</button></form>' +
       '<div class="todo-shell-add-error" data-todo-add-error role="alert" hidden></div>' +
+      '<div class="todo-shell-section-toggles">' +
       '<div class="chip-toggle-bar" data-qp-toggle role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;font-size:12px;color:var(--sub);user-select:none;margin-top:6px;">' +
       '<span class="chip-toggle-arrow" style="display:inline-block;transition:transform .15s;">&#9654;</span> Quick pick</div>' +
       '<div class="add-chips" id="add-chips" data-qp-chips style="display:none;gap:6px;margin-top:6px;">' +
@@ -170,7 +171,7 @@
       '<button class="add-chip" data-token="rec:1y " data-qp-group="rec">yearly</button>' +
       '</div></div>' +
       '</div>' +
-       '<div class="chip-toggle-bar" data-saved-toggle role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;font-size:12px;color:var(--sub);user-select:none;margin-top:6px;">' +
+      '<div class="chip-toggle-bar" data-saved-toggle role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;font-size:12px;color:var(--sub);user-select:none;margin-top:6px;">' +
        '<span class="chip-toggle-arrow" style="display:inline-block;transition:transform .15s;">&#9654;</span> Saved views' +
        '<span data-todo-saved-name>' + (activeViewLabel ? ' &middot; ' + esc(activeViewLabel) : "") + '</span></div>' +
        '<div class="todo-shell-saved-panel" data-saved-panel style="display:none;gap:6px;margin-top:6px;">' +
@@ -182,11 +183,16 @@
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-update-view>Update view</button>' +
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-delete-view>Delete view</button>' +
        '<span class="todo-shell-view-message" data-todo-view-message role="status" aria-live="polite"></span></div>' +
-      '<form class="todo-shell-search" data-todo-search-form role="search">' +
+      '<div class="todo-shell-search-section">' +
+      '<div class="todo-shell-search-toggle chip-toggle-bar" data-search-toggle role="button" tabindex="0" aria-expanded="false">' +
+      '<span class="chip-toggle-arrow">&#9654;</span> Search tasks</div>' +
+      '<form class="todo-shell-search" data-todo-search-form role="search" style="display:none;">' +
       '<label class="sr-only" for="todo-shell-search-input">Search tasks</label>' +
       '<input id="todo-shell-search-input" type="search" data-todo-search value="' +
       esc(filters.search) + '" placeholder="Search tasks; use +Project @context pri:A due:today * for wildcard">' +
       '<button type="submit" class="btn btn-primary btn-sm">Search</button></form>' +
+      '</div>' +
+      '</div>' +
         '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
          currentChips(filters, state.hide_routines) +
         ((Object.keys(filters).some(function (key) { return key !== "attrs" && filters[key]; }) ||
@@ -317,6 +323,48 @@
          try { window.localStorage.setItem("ptos.todo.savedOpen", savedIsOpen() ? "1" : "0"); } catch (e) {}
        });
      }
+    // Search section mirrors Quick pick: open on input focus, close after focus leaves.
+    var searchToggle = root.querySelector("[data-search-toggle]");
+    var searchForm = root.querySelector("[data-todo-search-form]");
+    var searchInput = root.querySelector("[data-todo-search]");
+    function setSearchOpen(open) {
+      if (!searchToggle || !searchForm) return;
+      searchForm.style.display = open ? "flex" : "none";
+      searchToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      searchToggle.classList.toggle("open", open);
+      var arrow = searchToggle.querySelector(".chip-toggle-arrow");
+      if (arrow) arrow.style.transform = open ? "rotate(90deg)" : "";
+    }
+    function searchIsOpen() {
+      return !!searchToggle && searchToggle.getAttribute("aria-expanded") === "true";
+    }
+    function focusStaysInSearch(node) {
+      return !!node && ((searchForm && (searchForm === node || searchForm.contains(node))) ||
+        (searchToggle && searchToggle.contains(node)));
+    }
+    if (searchToggle) {
+      on(searchToggle, "click", function () { setSearchOpen(!searchIsOpen()); });
+      on(searchToggle, "keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          setSearchOpen(!searchIsOpen());
+        }
+      });
+    }
+    var searchBlurTimer = null;
+    if (searchInput) {
+      on(searchInput, "focus", function () {
+        if (searchBlurTimer) { clearTimeout(searchBlurTimer); searchBlurTimer = null; }
+        setSearchOpen(true);
+      });
+      on(searchInput, "blur", function () {
+        searchBlurTimer = setTimeout(function () {
+          searchBlurTimer = null;
+          if (focusStaysInSearch(document.activeElement)) return;
+          setSearchOpen(false);
+        }, 200);
+      });
+    }
     on(root.querySelector("[data-todo-search-form]"), "submit", function (event) {
       event.preventDefault();
       var raw = root.querySelector("[data-todo-search]").value.trim();
