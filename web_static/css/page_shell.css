@@ -164,3 +164,94 @@
   .todo-shell-add input,.todo-shell-search input { font-size: var(--fs-md); }
   .todo-shell-add button[type="submit"],.todo-shell-search button { padding:0 11px; }
 }
+
+/* ── Todo mobile ergonomics ─────────────────────────────────────────────── */
+@media (max-width:767px) {
+  .page-shell-toolbar {
+    padding:10px;
+    margin-bottom:10px;
+  }
+  .todo-shell-toolbar {
+    gap:8px;
+  }
+  .todo-shell-add {
+    gap:6px;
+    min-height:54px;
+    padding:6px;
+  }
+  .todo-shell-add input {
+    min-width:0;
+    font-size:16px;
+  }
+  .todo-shell-add button[type="submit"] {
+    height:36px;
+    padding:0 10px;
+  }
+  .todo-shell-add .todo-shell-add-form {
+    width:40px;
+    min-width:40px;
+    height:40px;
+  }
+  .todo-shell-search {
+    min-height:52px;
+    gap:6px;
+  }
+  .todo-shell-search input {
+    min-width:0;
+    padding:0 8px;
+    font-size:16px;
+  }
+  .todo-shell-search button {
+    height:36px;
+    padding:0 10px;
+  }
+  /* Keep a long Quick pick catalogue usable above the on-screen keyboard.
+     Scroll the chip catalogue itself instead of letting it dominate the page. */
+  .add-chips {
+    grid-template-columns:minmax(0,1fr);
+    align-content:start;
+    max-height:min(42dvh,360px);
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    padding:2px 3px 8px;
+  }
+  .add-chips > *,
+  .add-chips .chip-group-card {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+  .add-chips .chip-row {
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+  }
+  .add-chips .add-chip {
+    min-height:40px;
+    max-width:100%;
+    box-sizing:border-box;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .todo-shell-active {
+    align-items:center;
+  }
+  .todo-shell-routines {
+    margin-left:auto;
+    min-height:36px;
+  }
+  .todo-shell-groupby {
+    gap:3px;
+    padding:4px;
+    scroll-snap-type:x proximity;
+  }
+  .todo-shell-groupby .groupby-btn {
+    flex:0 0 auto;
+    min-width:max-content;
+    padding:9px 12px;
+    scroll-snap-align:start;
+  }
+}
+
