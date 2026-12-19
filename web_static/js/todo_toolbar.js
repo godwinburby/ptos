@@ -187,7 +187,7 @@
       '<label class="sr-only" for="todo-shell-search-input">Search tasks</label>' +
       '<input id="todo-shell-search-input" type="search" data-todo-search value="' +
       esc(filters.search) + '" placeholder="Search tasks; use +Project @context pri:A due:today * for wildcard">' +
-      '<button type="submit" class="btn btn-primary btn-sm" data-search-submit hidden>Search</button></form>' +
+      '<button type="submit" class="btn btn-primary btn-sm" data-search-submit aria-label="Search tasks" title="Search tasks"><span aria-hidden="true">⌕</span></button></form>' +
       '</div>' +
         '<div class="todo-shell-filter-row">' +
         '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
@@ -196,9 +196,7 @@
           Object.keys(filters.attrs).some(function (key) { return attrValues(filters.attrs[key]).length; }))
           ? '<button type="button" class="todo-shell-clear" data-todo-clear>Clear filters</button>' : "") +
         '</div>' +
-        '<label class="todo-shell-routines"><input type="checkbox" data-todo-hide-routines' +
-        (state.hide_routines ? " checked" : "") + '> Hide routines</label>' +
-        '</div>' +
+         '</div>' +
       '<div class="groupby-bar todo-shell-groupby" role="tablist" aria-label="Group tasks">' +
       GROUP_TABS.map(function (entry) {
         var active = (state.groupby || "timeline") === entry[0];
@@ -319,35 +317,7 @@
          try { window.localStorage.setItem("ptos.todo.savedOpen", savedIsOpen() ? "1" : "0"); } catch (e) {}
        });
      }
-    // On mobile, keep the search field visible and reveal its action on focus.
-    // Desktop retains the existing always-visible Search button.
-    var searchForm = root.querySelector("[data-todo-search-form]");
     var searchInput = root.querySelector("[data-todo-search]");
-    var searchButton = root.querySelector("[data-search-submit]");
-    var compactSearch = !!(window.matchMedia && window.matchMedia("(max-width: 767px)").matches);
-    function setSearchOpen(open) {
-      if (!searchForm || !searchButton) return;
-      searchButton.hidden = compactSearch ? !open : false;
-      searchForm.classList.toggle("search-focused", !!open && compactSearch);
-    }
-    setSearchOpen(!compactSearch);
-    function focusStaysInSearch(node) {
-      return !!node && !!searchForm && (searchForm === node || searchForm.contains(node));
-    }
-    var searchBlurTimer = null;
-    if (compactSearch && searchInput) {
-      on(searchInput, "focus", function () {
-        if (searchBlurTimer) { clearTimeout(searchBlurTimer); searchBlurTimer = null; }
-        setSearchOpen(true);
-      });
-      on(searchInput, "blur", function () {
-        searchBlurTimer = setTimeout(function () {
-          searchBlurTimer = null;
-          if (focusStaysInSearch(document.activeElement)) return;
-          setSearchOpen(false);
-        }, 200);
-      });
-    }
     on(root.querySelector("[data-todo-search-form]"), "submit", function (event) {
       event.preventDefault();
       var raw = root.querySelector("[data-todo-search]").value.trim();
@@ -660,17 +630,7 @@
       });
     }
 
-    var hrNode = root.querySelector("[data-todo-hide-routines]");
-    if (hrNode) on(hrNode, "change", function (event) {
-      state.hide_routines = !!event.target.checked;
-      // A deliberate checkbox change supersedes any remembered preference.
-      restoreHideRoutinesAfterProjectClear = false;
-      if (state.hide_routines) filters.project = "-routine";
-      else if (filters.project === "-routine") filters.project = "";
-      syncChrome();
-      onChange({ project: filters.project, hide_routines: state.hide_routines });
-    });
-    on(root.querySelector("[data-todo-active]"), "click", function (event) {
+     on(root.querySelector("[data-todo-active]"), "click", function (event) {
       var remove = event.target.closest && event.target.closest("[data-todo-remove]");
       if (remove) {
         var key = remove.getAttribute("data-todo-remove");
@@ -684,14 +644,12 @@
           changes.attrs = areaAttrs;
         }
         if (key === "project" && wasExclusion) {
-          changes.hide_routines = false; state.hide_routines = false;
           restoreHideRoutinesAfterProjectClear = false;
         } else if (wasExplicitRoutine && restoreHideRoutinesAfterProjectClear) {
           state.hide_routines = true;
           filters.project = "-routine";
           changes.project = "-routine";
-          changes.hide_routines = true;
-          restoreHideRoutinesAfterProjectClear = false;
+           restoreHideRoutinesAfterProjectClear = false;
         }
         syncChrome();
         onChange(changes);
@@ -758,9 +716,7 @@
       if (searchInput && searchInput !== document.activeElement) {
         searchInput.value = filters.search || "";
       }
-      var hr = root.querySelector("[data-todo-hide-routines]");
-      if (hr) hr.checked = !!state.hide_routines;
-    }
+     }
     return { destroy: function () {
       listeners.forEach(function (entry) {
         entry[0].removeEventListener(entry[1], entry[2]);
