@@ -126,7 +126,7 @@ class TestScriptSyntax:
     @requires_bash
     def test_changelog_checker_syntax(self):
         result = subprocess.run(
-            ["bash", "-n"], input=_read(CHANGELOG_CHECKER).encode("utf-8"),
+            [BASH, "-n"], input=_read(CHANGELOG_CHECKER).encode("utf-8"),
             capture_output=True)
         assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
