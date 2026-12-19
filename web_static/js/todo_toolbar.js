@@ -184,7 +184,7 @@
        '<button type="button" class="btn btn-ghost btn-sm" data-todo-delete-view>Delete view</button>' +
        '<span class="todo-shell-view-message" data-todo-view-message role="status" aria-live="polite"></span></div>' +
       '</div>' +
-      '<div class="todo-shell-search-section">'' +
+      '<div class="todo-shell-search-section">' +
       '<form class="todo-shell-search" data-todo-search-form role="search">' +
       '<label class="sr-only" for="todo-shell-search-input">Search tasks</label>' +
       '<input id="todo-shell-search-input" type="search" data-todo-search value="' +
