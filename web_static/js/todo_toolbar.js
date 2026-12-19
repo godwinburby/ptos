@@ -321,20 +321,23 @@
          try { window.localStorage.setItem("ptos.todo.savedOpen", savedIsOpen() ? "1" : "0"); } catch (e) {}
        });
      }
-    // Keep the search field visible; reveal its Search action while the field is focused.
+    // On mobile, keep the search field visible and reveal its action on focus.
+    // Desktop retains the existing always-visible Search button.
     var searchForm = root.querySelector("[data-todo-search-form]");
     var searchInput = root.querySelector("[data-todo-search]");
     var searchButton = root.querySelector("[data-search-submit]");
+    var compactSearch = !!(window.matchMedia && window.matchMedia("(max-width: 767px)").matches);
     function setSearchOpen(open) {
       if (!searchForm || !searchButton) return;
-      searchButton.hidden = !open;
-      searchForm.classList.toggle("search-focused", open);
+      searchButton.hidden = compactSearch ? !open : false;
+      searchForm.classList.toggle("search-focused", !!open && compactSearch);
     }
+    setSearchOpen(!compactSearch);
     function focusStaysInSearch(node) {
       return !!node && !!searchForm && (searchForm === node || searchForm.contains(node));
     }
     var searchBlurTimer = null;
-    if (searchInput) {
+    if (compactSearch && searchInput) {
       on(searchInput, "focus", function () {
         if (searchBlurTimer) { clearTimeout(searchBlurTimer); searchBlurTimer = null; }
         setSearchOpen(true);
