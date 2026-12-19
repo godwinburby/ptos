@@ -198,11 +198,15 @@
         '</div>' +
          '</div>' +
       '<div class="groupby-bar todo-shell-groupby">' +
+      '<div class="groupby-mobile-topline">' +
       '<button type="button" class="groupby-mobile-toggle" data-groupby-toggle aria-expanded="false" aria-controls="todo-groupby-options">' +
       '<span class="groupby-mobile-label">GROUP BY</span><strong data-groupby-current>' +
       (GROUP_TABS.filter(function (entry) { return entry[0] === (state.groupby || "timeline"); })[0] || GROUP_TABS[0])[1] +
       '</strong><span class="groupby-mobile-chevron" aria-hidden="true">▾</span></button>' +
-      '<div class="groupby-tabs-panel" id="todo-groupby-options" role="tablist" aria-label="Group tasks">' +
+      '<button type="button" class="groupby-sel" onclick="toggleSelectMode()" title="Select multiple tasks">☐ Select</button>' +
+      '</div>' +
+      '<div class="groupby-options-panel" id="todo-groupby-options">' +
+      '<div class="groupby-tabs-panel" role="tablist" aria-label="Group tasks">' +
       GROUP_TABS.map(function (entry) {
         var active = (state.groupby || "timeline") === entry[0];
         return '<button type="button" class="groupby-btn' + (active ? " active" : "") +
@@ -225,7 +229,6 @@
             return option(value, value, selected);
           }).join("") + '</select></label>';
       }).join("") +
-      '<button type="button" class="groupby-sel" onclick="toggleSelectMode()" title="Select multiple tasks">☐ Select</button>' +
       '</div>' +
       '</div>';
 
