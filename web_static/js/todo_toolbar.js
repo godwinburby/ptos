@@ -185,13 +185,11 @@
        '<span class="todo-shell-view-message" data-todo-view-message role="status" aria-live="polite"></span></div>' +
       '</div>' +
       '<div class="todo-shell-search-section">'' +
-      '<div class="todo-shell-search-toggle chip-toggle-bar" data-search-toggle role="button" tabindex="0" aria-expanded="false">' +
-      '<span class="chip-toggle-arrow">&#9654;</span> Search tasks</div>' +
-      '<form class="todo-shell-search" data-todo-search-form role="search" style="display:none;">' +
+      '<form class="todo-shell-search" data-todo-search-form role="search">' +
       '<label class="sr-only" for="todo-shell-search-input">Search tasks</label>' +
       '<input id="todo-shell-search-input" type="search" data-todo-search value="' +
       esc(filters.search) + '" placeholder="Search tasks; use +Project @context pri:A due:today * for wildcard">' +
-      '<button type="submit" class="btn btn-primary btn-sm">Search</button></form>' +
+      '<button type="submit" class="btn btn-primary btn-sm" data-search-submit hidden>Search</button></form>' +
       '</div>' +
         '<div class="todo-shell-active" data-todo-active style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
          currentChips(filters, state.hide_routines) +
@@ -323,33 +321,17 @@
          try { window.localStorage.setItem("ptos.todo.savedOpen", savedIsOpen() ? "1" : "0"); } catch (e) {}
        });
      }
-    // Search section mirrors Quick pick: open on input focus, close after focus leaves.
-    var searchToggle = root.querySelector("[data-search-toggle]");
+    // Keep the search field visible; reveal its Search action while the field is focused.
     var searchForm = root.querySelector("[data-todo-search-form]");
     var searchInput = root.querySelector("[data-todo-search]");
+    var searchButton = root.querySelector("[data-search-submit]");
     function setSearchOpen(open) {
-      if (!searchToggle || !searchForm) return;
-      searchForm.style.display = open ? "flex" : "none";
-      searchToggle.setAttribute("aria-expanded", open ? "true" : "false");
-      searchToggle.classList.toggle("open", open);
-      var arrow = searchToggle.querySelector(".chip-toggle-arrow");
-      if (arrow) arrow.style.transform = open ? "rotate(90deg)" : "";
-    }
-    function searchIsOpen() {
-      return !!searchToggle && searchToggle.getAttribute("aria-expanded") === "true";
+      if (!searchForm || !searchButton) return;
+      searchButton.hidden = !open;
+      searchForm.classList.toggle("search-focused", open);
     }
     function focusStaysInSearch(node) {
-      return !!node && ((searchForm && (searchForm === node || searchForm.contains(node))) ||
-        (searchToggle && searchToggle.contains(node)));
-    }
-    if (searchToggle) {
-      on(searchToggle, "click", function () { setSearchOpen(!searchIsOpen()); });
-      on(searchToggle, "keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          setSearchOpen(!searchIsOpen());
-        }
-      });
+      return !!node && !!searchForm && (searchForm === node || searchForm.contains(node));
     }
     var searchBlurTimer = null;
     if (searchInput) {
