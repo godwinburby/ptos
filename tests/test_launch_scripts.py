@@ -16,6 +16,7 @@ LINUX = os.path.join(ROOT, "run_ptos_linux.sh")
 CHANGELOG_CHECKER = os.path.join(ROOT, "scripts", "check_changelog.sh")
 BAT = os.path.join(ROOT, "run_ptos.bat")
 
+
 def _real_bash_available():
     bash = shutil.which("bash")
     if bash is None:
