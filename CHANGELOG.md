@@ -13,6 +13,14 @@ Format: `[version or date] — description`
 
 - **Add page (no type selected)** ? presets show first, record type selection second, and the raw-paste tool is moved last into a collapsed ?Paste raw record (advanced)? details bar (closed by default, focuses the textarea when opened).
 
+## 2026-12-19
+
+### Web/PWA icon matches the Android launcher icon
+
+- **App icon** — The web app icon is now the same four-tile artwork as the Android launcher icon (calendar, checklist, folder, chart on the blue gradient), rendered directly from the Android vector sources (`web_static/icon-source.svg`). Replaces the old "P in a circle" logo.
+- **Icon set** — Added `icon-192.png`, `icon-512.png`, `icon-512-maskable.png` and `apple-touch-icon.png`. The manifest lists the 192px and 512px icons again (the 192px entry had been dropped) plus a maskable 512px icon, so installed Android PWAs fill the launcher shape. The favicon uses the 192px icon and the iOS home-screen icon uses `apple-touch-icon.png`.
+- **Tests** — `tests/test_pwa_icons.py` checks the manifest, the files on disk and their sizes, that every icon link in `base.html` resolves to a real file, and the exact tile and background colours of the artwork.
+
 ## 2026-12-18
 
 ### Datetime field input standardised
