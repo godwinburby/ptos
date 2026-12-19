@@ -390,9 +390,26 @@
       addToggle.setAttribute("aria-expanded", open ? "true" : "false");
       if (focusInput && open && addInput) addInput.focus();
     }
+    var addPanel = root.querySelector("#todo-mobile-add-panel");
     if (addToggle) on(addToggle, "click", function () {
       setAddOpen(!toolbar.classList.contains("todo-add-open"), true);
     });
+    if (addPanel) {
+      // Close only when focus leaves the entire Add Task panel, not when it
+      // moves between the input, Quick pick, Saved views, or their controls.
+      on(addPanel, "focusout", function (event) {
+        if (!toolbar.classList.contains("todo-add-open")) return;
+        if (event.relatedTarget && addPanel.contains(event.relatedTarget)) return;
+        setAddOpen(false, false);
+      });
+      on(addPanel, "keydown", function (event) {
+        if (event.key === "Escape" && toolbar.classList.contains("todo-add-open")) {
+          event.preventDefault();
+          setAddOpen(false, false);
+          if (addToggle) addToggle.focus();
+        }
+      });
+    }
     on(root.querySelector("[data-todo-add-form]"), "submit", function (event) {
       event.preventDefault();
       var input = root.querySelector("[data-todo-add-input]");
