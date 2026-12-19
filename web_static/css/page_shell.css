@@ -340,4 +340,6 @@
   }
   .todo-shell-search-toggle { min-height:38px; }
 }
+/* The Search action is revealed only while the search field/form has focus. */
+.todo-shell-search button[hidden] { display:none !important; }
 
