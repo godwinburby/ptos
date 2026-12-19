@@ -1876,3 +1876,9 @@ button.area-link {
   color: var(--sub);
   margin: 0 0 var(--space-3);
 }
+
+
+/* Chip section collapse */
+.chip-section.collapsed .chip-group { display:none; }
+.chip-section.collapsed .chip-section-header { margin-bottom:0; }
+
