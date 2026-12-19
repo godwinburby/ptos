@@ -255,91 +255,62 @@
   }
 }
 
-/* Todo compact section controls and focus-driven search */
-.todo-shell-section-toggles {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-  gap:8px;
-  align-items:start;
-  min-width:0;
-}
-.todo-shell-section-toggles > [data-qp-toggle],
-.todo-shell-section-toggles > [data-saved-toggle] {
-  display:flex;
-  align-items:center;
-  min-width:0;
-  min-height:38px;
-  box-sizing:border-box;
-  margin:0 !important;
-  padding:8px 10px;
-  border:1px solid var(--border);
-  border-radius:var(--radius-md);
-  background:var(--bg);
-  font-size:var(--fs-sm) !important;
-}
-.todo-shell-section-toggles > [data-qp-toggle] { grid-column:1; grid-row:1; }
-.todo-shell-section-toggles > [data-saved-toggle] { grid-column:2; grid-row:1; }
-.todo-shell-section-toggles > [data-qp-chips] {
-  grid-column:1 / -1;
-  grid-row:2;
-  min-width:0;
-  margin-top:0 !important;
-}
-.todo-shell-section-toggles > [data-saved-panel] {
-  grid-column:1 / -1;
-  grid-row:3;
-  flex-wrap:wrap;
-  align-items:center;
-  min-width:0;
-  margin-top:0 !important;
-}
-.todo-shell-section-toggles .chip-toggle-arrow,
-.todo-shell-search-toggle .chip-toggle-arrow {
-  flex:0 0 auto;
-  margin-right:6px;
-  transition:transform .15s;
-}
-.todo-shell-search-section { display:grid; gap:6px; min-width:0; }
-.todo-shell-search-toggle {
-  display:flex;
-  align-items:center;
-  min-height:38px;
-  box-sizing:border-box;
-  padding:8px 10px;
-  border:1px solid var(--border);
-  border-radius:var(--radius-md);
-  background:var(--bg);
-  color:var(--sub);
-  font-size:var(--fs-sm);
-  cursor:pointer;
-  user-select:none;
-}
-.todo-shell-search-toggle:hover,
-.todo-shell-section-toggles > [role="button"]:hover {
-  color:var(--text);
-  border-color:var(--accent);
-}
-.todo-shell-search-section .todo-shell-search { margin:0; }
 
+/* Compact Todo section controls on mobile; desktop toolbar stays unchanged. */
 @media (max-width:767px) {
-  .todo-shell-section-toggles { gap:6px; }
+  .todo-shell-section-toggles {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:6px;
+    align-items:start;
+    min-width:0;
+  }
   .todo-shell-section-toggles > [data-qp-toggle],
   .todo-shell-section-toggles > [data-saved-toggle] {
+    display:flex;
+    align-items:center;
+    min-width:0;
+    min-height:38px;
+    box-sizing:border-box;
+    margin:0 !important;
     padding:7px 8px;
+    border:1px solid var(--border);
+    border-radius:var(--radius-md);
+    background:var(--bg);
     font-size:var(--fs-sm) !important;
+  }
+  .todo-shell-section-toggles > [data-qp-toggle] { grid-column:1; grid-row:1; }
+  .todo-shell-section-toggles > [data-saved-toggle] { grid-column:2; grid-row:1; }
+  .todo-shell-section-toggles > [data-qp-chips] {
+    grid-column:1 / -1;
+    grid-row:2;
+    min-width:0;
+    margin-top:0 !important;
+  }
+  .todo-shell-section-toggles > [data-saved-panel] {
+    grid-column:1 / -1;
+    grid-row:3;
+    flex-wrap:wrap;
+    align-items:center;
+    min-width:0;
+    margin-top:0 !important;
+  }
+  .todo-shell-section-toggles .chip-toggle-arrow {
+    flex:0 0 auto;
+    margin-right:6px;
+    transition:transform .15s;
   }
   .todo-shell-section-toggles > [data-saved-toggle] [data-todo-saved-name] {
     overflow:hidden;
     text-overflow:ellipsis;
     white-space:nowrap;
   }
+  .todo-shell-search-section { display:grid; gap:6px; min-width:0; }
+  .todo-shell-search-section .todo-shell-search { margin:0; }
+  .todo-shell-search button[hidden] { display:none !important; }
   .add-chips {
     max-height:min(52dvh,420px);
     padding-bottom:18px;
     scrollbar-width:thin;
   }
-  .todo-shell-search-toggle { min-height:38px; }
 }
-/* The Search action is revealed only while the search field/form has focus. */
-.todo-shell-search button[hidden] { display:none !important; }
-
