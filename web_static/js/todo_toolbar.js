@@ -111,6 +111,7 @@
       : "";
 
     root.innerHTML = '<div class="todo-shell-toolbar">' +
+      '<button type="button" class="todo-mobile-add-toggle" data-todo-add-toggle aria-expanded="false">＋ Add task</button>' +
       '<form class="todo-shell-add" data-todo-add-form>' +
       '<label class="sr-only" for="todo-shell-add-input">Add a task</label>' +
       '<input id="todo-shell-add-input" type="text" data-todo-add-input ' +
@@ -378,6 +379,18 @@
       syncChrome();
       onChange(params);
     });
+    var toolbar = root.querySelector(".todo-shell-toolbar");
+    var addToggle = root.querySelector("[data-todo-add-toggle]");
+    var addInput = root.querySelector("[data-todo-add-input]");
+    function setAddOpen(open, focusInput) {
+      if (!toolbar || !addToggle) return;
+      toolbar.classList.toggle("todo-add-open", !!open);
+      addToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (focusInput && open && addInput) addInput.focus();
+    }
+    if (addToggle) on(addToggle, "click", function () {
+      setAddOpen(!toolbar.classList.contains("todo-add-open"), true);
+    });
     on(root.querySelector("[data-todo-add-form]"), "submit", function (event) {
       event.preventDefault();
       var input = root.querySelector("[data-todo-add-input]");
@@ -401,9 +414,11 @@
         if (!result || !result.ok) {
           message.textContent = (result && result.error) || "Could not add task";
           message.hidden = false;
+          setAddOpen(true, false);
           return;
         }
         input.value = "";
+        setAddOpen(false, false);
         root.querySelectorAll("[data-qp-chips] .add-chip.selected").forEach(function (chip) {
           chip.classList.remove("selected");
         });
@@ -411,6 +426,7 @@
       }).catch(function () {
         message.textContent = "Could not add task. Check your connection and try again.";
         message.hidden = false;
+        setAddOpen(true, false);
       }).then(function () { button.disabled = false; });
     });
     on(root.querySelector("[data-todo-form-add]"), "click", function () {
