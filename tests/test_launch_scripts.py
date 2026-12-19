@@ -13,6 +13,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "run_ptos_android.sh")
 LINUX = os.path.join(ROOT, "run_ptos_linux.sh")
+CHANGELOG_CHECKER = os.path.join(ROOT, "scripts", "check_changelog.sh")
 BAT = os.path.join(ROOT, "run_ptos.bat")
 
 requires_bash = pytest.mark.skipif(shutil.which("bash") is None,
@@ -40,8 +41,16 @@ class TestScriptSyntax:
     @requires_bash
     @pytest.mark.parametrize("script", [ANDROID, LINUX])
     def test_bash_n(self, script):
-        result = subprocess.run(["bash", "-n"], input=_read(script), capture_output=True, text=True)
-        assert result.returncode == 0, result.stderr
+        result = subprocess.run(
+            ["bash", "-n"], input=_read(script).encode("utf-8"), capture_output=True)
+        assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+
+    @requires_bash
+    def test_changelog_checker_syntax(self):
+        result = subprocess.run(
+            ["bash", "-n"], input=_read(CHANGELOG_CHECKER).encode("utf-8"),
+            capture_output=True)
+        assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
 class TestAndroidLauncher:
