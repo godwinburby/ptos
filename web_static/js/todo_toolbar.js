@@ -70,6 +70,9 @@
     var filters = Object.assign({
       project: "", context: "", priority: "", due: "", search: "", linked_to: "", area: ""
     }, state.filters || {});
+    // Remember the user's broad Hide routines preference while an explicit +routine
+    // project filter temporarily overrides it.
+    var restoreHideRoutinesAfterProjectClear = false;
     var attrOptions = normalizeAttrs(state.attrs);
     filters.attrs = normalizeAttrs((state.filters && state.filters.attrs) || {});
     if (filters.area && !filters.attrs.area) {
@@ -368,6 +371,7 @@
         filters.project = params.project;
         // An explicit +routine inclusion overrides the broad Hide routines exclusion.
         if (state.hide_routines && String(params.project).toLowerCase() === "routine") {
+          restoreHideRoutinesAfterProjectClear = true;
           state.hide_routines = false;
           params.hide_routines = false;
         }
@@ -659,6 +663,8 @@
     var hrNode = root.querySelector("[data-todo-hide-routines]");
     if (hrNode) on(hrNode, "change", function (event) {
       state.hide_routines = !!event.target.checked;
+      // A deliberate checkbox change supersedes any remembered preference.
+      restoreHideRoutinesAfterProjectClear = false;
       if (state.hide_routines) filters.project = "-routine";
       else if (filters.project === "-routine") filters.project = "";
       syncChrome();
@@ -669,6 +675,7 @@
       if (remove) {
         var key = remove.getAttribute("data-todo-remove");
         var wasExclusion = String(filters[key] || "").charAt(0) === "-";
+        var wasExplicitRoutine = key === "project" && String(filters.project || "").toLowerCase() === "routine";
         var changes = {}; changes[key] = ""; filters[key] = "";
         if (key === "area") {
           var areaAttrs = Object.assign({}, filters.attrs);
@@ -678,6 +685,13 @@
         }
         if (key === "project" && wasExclusion) {
           changes.hide_routines = false; state.hide_routines = false;
+          restoreHideRoutinesAfterProjectClear = false;
+        } else if (wasExplicitRoutine && restoreHideRoutinesAfterProjectClear) {
+          state.hide_routines = true;
+          filters.project = "-routine";
+          changes.project = "-routine";
+          changes.hide_routines = true;
+          restoreHideRoutinesAfterProjectClear = false;
         }
         syncChrome();
         onChange(changes);
