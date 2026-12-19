@@ -1,6 +1,7 @@
 """Sidecar file locking — file_lock helper + write-helper coverage (spec Part B, tests 1-9)."""
 import ast
 import contextlib
+import errno
 import os
 import signal
 import socket
@@ -339,6 +340,24 @@ class TestLockfileFallback:
 
     def test_max_age_constant_is_ten_minutes(self):
         assert ptos._LOCK_MAX_AGE_SECONDS == 600.0
+
+    def test_permission_denied_open_retries_as_lock_contention(
+            self, tmp_path, lockfile_mode, monkeypatch):
+        path = str(tmp_path / "permission-race.log")
+        lock_path = path + ".lock"
+        real_open = os.open
+        attempts = []
+
+        def open_with_transient_sharing_error(filename, flags, *args, **kwargs):
+            if filename == lock_path and not attempts:
+                attempts.append("sharing violation")
+                raise PermissionError(errno.EACCES, "Permission denied", filename)
+            return real_open(filename, flags, *args, **kwargs)
+
+        monkeypatch.setattr(ptos.os, "open", open_with_transient_sharing_error)
+        monkeypatch.setattr(ptos, "_LOCK_RETRY_SECONDS", 0.001)
+        with ptos.file_lock(path, timeout=1.0):
+            assert attempts == ["sharing violation"]
 
     def test_editor_and_appender_race(self, tmp_path, lockfile_mode):
         path = str(tmp_path / "race.log")

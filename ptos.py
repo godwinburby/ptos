@@ -1426,6 +1426,17 @@ def _acquire_pid_lock(lock_path, display_path, deadline):
                 raise FileBusyError(f"{display_path} is busy; try again")
             time.sleep(_LOCK_RETRY_SECONDS)
             continue
+        except PermissionError as e:
+            # Windows can report EACCES (rather than FileExistsError) when
+            # O_EXCL encounters a lockfile that another process has open.
+            # Treat that sharing conflict as contention and retry until the
+            # normal lock timeout, rather than leaking a raw PermissionError.
+            if not _lock_busy(e):
+                raise
+            if time.monotonic() >= deadline:
+                raise FileBusyError(f"{display_path} is busy; try again")
+            time.sleep(_LOCK_RETRY_SECONDS)
+            continue
         try:
             owner = f"{os.getpid()}\n{socket.gethostname()}\n"
             os.write(fd, owner.encode("utf-8"))

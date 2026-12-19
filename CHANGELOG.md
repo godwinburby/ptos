@@ -4,6 +4,12 @@ All notable changes to PTOS are recorded here.
 
 ## 2026-12-20
 
+### File-locking and CSS baseline maintenance
+- **Windows lockfile fallback** — Retry Windows permission-denied sharing conflicts while opening an existing lockfile, reporting a normal lock timeout instead of leaking a raw permission error.
+- **CSS ratchet** — Update the recorded hexadecimal-colour baseline from 164 to 163 after the existing count decreased.
+
+## 2026-12-20
+
 ### Todo mobile task entry
 - **Quick pick focus behavior** — Open Quick pick when the Add Task input receives focus, and close it when the input loses focus.
 
