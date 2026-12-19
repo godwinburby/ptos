@@ -5,6 +5,7 @@ All notable changes to PTOS are recorded here.
 ## 2026-12-20
 
 ### Todo mobile task entry
+- **Quick pick focus behavior** — Open Quick pick when the Add Task input receives focus, and close it when the input loses focus.
 
 - **Add Task** — Keep the task input and Add button visible on mobile; remove the extra Add Task disclosure step.
 - **Quick pick and Saved views** — Keep both helper sections independently collapsible and collapsed by default.
