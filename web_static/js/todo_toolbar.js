@@ -580,7 +580,17 @@
 
     if (addInput) {
       on(addInput, "focus", function () { setQpOpen(true); });
-      on(addInput, "blur", function () { setQpOpen(false); });
+      // Moving focus from the input to a Quick Pick tile (or its toggle) must
+      // not hide the panel before the tile click can be handled. Defer the
+      // close until the focus transition has completed, then close only when
+      // focus has moved outside the Quick Pick controls.
+      on(addInput, "blur", function () {
+        window.setTimeout(function () {
+          var active = document.activeElement;
+          if (active === qpToggle || (qpChips && qpChips.contains(active))) return;
+          setQpOpen(false);
+        }, 0);
+      });
     }
     if (qpToggle) {
       on(qpToggle, "click", function () { setQpOpen(!qpIsOpen()); });
