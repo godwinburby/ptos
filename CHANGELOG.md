@@ -10,6 +10,11 @@ All notable changes to PTOS are recorded here.
 
 ## 2026-12-20
 
+### Todo Quick Pick mobile interaction
+- **Quick Pick selection** — Keep the Quick Pick panel open during the Add Task input-to-tile focus transition so tapping a tile inserts its due date, priority, project, context, or other token into the task text as expected. The panel still closes when focus moves outside its controls.
+
+## 2026-12-20
+
 ### Todo mobile task entry
 - **Quick pick focus behavior** — Open Quick pick when the Add Task input receives focus, and close it when the input loses focus.
 
