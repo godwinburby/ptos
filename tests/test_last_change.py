@@ -108,7 +108,9 @@ class TestGetLastChange:
         rp = os.path.join(ptos.RECORDS_DIR, "2026.log")
         with open(rp, "w", encoding="utf-8") as f:
             f.write("2026-10-09 type=x\n")
-        _set_all_mtime(time.time() - 3900)
+        # Leave a small margin above the 65-minute boundary so filesystem and
+        # scheduler timing cannot make this exact-label assertion flaky.
+        _set_all_mtime(time.time() - 3910)
         ptos._reset_last_change()
         assert get_last_change()["label"] == "1 hr 5 min ago"
 
