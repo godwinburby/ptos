@@ -1038,14 +1038,12 @@ class TestGetDueTodos:
         assert len(result) == 1
 
     def test_threshold_with_time_in_future(self):
-        """Task thresholded for later today should not surface yet."""
-        today = dt.date.today()
-        now = dt.datetime.now()
-        # set threshold to 1 hour from now
-        future_time = (now + dt.timedelta(hours=1)).strftime("%H:%M")
+        """Task thresholded for later should not surface yet."""
+        future_dt = dt.datetime.now() + dt.timedelta(hours=1)
         todos = [
-            Todo(description="Threshold later", due=today, threshold=today,
-                 threshold_time=future_time, line_no=1),
+            Todo(description="Threshold later", due=dt.date.today(),
+                 threshold=future_dt.date(),
+                 threshold_time=future_dt.strftime("%H:%M"), line_no=1),
         ]
         result = get_due_todos(todos)
         assert len(result) == 0
