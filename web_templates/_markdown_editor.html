@@ -342,11 +342,23 @@
   var _conflictRev = null;   // set while the conflict banner is open (autosave frozen)
   var _retried423 = false;
 
-  var _toolbarMore = document.querySelector(".md-toolbar-journal .md-toolbar-more");
+  var _toolbar = document.querySelector(".md-toolbar-journal");
+  var _toolbarMore = _toolbar && _toolbar.querySelector(".md-toolbar-more");
   var _toolbarMenu = _toolbarMore && _toolbarMore.querySelector(".md-toolbar-menu");
-  var _toolbarSecondary = document.querySelector(".md-toolbar-journal .md-toolbar-secondary");
+  var _toolbarSecondary = _toolbar && _toolbar.querySelector(".md-toolbar-secondary");
   if (_toolbarMenu && _toolbarSecondary) {
-    while (_toolbarSecondary.firstChild) _toolbarMenu.appendChild(_toolbarSecondary.firstChild);
+    var _compactToolbar = window.matchMedia("(max-width: 767px)");
+    function _placeToolbarActions() {
+      if (_compactToolbar.matches && _toolbarSecondary.parentNode !== _toolbarMenu) {
+        _toolbarMenu.appendChild(_toolbarSecondary);
+      } else if (!_compactToolbar.matches && _toolbarSecondary.parentNode !== _toolbar) {
+        _toolbar.insertBefore(_toolbarSecondary, _toolbarMore);
+        _toolbarMore.open = false;
+      }
+    }
+    _placeToolbarActions();
+    if (_compactToolbar.addEventListener) _compactToolbar.addEventListener("change", _placeToolbarActions);
+    else if (_compactToolbar.addListener) _compactToolbar.addListener(_placeToolbarActions);
     _toolbarMore.addEventListener("toggle", function() {
       if (_toolbarMore.open) {
         var first = _toolbarMenu.querySelector("button");
