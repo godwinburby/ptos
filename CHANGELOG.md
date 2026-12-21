@@ -4,6 +4,10 @@ All notable changes to PTOS are recorded here.
 
 ## 2026-12-21
 
+### Compact mobile journal toolbar
+
+- **Journal focus** — Keep Edit and Preview prominent on phones; move Colour, Blocks, and Insert view into a More menu to give the Markdown content more vertical room. Desktop and the shared Notes toolbar remain unchanged.
+
 ### Mobile Pomodoro dock
 
 - **Compact mobile timer** — Keep the persistent Pomodoro timer as a slim, expandable dock on phones, with tighter spacing and the expanded controls sized to fit narrow screens.

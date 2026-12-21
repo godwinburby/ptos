@@ -1,0 +1,18 @@
+from pathlib import Path
+
+
+def test_journal_uses_compact_mobile_markdown_toolbar():
+    root = Path(__file__).resolve().parents[1]
+    journal = (root / "web_templates" / "journal.html").read_text(encoding="utf-8")
+    editor = (root / "web_templates" / "_markdown_editor.html").read_text(encoding="utf-8")
+
+    assert "{% set compact_mobile_toolbar = true %}" in journal
+    assert 'id="btn-edit"' in editor
+    assert 'id="btn-preview"' in editor
+    assert 'class="md-toolbar-more"' in editor
+    assert 'class="md-toolbar-menu"' in editor
+    assert ".md-toolbar-journal .md-toolbar-secondary { display:none; }" in editor
+    assert ".md-toolbar-journal .md-toolbar-more { display:block; }" in editor
+    assert 'id="btn-syntax"' in editor
+    assert 'id="btn-blocks"' in editor
+    assert 'id="btn-insert"' in editor

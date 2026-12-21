@@ -17,17 +17,23 @@
 {% set _ph  = placeholder | default("Start writing\u2026") %}
 {% set _h   = height | default("65vh") %}
 
-<div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap;">
-  <button id="btn-edit"    onclick="setMode('edit')"    class="btn btn-sm btn-primary">✎ Edit</button>
-  <button id="btn-syntax"  onclick="toggleSyntax()"     class="btn btn-sm btn-ghost"
-          title="Colour view (rendered once, not live)">🎨 Colour</button>
+<div class="md-toolbar{% if compact_mobile_toolbar|default(false) %} md-toolbar-journal{% endif %}" style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap;">
+  <button id="btn-edit" onclick="setMode('edit')" class="btn btn-sm btn-primary">✎ Edit</button>
   <button id="btn-preview" onclick="setMode('preview')" class="btn btn-sm btn-ghost">👁 Preview</button>
-  <button id="btn-blocks"  onclick="setMode('blocks')"  class="btn btn-sm btn-ghost"
-          title="Edit as blocks — add, edit, move and delete">⬚ Blocks</button>
-  <button id="btn-insert"  onclick="openSlashMenu(document.getElementById('{{ _eid }}'))"
-          class="btn btn-sm btn-ghost" title="Insert a query or view embed">⊞ Insert view</button>
-  <button id="btn-split"   onclick="setMode('split')"   class="btn btn-sm btn-ghost"
-          style="display:none;">⬛ Split</button>
+  <div class="md-toolbar-secondary">
+    <button id="btn-syntax" onclick="toggleSyntax()" class="btn btn-sm btn-ghost"
+            title="Colour view (rendered once, not live)">🎨 Colour</button>
+    <button id="btn-blocks" onclick="setMode('blocks')" class="btn btn-sm btn-ghost"
+            title="Edit as blocks — add, edit, move and delete">⬚ Blocks</button>
+    <button id="btn-insert" onclick="openSlashMenu(document.getElementById('{{ _eid }}'))"
+            class="btn btn-sm btn-ghost" title="Insert a query or view embed">⊞ Insert view</button>
+    <button id="btn-split" onclick="setMode('split')" class="btn btn-sm btn-ghost"
+            style="display:none;">⬛ Split</button>
+  </div>
+  <details class="md-toolbar-more">
+    <summary class="btn btn-sm btn-ghost" aria-label="More editor actions">⋯ More</summary>
+    <div class="md-toolbar-menu"></div>
+  </details>
 </div>
 
 <div id="md-conflict-banner" class="md-conflict" style="display:none;">
@@ -302,6 +308,23 @@
     resize:vertical;outline:none;
   }
   .md-block-edit-actions { display:flex;gap:8px;margin-top:8px; }
+  .md-toolbar-secondary { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+  .md-toolbar-more { display:none;position:relative; }
+  .md-toolbar-more summary { list-style:none;cursor:pointer; }
+  .md-toolbar-more summary::-webkit-details-marker { display:none; }
+  .md-toolbar-menu { position:absolute;right:0;top:calc(100% + 6px);z-index:30;
+    display:flex;flex-direction:column;gap:6px;min-width:150px;padding:8px;
+    background:var(--card);border:1px solid var(--border);border-radius:var(--radius-md);
+    box-shadow:var(--shadow-2); }
+  .md-toolbar-menu button { width:100%;justify-content:flex-start;white-space:nowrap; }
+  @media (max-width:767px) {
+    .md-toolbar-journal { gap:6px !important;margin-bottom:8px !important;flex-wrap:nowrap !important; }
+    .md-toolbar-journal > button { flex:1;justify-content:center;padding:8px 10px; }
+    .md-toolbar-journal .md-toolbar-secondary { display:none; }
+    .md-toolbar-journal .md-toolbar-more { display:block; }
+    .md-toolbar-journal .md-toolbar-menu { min-width:164px; }
+    .md-toolbar-journal .md-toolbar-menu button { display:flex; }
+  }
   @media (min-width:768px) { #btn-split { display:inline-flex !important; } }
   @media (max-width:767px) {
     #editor-wrap.stacked { flex-direction:column; }
@@ -318,6 +341,31 @@
   var _editGen = 0;          // bumped per keystroke; a save clears _dirty only if unchanged
   var _conflictRev = null;   // set while the conflict banner is open (autosave frozen)
   var _retried423 = false;
+
+  var _toolbar = document.querySelector(".md-toolbar-journal");
+  var _toolbarMore = _toolbar && _toolbar.querySelector(".md-toolbar-more");
+  var _toolbarMenu = _toolbarMore && _toolbarMore.querySelector(".md-toolbar-menu");
+  var _toolbarSecondary = _toolbar && _toolbar.querySelector(".md-toolbar-secondary");
+  if (_toolbarMenu && _toolbarSecondary) {
+    var _compactToolbar = window.matchMedia("(max-width: 767px)");
+    function _placeToolbarActions() {
+      if (_compactToolbar.matches && _toolbarSecondary.parentNode !== _toolbarMenu) {
+        _toolbarMenu.appendChild(_toolbarSecondary);
+      } else if (!_compactToolbar.matches && _toolbarSecondary.parentNode !== _toolbar) {
+        _toolbar.insertBefore(_toolbarSecondary, _toolbarMore);
+        _toolbarMore.open = false;
+      }
+    }
+    _placeToolbarActions();
+    if (_compactToolbar.addEventListener) _compactToolbar.addEventListener("change", _placeToolbarActions);
+    else if (_compactToolbar.addListener) _compactToolbar.addListener(_placeToolbarActions);
+    _toolbarMore.addEventListener("toggle", function() {
+      if (_toolbarMore.open) {
+        var first = _toolbarMenu.querySelector("button");
+        if (first) first.focus();
+      }
+    });
+  }
 
   var _mainTextarea = document.getElementById(_eid);
   if (_mainTextarea && window.PtosToolbar) window.PtosToolbar.attach(_mainTextarea, { preview: false });
