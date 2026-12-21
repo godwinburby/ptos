@@ -4,6 +4,11 @@ All notable changes to PTOS are recorded here.
 
 ## 2026-12-21
 
+### Mobile journal More menu fix
+
+- Fix: display secondary toolbar actions when they are moved into the mobile More menu.
+
+
 ### Compact mobile journal toolbar
 
 - **Journal focus** — Keep Edit and Preview prominent on phones; move Colour, Blocks, and Insert view into a More menu to give the Markdown content more vertical room. Desktop and the shared Notes toolbar remain unchanged.

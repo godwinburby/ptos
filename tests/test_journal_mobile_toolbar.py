@@ -12,6 +12,7 @@ def test_journal_uses_compact_mobile_markdown_toolbar():
     assert 'class="md-toolbar-more"' in editor
     assert 'class="md-toolbar-menu"' in editor
     assert ".md-toolbar-journal .md-toolbar-secondary { display:none; }" in editor
+    assert ".md-toolbar-journal .md-toolbar-menu .md-toolbar-secondary" in editor
     assert ".md-toolbar-journal .md-toolbar-more { display:block; }" in editor
     assert 'id="btn-syntax"' in editor
     assert 'id="btn-blocks"' in editor
