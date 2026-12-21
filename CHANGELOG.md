@@ -2,6 +2,13 @@
 
 All notable changes to PTOS are recorded here.
 
+## 2026-12-21
+
+### Mobile Pomodoro dock
+
+- **Compact mobile timer** — Keep the persistent Pomodoro timer as a slim, expandable dock on phones, with tighter spacing and the expanded controls sized to fit narrow screens.
+- **Navigation clearance** — Position the dock above the mobile bottom navigation and safe-area inset so its full border remains visible.
+
 ## 2026-12-20
 
 ### File-locking and CSS baseline maintenance
