@@ -826,3 +826,8 @@
     font-size: var(--fs-md); line-height: 1; color: var(--sub); margin-left: auto;
   }
   .fav-star:hover, .fav-star.on { color: var(--accent); }
+
+/* Compact mobile journal editor toolbar */
+.md-toolbar-more { position:relative; }
+.md-toolbar-secondary { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+.md-toolbar-menu { display:flex;flex-direction:column;gap:6px; }
