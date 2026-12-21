@@ -20,3 +20,12 @@ def test_journal_uses_compact_mobile_markdown_toolbar():
     assert 'id="btn-syntax"' in editor
     assert 'id="btn-blocks"' in editor
     assert 'id="btn-insert"' in editor
+
+
+
+def test_pages_use_compact_mobile_markdown_toolbar():
+    root = Path(__file__).resolve().parents[1]
+    pages = (root / "web_templates" / "notes_edit.html").read_text(encoding="utf-8")
+
+    assert "{% set compact_mobile_toolbar = true %}" in pages
+    assert '{% include "_markdown_editor.html" with context %}' in pages
