@@ -7,6 +7,7 @@ All notable changes to PTOS are recorded here.
 ### Mobile journal More menu fix
 
 - Fix: display secondary toolbar actions when they are moved into the mobile More menu.
+- Fix: close the mobile More menu when the user clicks or taps outside it.
 
 
 ### Compact mobile journal toolbar
