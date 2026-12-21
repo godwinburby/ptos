@@ -1,3 +1,9 @@
+## Unreleased
+
+### Fixes
+- **Habits mobile calendar width** — apply full-width, seven-column sizing to the active page-shell habit calendar; scale day cells for mobile screens instead of changing only the legacy Habits template.
+- **Regression test** — verify the page-shell calendar stylesheet used by the normal habits route.
+
 # CHANGELOG
 
 All notable changes to PTOS are recorded here.

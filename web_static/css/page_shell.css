@@ -667,3 +667,26 @@
     margin-bottom:6px;
   }
 }
+
+
+/* Habits page-shell calendar: use the available mobile card width. */
+@media (max-width:767px) {
+  .page-shell-widget .card[data-habit] .emb-cal {
+    display:table;
+    width:100%;
+    table-layout:fixed;
+    border-spacing:3px;
+  }
+  .page-shell-widget .card[data-habit] .emb-cal th.emb-cal-wd {
+    width:14.2857%;
+    padding:3px 0;
+  }
+  .page-shell-widget .card[data-habit] .emb-cal td.emb-cal-cell {
+    width:auto;
+    height:clamp(34px, calc((100vw - 96px) / 7), 52px);
+    box-sizing:border-box;
+    padding:0;
+    line-height:1;
+    text-align:center;
+  }
+}

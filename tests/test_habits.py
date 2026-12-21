@@ -574,11 +574,12 @@ class TestHabitsPageShell:
 
 
 
-def test_habits_calendar_uses_full_width_seven_column_mobile_grid():
+def test_habits_page_shell_calendar_uses_full_mobile_width():
     root = pathlib.Path(__file__).resolve().parents[1]
-    template = (root / "web_templates" / "habits.html").read_text(encoding="utf-8")
+    css = (root / "web_static" / "css" / "page_shell.css").read_text(encoding="utf-8")
 
-    assert "@media (max-width:700px)" in template
-    assert ".habit-month" in template and "width:100%" in template
-    assert "grid-template-columns:repeat(7,minmax(0,1fr))" in template
-    assert "aspect-ratio:1" in template
+    assert "@media (max-width:767px)" in css
+    assert ".page-shell-widget .card[data-habit] .emb-cal" in css
+    assert "width:100%" in css
+    assert "table-layout:fixed" in css
+    assert "height:clamp(34px, calc((100vw - 96px) / 7), 52px)" in css
