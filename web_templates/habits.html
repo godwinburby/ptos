@@ -26,6 +26,32 @@
   .habit-cell.today { outline:2px solid var(--accent); }
   .habit-cell.clickable { cursor:pointer;transition:transform .1s,opacity .1s; }
   .habit-cell.clickable:hover { transform:scale(1.15);opacity:.85; }
+
+  @media (max-width:700px) {
+    .habit-month {
+      display:block;
+      width:100%;
+      max-width:100%;
+      box-sizing:border-box;
+    }
+    .habit-month-week-row {
+      display:grid;
+      grid-template-columns:repeat(7,minmax(0,1fr));
+      width:100%;
+    }
+    .habit-weekday,
+    .habit-cell {
+      width:auto;
+      min-width:0;
+      height:auto;
+      aspect-ratio:1;
+      box-sizing:border-box;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      line-height:1;
+    }
+  }
   .habit-legend { display:flex;align-items:center;gap:6px;font-size:11px;color:var(--sub); }
   .habit-empty { text-align:center;padding:40px;color:var(--sub);font-size:14px; }
 </style>

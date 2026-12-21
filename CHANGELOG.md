@@ -4,6 +4,11 @@ All notable changes to PTOS are recorded here.
 
 ## 2026-12-21
 
+### Full-width mobile Habits calendar
+
+- Expand each habit month calendar across the available mobile card width, with seven equal day columns and square day cells. Desktop layout remains unchanged.
+
+
 ### Compact mobile Pages toolbar
 
 - Keep Edit and Preview visible on phones when editing Pages; move Colour, Blocks, Insert view, and other secondary editor actions into the More menu. Desktop layout remains unchanged.
