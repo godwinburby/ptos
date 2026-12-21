@@ -571,3 +571,14 @@ class TestHabitsPageShell:
         body = app.test_client().get("/habits?legacy=1").get_data(as_text=True)
         assert "habits-header" in body
         assert "shiftHabitMonth" in body
+
+
+
+def test_habits_calendar_uses_full_width_seven_column_mobile_grid():
+    root = pathlib.Path(__file__).resolve().parents[1]
+    template = (root / "web_templates" / "habits.html").read_text(encoding="utf-8")
+
+    assert "@media (max-width:700px)" in template
+    assert ".habit-month" in template and "width:100%" in template
+    assert "grid-template-columns:repeat(7,minmax(0,1fr))" in template
+    assert "aspect-ratio:1" in template
