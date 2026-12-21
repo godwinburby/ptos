@@ -778,7 +778,14 @@
     .pomo-ctrl-resume { background:var(--success); color:white; }
     .pomo-ctrl-stop { background:var(--error); color:white; }
     @media (max-width:767px) {
-      .pomo-pill { max-width:calc(100vw - 32px); }
+      .pomo-pill {
+        bottom:calc(var(--nav-h) + var(--safe-b) + 8px);
+        max-width:calc(100vw - 32px);
+        min-width:0;
+      }
+      .pomo-row { gap:8px; padding:8px 10px; }
+      .pomo-pill.expanded { width:min(280px, calc(100vw - 32px)); }
+      .pomo-pill.expanded .pomo-controls { padding:0 10px 8px; }
     }
     @media (min-width:768px) {
       .pomo-pill { bottom:20px; left:20px; }
