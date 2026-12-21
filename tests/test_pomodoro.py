@@ -132,3 +132,13 @@ class TestPomodoroLogWeb:
         resp = client.post("/api/pomo-log", json={"task": "work"})
         data = resp.get_json()
         assert data["ok"] is False
+
+class TestPomodoroMobilePresentation:
+    def test_mobile_dock_respects_bottom_navigation_and_compact_spacing(self):
+        from pathlib import Path
+
+        css = (Path(__file__).resolve().parents[1] / "web_static" / "css" / "base.css").read_text(encoding="utf-8")
+        assert "bottom:calc(var(--nav-h) + var(--safe-b) + 8px)" in css
+        assert ".pomo-row { gap:8px; padding:8px 10px; }" in css
+        assert ".pomo-pill.expanded { width:min(280px, calc(100vw - 32px)); }" in css
+        assert ".pomo-pill.expanded .pomo-controls { padding:0 10px 8px; }" in css
