@@ -4,6 +4,10 @@ All notable changes to PTOS are recorded here.
 
 ## 2026-12-21
 
+### Compact mobile Pages toolbar
+
+- Keep Edit and Preview visible on phones when editing Pages; move Colour, Blocks, Insert view, and other secondary editor actions into the More menu. Desktop layout remains unchanged.
+
 ### Mobile journal More menu fix
 
 - Fix: display secondary toolbar actions when they are moved into the mobile More menu.
