@@ -140,6 +140,10 @@
     {% include 'icons/todo.html' ignore missing %}
     <span>Todo</span>
   </a>
+  <a href="/journal" class="nav-item {% if tab=='journal' %}active{% endif %}">
+    {% include 'icons/journal.html' ignore missing %}
+    <span>Journal</span>
+  </a>
   <a href="/browse" class="nav-item {% if tab=='browse' %}active{% endif %}">
     {% include 'icons/browse.html' ignore missing %}
     <span>Browse</span>
