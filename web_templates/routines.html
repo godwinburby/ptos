@@ -19,11 +19,14 @@
   .routine-item {
     display:flex; align-items:center; gap:12px; padding:8px 0;
     border-bottom:1px solid var(--border-lt);
+    min-width: 0;
   }
   .routine-item:last-child { border-bottom:none; }
   .routine-item .todo-check { width:22px; height:22px; }
   .routine-desc {
     font-size:15px; font-weight:600; color:var(--text); flex:1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     transition: opacity 0.3s; cursor:pointer;
   }
   .routine-desc:hover { text-decoration:underline; }
@@ -73,6 +76,14 @@
   .routine-item.completed .routine-time,
   .routine-item.completed .routine-del { opacity:0.5; }
   .routine-item.completed .routine-desc { text-decoration:line-through; cursor:default; }
+  #view-cards .rc-main, #view-cards .rc-meta { min-width:0; }
+  #view-cards .rc-desc { flex:1 1 0; }
+  #view-cards .rc-del { margin-left:auto; }
+  @media (min-width:768px) {
+    #view-cards .rc-main, #view-cards .rc-meta { display:contents; }
+    #view-cards .rc-del { order:10; }
+  }
+
   .routine-empty {
     text-align:center; padding:40px 20px; color:var(--sub); font-size:14px;
   }
@@ -99,7 +110,7 @@
   .routine-help .routine-example .due { color:var(--warn); }
   .routine-help .routine-example .rec { color:var(--sub); }
 
-  .rv-header { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .rv-header { display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap: wrap; }
   .rv-toggle { display:flex; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
   .rv-toggle button {
     padding:5px 14px; border:none; background:var(--card); color:var(--sub);
@@ -111,11 +122,11 @@
   .rv-toggle button:hover:not(.active) { background:var(--bg); }
 
   .rv-timeline {
-    position:relative; display:grid; grid-template-columns:62px 1fr;
+    position:relative; display:grid; grid-template-columns:52px minmax(0, 1fr);
     background:var(--card); border:1px solid var(--border); border-radius:12px;
-    overflow-y:auto;
+    overflow-y:auto; overflow-x:hidden;
   }
-  .rv-hours { position:relative; border-right:1px solid var(--border); }
+  .rv-hours { position:relative; border-right:1px solid var(--border); min-width: 0; }
   .rv-hour {
     position:absolute; width:100%; display:flex; align-items:flex-start;
     padding-right:6px; justify-content:flex-end;
@@ -129,31 +140,41 @@
     border-top:1px solid var(--border-lt);
   }
 
-  .rv-blocks { position:relative; }
+  .rv-blocks { position:relative; min-width: 0; }
   .rv-block {
+    min-width: 0;
     position:absolute; left:6px; right:6px;
-    border-radius:6px; padding:4px 8px; cursor:pointer;
+    border-radius:6px; padding:6px 8px; cursor:pointer;
     overflow:hidden; border-left:3px solid;
     transition:opacity .3s;
+    display:flex; flex-direction:column; gap:4px;
   }
   .rv-block:hover { filter:brightness(0.95); }
   .rv-block.past { opacity:0.4; }
   .rv-block.done { opacity:0.45; }
   .rv-block.done .rv-block-desc { text-decoration:line-through; }
   .rv-block.done .rv-block-check { opacity:0.9; }
-  .rv-block-head { display:flex; align-items:center; gap:6px; }
+  .rv-block-main { display:flex; align-items:flex-start; gap:8px; min-width: 0; }
+  .rv-block-marker { width:8px; height:8px; border-radius:50%; background:currentColor; opacity:.55; flex:0 0 auto; margin-top:4px; }
+  .rv-block-del { margin-left:auto; }
+  .rv-block-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0; padding-left:22px; }
+  .rv-block-meta .todo-pri { min-width:20px; height:18px; line-height:18px; }
   .rv-block-check {
     width:14px; height:14px; border-radius:3px; cursor:pointer;
-    border:1.5px solid currentColor; opacity:0.6; transition:all .2s; flex-shrink:0;
+    border:1.5px solid currentColor; opacity:0.6; transition:all .2s; flex-shrink:0; margin-top:2px;
   }
   .rv-block-check:hover { opacity:1; transform:scale(1.15); }
   .rv-block-check.checked {
     background:currentColor; opacity:0.8;
   }
-  .rv-block-time { font-size:13px; font-weight:700; opacity:0.7; white-space:nowrap; }
+  .rv-block-time { font-size:13px; font-weight:700; opacity:0.7; white-space:nowrap; flex-shrink: 0; }
   .rv-block-desc {
-    font-size:15px; font-weight:600; white-space:nowrap;
-    overflow:hidden; text-overflow:ellipsis;
+    font-size:15px; font-weight:600;
+    min-width: 0;
+    flex: 1 1 0;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+    line-height:1.3;
   }
   /* Tone-based colors for routine contexts (replaces full pastel backgrounds with thin left bar + tone chip) */
   .ctx-blue    { --tone: var(--hl-accent);   border-color: var(--ctx-blue-border); color: var(--text); }
@@ -231,12 +252,53 @@
   }
 
   @media (max-width:767px) {
-    .rv-timeline { grid-template-columns:52px 1fr; }
+    #view-cards .routine-card { padding:12px; }
+    #view-cards .routine-header { flex-wrap:wrap; min-width:0; }
+    #view-cards .routine-title { min-width:0; overflow-wrap:break-word; }
+    #view-cards .routine-item {
+      flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:6px; padding:10px 0;
+    }
+    #view-cards .rc-main { display:flex; align-items:flex-start; gap:10px; min-width:0; }
+    #view-cards .rc-main .todo-check { flex:0 0 22px; margin-top:1px; }
+    #view-cards .rc-desc {
+      flex:1 1 0; min-width:0; white-space:normal;
+      overflow-wrap:break-word; word-break:normal; line-height:1.35;
+    }
+    #view-cards .rc-del {
+      margin-left:auto; flex:0 0 auto; min-width:36px; min-height:36px;
+      display:inline-flex; align-items:center; justify-content:center;
+    }
+    #view-cards .rc-meta {
+      display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px;
+      padding-left:32px; min-width:0;
+    }
+    #view-cards .rc-meta .routine-due { white-space:normal; }
+
+    .rv-timeline { grid-template-columns:1fr; overflow-x:hidden; }
+    .rv-hours { display:none; }
     .rv-hour-label { font-size:9px; }
-    .rv-block { left:3px; right:3px; padding:4px 6px; }
-    .rv-block-time { font-size:11px; }
-    .rv-block-desc { font-size:13px; }
-    .rv-now-label { font-size:9px; }
+    .rv-blocks { display:flex; flex-direction:column; gap:10px; padding:10px 8px; height:auto !important; min-height:0; }
+    .rv-hour-line { display:none; }
+    .rv-block {
+      position:static; left:auto; right:auto; top:auto !important; height:auto !important; min-height:0; min-width:0;
+      padding:10px 10px; gap:6px; overflow:visible;
+    }
+    .rv-block-main { gap:8px; align-items:flex-start; }
+    .rv-block-marker { margin-top:6px; }
+    .rv-block-meta { padding-left:30px; gap:6px 10px; font-size:12px; }
+    .rv-block-time { font-size:12px; }
+    .rv-block-desc {
+      font-size:14px;
+      white-space:normal;
+      overflow:visible;
+      display:block;
+      overflow-wrap:anywhere;
+      word-break:break-word;
+      line-height:1.35;
+    }
+    .rv-now { position:static; margin:4px 0; }
+    .rv-now-dot { margin-left:0; }
+    .rv-now-label { position:static; padding:0 6px; }
   }
 </style>
 
@@ -304,27 +366,31 @@
       {% set ns.now_done = true %}
       {% endif %}
       <div class="routine-item {{ row_colors.get(t.line_no, 'ctx-other') }}{% if t.done %} completed{% endif %}" data-line="{{ t.line_no }}" data-raw="{{ t.raw_line }}" data-time="{{ t.due_time or '' }}">
-        {% if t.done %}
-        <div class="todo-check checked" onclick="undoTodo({{ t.line_no }}, this)"></div>
-        {% else %}
-        <div class="todo-check" onclick="completeTodo({{ t.line_no }}, this)"></div>
-        {% endif %}
-        <span class="routine-desc" onclick="{% if t.done %}openEditDone{% else %}openEdit{% endif %}({{ t.line_no }}, '{{ t.description|e }}', '{{ t.priority or '' }}', '{{ t.due.isoformat() if t.due else '' }}', '{{ t.due_time or '' }}', '{{ t.threshold.isoformat() if t.threshold else '' }}', '{{ t.threshold_time or '' }}', '{{ t.projects|join(' ') }}', '{{ t.contexts|join(' ') }}', '{{ t.rec or '' }}', '{{ t.id or '' }}', '{{ t.links|join(',') }}', this)">{{ t.description }}</span>
-        {% if t.due_time %}<span class="routine-time">{{ fmt_ampm(t.due_time) }}</span>{% endif %}
-        {% if t.rec %}<span class="routine-rec" title="Repeats {{ fmt_rec(t.rec) }}">{{ fmt_rec(t.rec) }}</span>{% endif %}
-        {% if t.done %}
-        {% if t.completed_date %}<span class="routine-due">{{ t.completed_date.strftime('%d %b') }}</span>{% endif %}
-        {% else %}
-        {% if t.due %}
-        <span class="routine-due {% if t.due < today %}overdue{% endif %}">
-          {% if t.due < today %}overdue{% elif t.due == today %}today{% else %}{{ t.due.strftime('%d %b') }}{% endif %}
-        </span>
-        {% endif %}
-        {% endif %}
-        {% if t.priority %}<span class="todo-pri {{ t.priority }}" style="font-size:10px;min-width:20px;height:18px;line-height:18px;">{{ t.priority }}</span>{% endif %}
-        {% if not t.done %}
-        <button class="routine-del" onclick="deleteTodo({{ t.line_no }}, this)" title="Delete routine">✕</button>
-        {% endif %}
+        <div class="rc-main">
+          {% if t.done %}
+          <div class="todo-check checked" onclick="undoTodo({{ t.line_no }}, this)"></div>
+          {% else %}
+          <div class="todo-check" onclick="completeTodo({{ t.line_no }}, this)"></div>
+          {% endif %}
+          <span class="routine-desc rc-desc" onclick="{% if t.done %}openEditDone{% else %}openEdit{% endif %}({{ t.line_no }}, '{{ t.description|e }}', '{{ t.priority or '' }}', '{{ t.due.isoformat() if t.due else '' }}', '{{ t.due_time or '' }}', '{{ t.threshold.isoformat() if t.threshold else '' }}', '{{ t.threshold_time or '' }}', '{{ t.projects|join(' ') }}', '{{ t.contexts|join(' ') }}', '{{ t.rec or '' }}', '{{ t.id or '' }}', '{{ t.links|join(',') }}', this)">{{ t.description }}</span>
+          {% if not t.done %}
+          <button class="routine-del rc-del" onclick="deleteTodo({{ t.line_no }}, this)" title="Delete routine">✕</button>
+          {% endif %}
+        </div>
+        <div class="rc-meta">
+          {% if t.due_time %}<span class="routine-time">{{ fmt_ampm(t.due_time) }}</span>{% endif %}
+          {% if t.rec %}<span class="routine-rec" title="Repeats {{ fmt_rec(t.rec) }}">{{ fmt_rec(t.rec) }}</span>{% endif %}
+          {% if t.done %}
+          {% if t.completed_date %}<span class="routine-due">{{ t.completed_date.strftime('%d %b') }}</span>{% endif %}
+          {% else %}
+          {% if t.due %}
+          <span class="routine-due {% if t.due < today %}overdue{% endif %}">
+            {% if t.due < today %}overdue{% elif t.due == today %}today{% else %}{{ t.due.strftime('%d %b') }}{% endif %}
+          </span>
+          {% endif %}
+          {% endif %}
+          {% if t.priority %}<span class="todo-pri {{ t.priority }}" style="font-size:10px;min-width:20px;height:18px;line-height:18px;">{{ t.priority }}</span>{% endif %}
+        </div>
       </div>
       {% endfor %}
       {% if context_name == now_context and not ns.now_done %}
@@ -366,18 +432,23 @@
       <div class="rv-block {{ b.color }}{% if b.done %} done{% elif b.is_past %} past{% endif %}"
            style="top:{{ b.top }}px; height:{{ b.height }}px"
            data-time="{{ b.due_time }}" data-line="{{ b.line_no }}" data-raw="{{ b.raw_line }}">
-        <div class="rv-block-head">
+        <div class="rv-block-main">
+          <span class="rv-block-marker" aria-hidden="true"></span>
           {% if b.done %}
           <div class="rv-block-check checked" onclick="event.stopPropagation();undoTodo({{ b.line_no }}, this)"></div>
           {% else %}
           <div class="rv-block-check" onclick="event.stopPropagation();completeTodo({{ b.line_no }}, this)"></div>
           {% endif %}
-          <span class="rv-block-time">{{ fmt_ampm(b.due_time) }}</span>
-          {% if b.rec %}<span class="routine-rec" title="Repeats {{ fmt_rec(b.rec) }}">{{ fmt_rec(b.rec) }}</span>{% endif %}
           <span class="rv-block-desc" onclick="event.stopPropagation();{% if b.done %}openEditDone{% else %}openEdit{% endif %}({{ b.line_no }}, '{{ b.description|e }}', '{{ b.priority }}', '{{ b.due }}', '{{ b.due_time }}', '{{ b.threshold }}', '{{ b.threshold_time }}', '{{ b.projects|join(' ') }}', '{{ b.contexts|join(' ') }}', '{{ b.rec }}', '{{ b.id }}', '{{ b.links|join(',') }}', this)">{{ b.description }}</span>
           {% if not b.done %}
-          <button class="routine-del" onclick="event.stopPropagation();deleteTodo({{ b.line_no }}, this)" title="Delete routine">✕</button>
+          <button class="routine-del rv-block-del" onclick="event.stopPropagation();deleteTodo({{ b.line_no }}, this)" title="Delete routine">✕</button>
           {% endif %}
+        </div>
+        <div class="rv-block-meta">
+          <span class="rv-block-time">{{ fmt_ampm(b.due_time) }}</span>
+          {% if b.rec %}<span class="routine-rec" title="Repeats {{ fmt_rec(b.rec) }}">{{ fmt_rec(b.rec) }}</span>{% endif %}
+          {% if b.overdue %}<span class="routine-due overdue">overdue</span>{% endif %}
+          {% if b.priority %}<span class="todo-pri {{ b.priority }}">{{ b.priority }}</span>{% endif %}
         </div>
       </div>
       {% endfor %}

@@ -616,7 +616,7 @@
 .card-actions button:hover {  background:var(--border);  }
 
 /* ── View toggle (shared by board.html and entity.html) ──────── */
-.view-toggle {  display:flex;border:1px solid var(--border);border-radius: var(--radius-md);overflow:hidden;  }
+.view-toggle {  display:flex;border:1px solid var(--border);border-radius: var(--radius-md);overflow:hidden; flex-wrap:wrap;  }
 
 .view-toggle button {  padding:5px 14px;border:none;background:var(--card);color:var(--sub);font-size: var(--fs-sm);font-weight:600;cursor:pointer;border-right:1px solid var(--border);transition:background .15s,color .15s;  }
 
@@ -843,7 +843,8 @@ li.md-task-list-item {  list-style:none;margin-left:-22px;  }
 
 .home-note .home-text h1:first-child {  margin-top:0;  }
 
-.home-widget-run {  display:grid;grid-template-columns:1fr;gap:12px;margin:0 0 12px;  }
+.home-widget-run {  display:grid;grid-template-columns:1fr;gap:12px;margin:0 0 12px;min-width:0;  }
+[data-home-section] { min-width:0; max-width:100%; }
 
 @media (min-width:768px) {  .home-widget-run.home-span-2 { grid-column:span 2;  }
 

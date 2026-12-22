@@ -1419,7 +1419,7 @@ def routines_page():
 
     now_min = _time_to_min(now_time)
     hour_px = 120
-    _MIN_BLOCK_H = 30
+    _MIN_BLOCK_H = 56
     _BLOCK_GAP = 2
     block_data = []
     first_hour = 0
@@ -1444,6 +1444,7 @@ def routines_page():
                 "top": int((t_min - first_hour * 60) * hour_px / 60),
                 "height": max(int(dur * hour_px / 60), _MIN_BLOCK_H),
                 "is_past": (not t.done) and t_min < now_min,
+                "overdue": (not t.done) and bool(t.due and t.due < today),
                 "done": t.done,
                 "projects": t.projects, "contexts": t.contexts or [],
                 "due": t.due.isoformat() if t.due else "",

@@ -13,7 +13,18 @@ CLASS_TOKEN_RE = re.compile(r"^[A-Za-z_][\w-]*$")
 DYNAMIC_PREFIXES = ("folder-kind-",)
 
 # Intentional hook-only classes belong here with a reason if the scan finds one.
-HOOK_ONLY_CLASSES = {}
+HOOK_ONLY_CLASSES = {
+    # Styled in web_templates/routines.html local <style> (template-local, not in web_static/css).
+    "rv-block-main": "routines day-view block main row (template-local style)",
+    "rv-block-meta": "routines day-view block metadata row (template-local style)",
+    "rv-block-marker": "routines day-view timeline marker (template-local style)",
+    "rv-block-del": "routines day-view delete hook (template-local style)",
+    "overdue": "routine due-state marker styled by template-local/context selectors",
+    "rc-main": "routines cards main row (template-local style)",
+    "rc-meta": "routines cards metadata row (template-local style)",
+    "rc-desc": "routines cards title hook (template-local style)",
+    "rc-del": "routines cards delete hook (template-local style)",
+}
 
 REQUIRED_THRESHOLD_CLASSES = {
     "thr-row", "thr-compact", "thr-name", "thr-bar-wrap", "thr-bar-bg",
