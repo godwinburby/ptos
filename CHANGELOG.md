@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Fixes
+- **Mobile bottom navigation** — add Journal as a fifth shortcut and increase the mobile navigation height from 60px to 68px for more comfortable tapping; desktop sidebar remains unchanged.
 - **Routines mobile overflow** — prevent routine cards and the day timeline from widening the page on narrow screens (wrapping headers/rows, shrinkable timeline columns/blocks) and restructure Day view entries into two rows (marker/check/wrapping title/delete, then time/recurrence/overdue/priority) while keeping tap-to-edit and delete actions intact.
 - **Routines Cards mobile layout** — restructure Cards view into two rows per routine (checkbox + wrapping title + delete on main row; time, frequency, overdue, priority on metadata row) so long titles never collapse into narrow columns at 320/360/412px; desktop layout unchanged.
 - **Home widget width** - constrain home page widget containers so wide record tables scroll inside the widget instead of widening the page (RecordTable internals unchanged).
