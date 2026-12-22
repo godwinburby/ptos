@@ -22,7 +22,7 @@
       --sub:       #646B78;
       --text-rgb:  26, 29, 46;
       --text-on-accent: #FFFFFF;
-      --nav-h:     60px;
+      --nav-h:     68px;
       --safe-b:    env(safe-area-inset-bottom, 0px);
       --sidebar-w: 220px;
       --content-max: 1200px;
