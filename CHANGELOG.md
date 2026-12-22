@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Fixes
+- **Mobile bottom navigation balance** — refine the five-item mobile navigation with an 80px content height, 24px icons and slightly roomier item padding; preserve label sizing and the Android safe-area inset.
 - **Mobile bottom navigation** — add Journal as a fifth shortcut and increase the mobile navigation height from 60px to 68px for more comfortable tapping; desktop sidebar remains unchanged.
 - **Routines mobile overflow** — prevent routine cards and the day timeline from widening the page on narrow screens (wrapping headers/rows, shrinkable timeline columns/blocks) and restructure Day view entries into two rows (marker/check/wrapping title/delete, then time/recurrence/overdue/priority) while keeping tap-to-edit and delete actions intact.
 - **Routines Cards mobile layout** — restructure Cards view into two rows per routine (checkbox + wrapping title + delete on main row; time, frequency, overdue, priority on metadata row) so long titles never collapse into narrow columns at 320/360/412px; desktop layout unchanged.
