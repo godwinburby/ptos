@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Fixes
+- **Mobile bottom navigation sizing** — increase the five-item mobile navigation to 90px content height with 28px icons, retaining label sizing and the separate Android safe-area inset.
 - **Mobile bottom navigation balance** — refine the five-item mobile navigation with an 80px content height, 24px icons and slightly roomier item padding; preserve label sizing and the Android safe-area inset.
 - **Mobile bottom navigation** — add Journal as a fifth shortcut and increase the mobile navigation height from 60px to 68px for more comfortable tapping; desktop sidebar remains unchanged.
 - **Routines mobile overflow** — prevent routine cards and the day timeline from widening the page on narrow screens (wrapping headers/rows, shrinkable timeline columns/blocks) and restructure Day view entries into two rows (marker/check/wrapping title/delete, then time/recurrence/overdue/priority) while keeping tap-to-edit and delete actions intact.
