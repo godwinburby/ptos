@@ -1,4 +1,5 @@
 import json
+from datetime import date, timedelta
 import os
 from pathlib import Path
 
@@ -107,10 +108,12 @@ class TestRoutinesMobileOverflow:
         todo_path = tmp_path / "todo" / "todo.txt"
         monkeypatch.setattr(ptos, "TODO_PATH", str(todo_path))
         monkeypatch.setattr(ptos_todo, "TODO_PATH", str(todo_path))
+        today = date.today().isoformat()
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
         _write_todo(str(todo_path), [
-            "(A) 2026-12-20 Brief +routine @morning due:2026-12-20 due_time:07:00 rec:1d",
-            "(C) 2026-12-22 Take a short walk around the block +routine @morning due:2026-12-22 due_time:08:30 rec:1w",
-            "2026-12-22 Plain routine with no priority or recurrence +routine @morning due:2026-12-22 due_time:09:15",
+            f"(A) {yesterday} Brief +routine @morning due:{yesterday} due_time:07:00 rec:1d",
+            f"(C) {today} Take a short walk around the block +routine @morning due:{today} due_time:08:30 rec:1w",
+            f"{today} Plain routine with no priority or recurrence +routine @morning due:{today} due_time:09:15",
         ])
         resp = app.test_client().get("/routines?view=day")
         assert resp.status_code == 200
@@ -178,14 +181,16 @@ class TestRoutinesCardsMobileLayout:
         monkeypatch.setattr(ptos, "DONE_PATH", str(done_path))
         monkeypatch.setattr(ptos_todo, "DONE_PATH", str(done_path))
         long_title = "A" * 70
+        today = date.today().isoformat()
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
         _write_todo(str(todo_path), [
-            "(A) 2026-12-20 Brief +routine @morning due:2026-12-20 due_time:07:00 rec:1d",
-            f"(C) 2026-12-22 {long_title} +routine @morning due:2026-12-22 due_time:08:30 rec:1w",
-            "2026-12-22 Take a short walk around the block +routine @morning due:2026-12-22 due_time:09:15",
-            "(B) 2026-12-22 Another morning routine with all metadata +routine @morning due:2026-12-22 due_time:10:00 rec:1m",
+            f"(A) {yesterday} Brief +routine @morning due:{yesterday} due_time:07:00 rec:1d",
+            f"(C) {today} {long_title} +routine @morning due:{today} due_time:08:30 rec:1w",
+            f"{today} Take a short walk around the block +routine @morning due:{today} due_time:09:15",
+            f"(B) {today} Another morning routine with all metadata +routine @morning due:{today} due_time:10:00 rec:1m",
         ])
         _write_todo(str(done_path), [
-            "x 2026-12-22 2026-12-22 Done routine +routine @morning",
+            f"x {today} {today} Done routine +routine @morning",
         ])
         resp = app.test_client().get("/routines?view=cards")
         assert resp.status_code == 200
