@@ -1,6 +1,9 @@
 ## Unreleased
 
 ### UI
+- **Responsive calendar views** — add a mobile-first schedule view with full record labels, retain the month grid as a switchable view, and show selected-day records directly beneath the grid. Preserve existing calendar data and Browse links.
+
+### UI
 - **Compact mobile bottom navigation** — set light and dark themes to an 80px content height with 24px icons; preserve the separate Android safe-area inset and existing navigation behaviour.
 
 ### Fixes
