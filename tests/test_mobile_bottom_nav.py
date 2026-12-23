@@ -5,9 +5,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def test_mobile_bottom_navigation_has_identical_theme_geometry():
     css = (REPO_ROOT / "web_static/css/base.css").read_text(encoding="utf-8")
-    assert "--nav-h:     90px;" in css
-    assert "--nav-h:90px;" in css
-    assert ".nav-item svg    { width: 28px; height: 28px; display: block; }" in css
+    assert "--nav-h:     80px;" in css
+    assert "--nav-h:80px;" in css
+    assert ".nav-item svg    { width: 24px; height: 24px; display: block; }" in css
 
 
 def test_mobile_bottom_navigation_keeps_safe_area_separate():
