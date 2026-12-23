@@ -1,5 +1,8 @@
 ## Unreleased
 
+### UI
+- **Compact mobile bottom navigation** — set light and dark themes to an 80px content height with 24px icons; preserve the separate Android safe-area inset and existing navigation behaviour.
+
 ### Fixes
 - **Mobile bottom navigation sizing** — increase the five-item mobile navigation to 90px content height with 28px icons, retaining label sizing and the separate Android safe-area inset.
 - **Mobile bottom navigation balance** — refine the five-item mobile navigation with an 80px content height, 24px icons and slightly roomier item padding; preserve label sizing and the Android safe-area inset.
