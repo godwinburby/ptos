@@ -221,6 +221,82 @@ function toggleMoreMenu(e) {
   menu.style.display = menu.style.display === "none" ? "flex" : "none";
 }
 
+/*
+ * Mobile edge-swipe shortcut for the existing More drawer.
+ *
+ * Android's leftmost system-gesture strip is intentionally left alone:
+ * PTOS only recognises starts 32–72 CSS px from the left edge. The listener
+ * is passive and never cancels scrolling or Android's system Back gesture.
+ */
+(function initMobileDrawerEdgeSwipe() {
+  var START_MIN_X = 32;
+  var START_MAX_X = 72;
+  var MIN_SWIPE_X = 72;
+  var DIRECTION_RATIO = 1.5;
+  var gesture = null;
+
+  function isMobileViewport() {
+    return !!(window.matchMedia && window.matchMedia("(max-width: 767px)").matches);
+  }
+
+  function isEditableTarget(target) {
+    return !!(target && target.closest &&
+      target.closest('input, textarea, select, [contenteditable="true"], [data-no-drawer-swipe]'));
+  }
+
+  function isInsideHorizontalScroller(target) {
+    var node = target;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (window.getComputedStyle) {
+        var style = window.getComputedStyle(node);
+        var overflowX = style && style.overflowX;
+        if ((overflowX === "auto" || overflowX === "scroll" || overflowX === "overlay") &&
+            node.scrollWidth > node.clientWidth + 1) {
+          return true;
+        }
+      }
+      node = node.parentElement;
+    }
+    return false;
+  }
+
+  document.addEventListener("touchstart", function (event) {
+    gesture = null;
+    if (!isMobileViewport() || !event.touches || event.touches.length !== 1) return;
+
+    var menu = document.getElementById("more-menu");
+    if (!menu || menu.style.display !== "none") return;
+
+    var touch = event.touches[0];
+    if (touch.clientX < START_MIN_X || touch.clientX > START_MAX_X) return;
+
+    var target = event.target;
+    if (isEditableTarget(target) || isInsideHorizontalScroller(target)) return;
+
+    gesture = { x: touch.clientX, y: touch.clientY };
+  }, { passive: true });
+
+  document.addEventListener("touchend", function (event) {
+    if (!gesture || !event.changedTouches || event.changedTouches.length !== 1) {
+      gesture = null;
+      return;
+    }
+
+    var touch = event.changedTouches[0];
+    var dx = touch.clientX - gesture.x;
+    var dy = Math.abs(touch.clientY - gesture.y);
+    gesture = null;
+
+    if (dx >= MIN_SWIPE_X && dx > dy * DIRECTION_RATIO && isMobileViewport()) {
+      toggleMoreMenu();
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchcancel", function () {
+    gesture = null;
+  }, { passive: true });
+})();
+
 // ── Keyboard Shortcuts ────────────────────────────────────────────────────────
 (function() {
   // Shortcut map is provided by the server via window.PTOS.keys
