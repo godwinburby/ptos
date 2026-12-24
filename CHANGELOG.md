@@ -1,6 +1,9 @@
 ## Unreleased
 
 ### UI
+- **Compact dedicated Calendar controls** — keep month navigation and calendar selection in a single compact row on mobile, reduce view-switch height, and preserve the existing Schedule/Month behaviour and calendar content.
+
+### UI
 - **Responsive calendar views** — add a mobile-first schedule view with full record labels, retain the month grid as a switchable view, and show selected-day records directly beneath the grid. Preserve existing calendar data and Browse links.
 
 ### UI
