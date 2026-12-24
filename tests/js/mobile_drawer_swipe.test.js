@@ -16,12 +16,13 @@ assert.notEqual(gestureStart, -1, "mobile drawer gesture implementation exists")
 assert.notEqual(gestureEnd, -1, "gesture implementation has a bounded testable section");
 const gestureScript = navScript.slice(gestureStart, gestureEnd);
 
-function setup({ mobile = true } = {}) {
+function setup({ mobile = true, width = 400 } = {}) {
   const dom = new JSDOM("<!doctype html><body><div id='more-menu' style='display:none'></div><main id='content'></main></body>", {
     url: "http://ptos.test",
     runScripts: "outside-only"
   });
   const win = dom.window;
+  Object.defineProperty(win, "innerWidth", { value: width, configurable: true });
   const menu = win.document.getElementById("more-menu");
   win.matchMedia = () => ({ matches: mobile });
   win.toggleMoreMenu = () => {
@@ -43,18 +44,24 @@ function swipe(win, target, startX, endX, startY = 40, endY = 40) {
   dispatchTouch(win, target, "touchend", [{ clientX: endX, clientY: endY }]);
 }
 
-test("opens drawer from the original left-edge swipe zone", () => {
+test("opens drawer from anywhere in the left half of the mobile viewport", () => {
   const { dom, win, menu, content } = setup();
   swipe(win, content, 48, 140);
+  assert.equal(menu.style.display, "flex");
+  menu.style.display = "none";
+  swipe(win, content, 190, 282);
+  assert.equal(menu.style.display, "flex");
+  menu.style.display = "none";
+  swipe(win, content, 200, 292);
   assert.equal(menu.style.display, "flex");
   dom.window.close();
 });
 
-test("ignores starts inside Android Back edge and outside the original swipe zone", () => {
+test("ignores starts inside Android Back edge and outside the left half", () => {
   const { dom, win, menu, content } = setup();
   swipe(win, content, 20, 140);
   assert.equal(menu.style.display, "none");
-  swipe(win, content, 90, 190);
+  swipe(win, content, 201, 293);
   assert.equal(menu.style.display, "none");
   dom.window.close();
 });
