@@ -263,3 +263,20 @@ class TestTemplatesCli:
         with pytest.raises(SystemExit) as exc:
             _run(monkeypatch, "--templates", "bogus")
         assert "Unknown --templates action" in str(exc.value.code)
+
+class TestSharedMobileFab:
+    def test_fab_is_larger_and_always_opens_add_record(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "web_static" / "css" / "base.css").read_text(
+            encoding="utf-8"
+        )
+        template = (root / "web_templates" / "base.html").read_text(
+            encoding="utf-8"
+        )
+
+        assert "width: 55px; height: 55px;" in css
+        assert 'width="25" height="25"' in template
+        assert "function floatingAddAction(){ location.href='/add'; }" in template
+        assert "openTodoModal('add')" not in template

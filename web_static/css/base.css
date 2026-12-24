@@ -459,7 +459,7 @@
 
     .floating-add {
       position: fixed; bottom: calc(var(--nav-h) + var(--safe-b) + 16px); right: 16px;
-      width: 48px; height: 48px; border-radius: 50%;
+      width: 55px; height: 55px; border-radius: 50%;
       background: var(--accent); color: white; border: none;
       cursor: pointer;
       box-shadow: var(--shadow-2);

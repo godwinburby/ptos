@@ -1,6 +1,10 @@
 ## Unreleased
 
 ### UI
+- **Mobile floating Add button** — increase the shared FAB from 48px to 55px and its plus icon from 22px to 25px. The To-do page FAB now opens the general Add Record page; the inline To-do quick-add control remains unchanged.
+
+
+### UI
 - **Dedicated Calendar desktop Month view** — hide truncated record snippets and overflow counts inside desktop date cells, keeping details in the selected-day panel. Scoped to the dedicated Calendar page; mobile, dashboard, legacy and Schedule views remain unchanged.
 
 
