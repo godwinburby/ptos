@@ -216,6 +216,13 @@
         var month = String(date.getMonth() + 1).padStart(2, "0");
         var customMonth = date.getFullYear() + "-" + month;
         state.month = { year: date.getFullYear(), month: date.getMonth() + 1 };
+        var monthLabel = controls.querySelector(".page-month-nav span");
+        if (monthLabel) {
+          monthLabel.textContent = date.toLocaleDateString(undefined, {
+            month: "long",
+            year: "numeric"
+          });
+        }
         if (state.monthParam === "custom_time") {
           p.set("time", "month");
           p.set("custom_time", customMonth);
