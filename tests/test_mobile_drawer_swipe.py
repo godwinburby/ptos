@@ -3,14 +3,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_mobile_drawer_swipe_reserves_android_back_edge_and_supports_middle_starts():
+def test_mobile_drawer_swipe_restores_original_edge_start_range():
     js = (REPO_ROOT / "web_static/js/nav_chords.js").read_text(encoding="utf-8")
 
     assert "function initMobileDrawerEdgeSwipe()" in js
     assert "var START_MIN_X = 32;" in js
-    assert "var MIN_SWIPE_X = 100;" in js
-    assert "if (touch.clientX < START_MIN_X) return;" in js
-    assert "START_MAX_X" not in js
+    assert "var START_MAX_X = 72;" in js
+    assert "var MIN_SWIPE_X = 72;" in js
+    assert "if (touch.clientX < START_MIN_X || touch.clientX > START_MAX_X) return;" in js
     assert 'window.matchMedia("(max-width: 767px)")' in js
     assert "toggleMoreMenu();" in js
 
