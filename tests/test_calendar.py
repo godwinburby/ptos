@@ -526,3 +526,14 @@ class TestCalendarResponsivePresentation:
         assert 'href="/browse?time=range&from_date=' in renderer
         assert 'record.note' in renderer
         assert 'record.fields || []' in renderer
+
+    def test_dedicated_calendar_desktop_month_grid_hides_record_snippets(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        styles = (root / "web_static" / "css" / "page_shell.css").read_text(encoding="utf-8")
+        assert "@media (min-width:768px)" in styles
+        assert ".page-shell-calendar .emb-calendar-card .emb-cal-month .emb-calc-chip" in styles
+        assert ".page-shell-calendar .emb-calendar-card .emb-cal-month .emb-calc-more" in styles
+        assert "display:none;" in styles.split(
+            ".page-shell-calendar .emb-calendar-card .emb-cal-month .emb-calc-chip,", 1
+        )[1].split("}", 1)[0]

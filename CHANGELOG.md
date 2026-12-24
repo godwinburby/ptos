@@ -1,6 +1,10 @@
 ## Unreleased
 
 ### UI
+- **Dedicated Calendar desktop Month view** — hide truncated record snippets and overflow counts inside desktop date cells, keeping details in the selected-day panel. Scoped to the dedicated Calendar page; mobile, dashboard, legacy and Schedule views remain unchanged.
+
+
+### UI
 - **Compact dedicated Calendar controls** — keep month navigation and calendar selection in a single compact row on mobile, reduce view-switch height, and preserve the existing Schedule/Month behaviour and calendar content.
 
 ### Fixes
