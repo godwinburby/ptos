@@ -1,6 +1,9 @@
 ## Unreleased
 
 ### UI
+- **Android-aligned mobile navigation** — match the Android app's mobile toolbar and full-height left navigation drawer, including theme and display-scale controls. Reuse the existing More menu and navigation destinations; retain the five primary bottom-navigation destinations and preserve desktop navigation.
+
+### UI
 - **Mobile floating Add button** — increase the shared FAB from 48px to 55px and its plus icon from 22px to 25px. The To-do page FAB now opens the general Add Record page; the inline To-do quick-add control remains unchanged.
 
 
