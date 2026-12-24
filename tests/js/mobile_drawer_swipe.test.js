@@ -83,11 +83,17 @@ test("does not intercept horizontally scrollable content", () => {
   dom.window.close();
 });
 
-test("ignores editable fields and non-mobile viewports", () => {
+test("ignores editable fields, interactive controls and non-mobile viewports", () => {
   const { dom, win, menu, content } = setup();
   const input = win.document.createElement("input");
-  content.appendChild(input);
+  const button = win.document.createElement("button");
+  const link = win.document.createElement("a");
+  content.append(input, button, link);
   swipe(win, input, 180, 300);
+  assert.equal(menu.style.display, "none");
+  swipe(win, button, 180, 300);
+  assert.equal(menu.style.display, "none");
+  swipe(win, link, 180, 300);
   assert.equal(menu.style.display, "none");
   dom.window.close();
 
