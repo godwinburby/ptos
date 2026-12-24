@@ -2,7 +2,7 @@
 
 ### UI
 - **Android-aligned mobile navigation** — match the Android app's mobile toolbar and full-height left navigation drawer, including theme and display-scale controls. Reuse the existing More menu and navigation destinations; retain the five primary bottom-navigation destinations and preserve desktop navigation.
-- **Mobile drawer swipe (reverted to known-good baseline)** — restore the original narrow left-edge swipe zone (32–72px) and 72px movement threshold after the broader gesture caused a regression. Keep safeguards for Android Back, interactive controls and horizontal scrollers; passive touch listeners remain in use.
+- **Mobile drawer edge swipe** — retain the original 32–72px left-edge start zone and 72px rightward movement threshold. Allow the gesture to begin over controls and dashboard tiles, while excluding genuinely horizontally scrollable containers and preserving Android Back-edge and vertical-scroll safeguards.
 
 ### UI
 - **Mobile floating Add button** — increase the shared FAB from 48px to 55px and its plus icon from 22px to 25px. The To-do page FAB now opens the general Add Record page; the inline To-do quick-add control remains unchanged.
