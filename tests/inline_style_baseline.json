@@ -677,5 +677,11 @@
     "radius": 2,
     "shadow": 0,
     "fontsize": 23
+  },
+  "_approved_cleanup_calendar_controls": {
+    "hex": 0,
+    "radius": 0,
+    "shadow": 0,
+    "fontsize": -2
   }
 }

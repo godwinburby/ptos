@@ -24,6 +24,9 @@ HOOK_ONLY_CLASSES = {
     "rc-meta": "routines cards metadata row (template-local style)",
     "rc-desc": "routines cards title hook (template-local style)",
     "rc-del": "routines cards delete hook (template-local style)",
+    "cal-configure": "calendar controls configure link (template-local style)",
+    "cal-controls": "calendar controls disclosure (template-local style)",
+    "cal-controls-body": "calendar controls content row (template-local style)",
 }
 
 REQUIRED_THRESHOLD_CLASSES = {
