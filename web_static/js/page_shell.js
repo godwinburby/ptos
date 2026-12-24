@@ -248,9 +248,11 @@
     var host = document.getElementById("page-widget");
     if (!host) return;
     var mobile = window.matchMedia && window.matchMedia("(max-width: 767px)").matches;
+    var storageKey = mobile ? "ptos-calendar-view-mobile" : "ptos-calendar-view-desktop";
     var saved = "";
-    try { saved = window.localStorage.getItem("ptos-calendar-view") || ""; } catch (e) {}
-    var defaultView = mobile ? "schedule" : "month";
+    try { saved = window.localStorage.getItem(storageKey) || ""; } catch (e) {}
+    var defaultView = saved === "schedule" || saved === "month"
+      ? saved : (mobile ? "schedule" : "month");
     function applyCalendarState(card, view) {
       card.setAttribute("data-calendar-view-active", view);
       card.querySelectorAll("[data-calendar-view]").forEach(function (button) {
@@ -261,7 +263,7 @@
       card.querySelectorAll("[data-calendar-panel]").forEach(function (panel) {
         panel.hidden = panel.getAttribute("data-calendar-panel") !== view;
       });
-      try { window.localStorage.setItem("ptos-calendar-view", view); } catch (e) {}
+      try { window.localStorage.setItem(storageKey, view); } catch (e) {}
     }
     function initialise(root) {
       (root || host).querySelectorAll(".emb-calendar-card").forEach(function (card) {
