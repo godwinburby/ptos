@@ -1,6 +1,9 @@
 ## Unreleased
 
 ### UI
+- **Dedicated calendar view preference** — keep mobile Schedule and desktop Month preferences independent, so choosing a view on one screen size does not unexpectedly change the other.
+
+### UI
 - **Responsive calendar views** — add a mobile-first schedule view with full record labels, retain the month grid as a switchable view, and show selected-day records directly beneath the grid. Preserve existing calendar data and Browse links.
 
 ### UI
