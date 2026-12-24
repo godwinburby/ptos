@@ -808,3 +808,12 @@
     padding:4px 8px;
   }
 }
+
+/* Dedicated Calendar: keep record details in the selected-day panel, not
+   inside desktop month cells. The shared renderer and mobile view stay unchanged. */
+@media (min-width:768px) {
+  .page-shell-calendar .emb-calendar-card .emb-cal-month .emb-calc-chip,
+  .page-shell-calendar .emb-calendar-card .emb-cal-month .emb-calc-more {
+    display:none;
+  }
+}
