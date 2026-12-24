@@ -106,3 +106,35 @@ test("full project widget shows note titles without the markdown suffix", () => 
   assert.equal(link.getAttribute("href"), "/notes/edit/job-hunt.md");
   dom.window.close();
 });
+
+test("calendar view preferences are independent for mobile and desktop", () => {
+  const makeCalendar = (mobile) => {
+    const dom = new JSDOM('<!doctype html><body><div id="page-widget">' +
+      '<div class="emb-calendar-card"><button data-calendar-view="schedule"></button>' +
+      '<button data-calendar-view="month"></button><div data-calendar-panel="schedule"></div>' +
+      '<div data-calendar-panel="month"><div data-calendar-selected></div></div></div></div>' +
+      '<script id="page-spec" type="application/json">{}</script>' +
+      '<script id="page-data" type="application/json">{}</script></body>',
+      { url: 'http://ptos.test/calendar', runScripts: 'outside-only' });
+    const win = dom.window;
+    win.matchMedia = () => ({ matches: mobile });
+    win.PTOS_PAGE = {};
+    win.PtosWidgets = { mount: () => ({ setSpec() {} }) };
+    win.eval(shellScript);
+    return { dom, win };
+  };
+  const mobile = makeCalendar(true);
+  const mobileCard = mobile.win.document.querySelector('.emb-calendar-card');
+  assert.equal(mobileCard.getAttribute('data-calendar-view-active'), 'schedule');
+  mobile.win.document.querySelector('[data-calendar-view="month"]').click();
+  assert.equal(mobile.win.localStorage.getItem('ptos-calendar-view-mobile'), 'month');
+  assert.equal(mobile.win.localStorage.getItem('ptos-calendar-view-desktop'), null);
+  mobile.dom.window.close();
+  const desktop = makeCalendar(false);
+  const desktopCard = desktop.win.document.querySelector('.emb-calendar-card');
+  assert.equal(desktopCard.getAttribute('data-calendar-view-active'), 'month');
+  desktop.win.document.querySelector('[data-calendar-view="schedule"]').click();
+  assert.equal(desktop.win.localStorage.getItem('ptos-calendar-view-desktop'), 'schedule');
+  assert.equal(desktop.win.localStorage.getItem('ptos-calendar-view-mobile'), null);
+  desktop.dom.window.close();
+});
