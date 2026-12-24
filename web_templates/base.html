@@ -156,7 +156,7 @@
 
 <!-- Floating Add button -->
 <button class="floating-add" onclick="floatingAddAction()" title="Add Record">
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
 </button>
 
 <!-- Floating Pomodoro Timer Pill -->
@@ -221,7 +221,7 @@
 <script src="{{ av('/static/js/sse.js') }}"></script>
 {% endif %}
 
-<script>function floatingAddAction(){ if (location.pathname==='/todo') openTodoModal('add'); else location.href='/add'; }</script>
+<script>function floatingAddAction(){ location.href='/add'; }</script>
 
 <!-- Bracket autocomplete styles + shared functions -->
 <script src="{{ av('/static/js/bracket_links.js') }}"></script>
