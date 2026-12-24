@@ -84,18 +84,23 @@ test("does not intercept horizontally scrollable content", () => {
   dom.window.close();
 });
 
-test("ignores editable fields, interactive controls and non-mobile viewports", () => {
+test("allows edge swipes over controls but remains mobile-only", () => {
   const { dom, win, menu, content } = setup();
   const input = win.document.createElement("input");
   const button = win.document.createElement("button");
   const link = win.document.createElement("a");
   content.append(input, button, link);
-  swipe(win, input, 48, 150);
-  assert.equal(menu.style.display, "none");
+
   swipe(win, button, 48, 150);
-  assert.equal(menu.style.display, "none");
+  assert.equal(menu.style.display, "flex");
+  menu.style.display = "none";
+
   swipe(win, link, 48, 150);
-  assert.equal(menu.style.display, "none");
+  assert.equal(menu.style.display, "flex");
+  menu.style.display = "none";
+
+  swipe(win, input, 48, 150);
+  assert.equal(menu.style.display, "flex");
   dom.window.close();
 
   const desktop = setup({ mobile: false });
