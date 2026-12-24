@@ -839,8 +839,8 @@
   .mobile-nav-menu-button {
     display: inline-flex; align-items: center; justify-content: center;
     flex: 0 0 48px; width: 48px; height: 48px; min-height: 48px;
-    padding: 0; border: 0; border-radius: 12px;
-    background: var(--accent); color: #fff; box-shadow: var(--shadow-2);
+    padding: 0; border: 0; border-radius: var(--radius-md);
+    background: var(--accent); color: var(--text-on-accent); box-shadow: var(--shadow-2);
     font: 700 25px/1 var(--font-ui); cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
@@ -882,7 +882,7 @@
   .mobile-drawer-theme-row { display: flex; gap: 6px; margin-bottom: 10px; }
   .mobile-drawer-theme-row button, .mobile-drawer-scale-row button {
     flex: 1; min-height: 36px; padding: 7px 2px;
-    border: 1px solid var(--border); border-radius: 8px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
     background: var(--card); color: var(--text);
     font-size: var(--fs-xs); font-weight: 600;
   }
