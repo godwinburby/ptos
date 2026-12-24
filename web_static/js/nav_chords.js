@@ -222,16 +222,15 @@ function toggleMoreMenu(e) {
 }
 
 /*
- * Mobile edge-swipe shortcut for the existing More drawer.
+ * Mobile swipe shortcut for the existing More drawer.
  *
- * Android's leftmost system-gesture strip is intentionally left alone:
- * PTOS only recognises starts 32–72 CSS px from the left edge. The listener
- * is passive and never cancels scrolling or Android's system Back gesture.
+ * Recognise deliberate rightward swipes across the screen, while leaving
+ * Android's leftmost system-Back edge, interactive controls and horizontal
+ * scrollers alone. The listener is passive and never cancels browser scrolling.
  */
 (function initMobileDrawerEdgeSwipe() {
   var START_MIN_X = 32;
-  var START_MAX_X = 72;
-  var MIN_SWIPE_X = 72;
+  var MIN_SWIPE_X = 100;
   var DIRECTION_RATIO = 1.5;
   var gesture = null;
 
@@ -241,7 +240,7 @@ function toggleMoreMenu(e) {
 
   function isEditableTarget(target) {
     return !!(target && target.closest &&
-      target.closest('input, textarea, select, [contenteditable="true"], [data-no-drawer-swipe]'));
+      target.closest('input, textarea, select, button, a, label, summary, [role="button"], [role="link"], [contenteditable="true"], [data-no-drawer-swipe]'));
   }
 
   function isInsideHorizontalScroller(target) {
@@ -268,7 +267,7 @@ function toggleMoreMenu(e) {
     if (!menu || menu.style.display !== "none") return;
 
     var touch = event.touches[0];
-    if (touch.clientX < START_MIN_X || touch.clientX > START_MAX_X) return;
+    if (touch.clientX < START_MIN_X) return;
 
     var target = event.target;
     if (isEditableTarget(target) || isInsideHorizontalScroller(target)) return;
