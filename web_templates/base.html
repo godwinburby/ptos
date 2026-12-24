@@ -205,9 +205,9 @@
     </a>
     <div class="mobile-drawer-controls" aria-label="Display preferences">
       <div class="mobile-drawer-theme-row" aria-label="Theme">
-        <button type="button" data-theme="auto" onclick="window.applyTheme(this.dataset.theme);window.ptosUpdateMobileDrawerControls()">Auto</button>
-        <button type="button" data-theme="light" onclick="window.applyTheme(this.dataset.theme);window.ptosUpdateMobileDrawerControls()">Light</button>
-        <button type="button" data-theme="dark" onclick="window.applyTheme(this.dataset.theme);window.ptosUpdateMobileDrawerControls()">Dark</button>
+        <button type="button" data-theme="auto" class="theme-btn" onclick="window.applyTheme(this.dataset.theme)">Auto</button>
+        <button type="button" data-theme="light" class="theme-btn" onclick="window.applyTheme(this.dataset.theme)">Light</button>
+        <button type="button" data-theme="dark" class="theme-btn" onclick="window.applyTheme(this.dataset.theme)">Dark</button>
       </div>
       <div class="mobile-drawer-scale-row">
         <button type="button" onclick="stepUiScale(-1);window.ptosUpdateMobileDrawerControls()" title="Smaller display">A−</button>
@@ -231,20 +231,6 @@
   </div>
 </div>
 
-<script>
-(function () {
-  window.ptosUpdateMobileDrawerControls = function () {
-    var theme = "auto", scale = 1;
-    try { theme = localStorage.getItem("ptos-theme") || "auto"; scale = parseFloat(localStorage.getItem("ptos.uiScale")) || 1; } catch (e) {}
-    document.querySelectorAll(".mobile-drawer-theme-row [data-theme]").forEach(function (button) {
-      button.classList.toggle("active", button.getAttribute("data-theme") === theme);
-    });
-    var label = document.getElementById("mobile-drawer-scale-label");
-    if (label) label.textContent = Math.round(scale * 100) + "%";
-  };
-  document.addEventListener("DOMContentLoaded", window.ptosUpdateMobileDrawerControls);
-})();
-</script>
 <script src="{{ av('/static/js/nav_chords.js') }}"></script>
 
 {{ help_overlay_html|safe }}
