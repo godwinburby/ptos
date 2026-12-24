@@ -1,6 +1,10 @@
 ## Unreleased
 
 ### UI
+- **Mobile calendar controls disclosure** — group calendar configuration, calendar selection, month navigation and record count inside a collapsible controls section that starts closed on mobile and remains expanded on desktop.
+
+
+### UI
 - **Responsive calendar views** — add a mobile-first schedule view with full record labels, retain the month grid as a switchable view, and show selected-day records directly beneath the grid. Preserve existing calendar data and Browse links.
 
 ### UI

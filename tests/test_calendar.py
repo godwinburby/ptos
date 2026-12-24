@@ -416,6 +416,25 @@ class TestCalendarWeb:
         assert "exp" in html
         assert "record(s) this month" in html
 
+    def test_calendar_controls_are_collapsible_and_mobile_collapsed(self):
+        _clean_cache()
+        _add_calendar("exp", ["type=expense"])
+        today = dt.date.today()
+        _write_records(today.year, [f"{today} type=expense amount=100"])
+        from ptos_web import app
+        html = app.test_client().get("/calendar?legacy=1").get_data(as_text=True)
+        controls_start = html.index('<details class="cal-controls">')
+        controls_end = html.index("</details>", controls_start)
+        controls = html[controls_start:controls_end]
+        assert "<summary>Calendar controls" in controls
+        assert "Configure" in controls
+        assert "All records" in controls
+        assert "Previous month" in controls
+        assert "record(s) this month" in controls
+        assert "window.matchMedia('(max-width: 767px)')" in html
+        assert "controls.removeAttribute('open')" in html
+        assert "controls.setAttribute('open', '')" in html
+
     def test_calendar_named_route(self):
         _clean_cache()
         _add_calendar("exp", ["type=expense"])

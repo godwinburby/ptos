@@ -7,6 +7,11 @@
 <style>
   .cal-header { display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px; }
   .cal-header .page-title { margin:0; }
+  .cal-controls { flex:1 1 100%; min-width:0; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-md); }
+  .cal-controls > summary { cursor:pointer; padding:var(--space-3) var(--space-4); color:var(--text); font-size:var(--fs-sm); font-weight:700; }
+  .cal-controls-body { display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;padding:0 var(--space-4) var(--space-3); }
+  .cal-controls[open] > summary { border-bottom:1px solid var(--border); margin-bottom:var(--space-3); }
+  .cal-controls .cal-configure { color:var(--accent);font-size:var(--fs-sm);text-decoration:none; }
   .cal-nav { display:flex;align-items:center;gap:6px; }
   .cal-nav a { text-decoration:none; font-size:20px; font-weight:700; color:var(--sub); background:var(--card); border:1px solid var(--border); border-radius:8px; width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center; transition:all .15s; }
   .cal-nav a:hover { color:var(--accent); border-color:var(--accent); }
@@ -38,26 +43,31 @@
 
 <div class="cal-header">
   <div class="page-title">Calendar</div>
-  {% if active and active != '__all__' %}
-  <a class="edit-btn" style="font-size:12px;" href="/query-builder?section=calendars&amp;edit={{ active | urlencode }}" title="Edit this calendar in Query Builder">⚙ Configure</a>
-  {% else %}
-  <a class="edit-btn" style="font-size:12px;" href="/query-builder?section=calendars" title="Edit calendars in Query Builder">⚙ Configure</a>
-  {% endif %}
-  {% if data %}
-  <select class="cal-select" onchange="goCalendar(this.value)">
-    <option value="__all__" {% if active == '__all__' %}selected{% endif %}>All records</option>
-    {% for cname in calendars %}
-    <option value="{{ cname }}" {% if cname == active %}selected{% endif %}>{{ cname | replace('_',' ') }}</option>
-    {% endfor %}
-  </select>
-  {% set cal_base = '/calendar' if active == '__all__' else '/calendar/' + active %}
-  <div class="cal-nav">
-    <a href="{{ cal_base }}?year={{ data.prev.year }}&month={{ data.prev.month }}" title="Previous month">‹</a>
-    <span class="cal-month-label">{{ _months[data.month] }} {{ data.year }}</span>
-    <a href="{{ cal_base }}?year={{ data.next.year }}&month={{ data.next.month }}" title="Next month">›</a>
-  </div>
-  <span class="cal-count-label">{{ data.total_records }} record(s) this month</span>
-  {% endif %}
+  <details class="cal-controls">
+    <summary>Calendar controls{% if data %} · {{ _months[data.month] }} {{ data.year }}{% endif %}</summary>
+    <div class="cal-controls-body">
+      {% if active and active != '__all__' %}
+      <a class="cal-configure" href="/query-builder?section=calendars&amp;edit={{ active | urlencode }}" title="Edit this calendar in Query Builder">⚙ Configure</a>
+      {% else %}
+      <a class="cal-configure" href="/query-builder?section=calendars" title="Edit calendars in Query Builder">⚙ Configure</a>
+      {% endif %}
+      {% if data %}
+      <select class="cal-select" onchange="goCalendar(this.value)">
+        <option value="__all__" {% if active == '__all__' %}selected{% endif %}>All records</option>
+        {% for cname in calendars %}
+        <option value="{{ cname }}" {% if cname == active %}selected{% endif %}>{{ cname | replace('_',' ') }}</option>
+        {% endfor %}
+      </select>
+      {% set cal_base = '/calendar' if active == '__all__' else '/calendar/' + active %}
+      <div class="cal-nav">
+        <a href="{{ cal_base }}?year={{ data.prev.year }}&month={{ data.prev.month }}" title="Previous month">‹</a>
+        <span class="cal-month-label">{{ _months[data.month] }} {{ data.year }}</span>
+        <a href="{{ cal_base }}?year={{ data.next.year }}&month={{ data.next.month }}" title="Next month">›</a>
+      </div>
+      <span class="cal-count-label">{{ data.total_records }} record(s) this month</span>
+      {% endif %}
+    </div>
+  </details>
 </div>
 
 {% if not data %}
@@ -111,6 +121,18 @@ time_window = "this-month"</pre>
 function goCalendar(v) {
   window.location.href = v === '__all__' ? '/calendar' : '/calendar/' + encodeURIComponent(v);
 }
+(function() {
+  var controls = document.querySelector('.cal-controls');
+  if (!controls || !window.matchMedia) return;
+  var mobile = window.matchMedia('(max-width: 767px)');
+  function syncCalendarControls() {
+    if (mobile.matches) controls.removeAttribute('open');
+    else controls.setAttribute('open', '');
+  }
+  syncCalendarControls();
+  if (mobile.addEventListener) mobile.addEventListener('change', syncCalendarControls);
+  else if (mobile.addListener) mobile.addListener(syncCalendarControls);
+})();
 function toggleDay(el) {
   if (!el.classList.contains('has-records')) return;
   var was = el.classList.contains('expanded');
