@@ -44,27 +44,27 @@ function swipe(win, target, startX, endX, startY = 40, endY = 40) {
   dispatchTouch(win, target, "touchend", [{ clientX: endX, clientY: endY }]);
 }
 
-test("opens the existing drawer after a deliberate rightward swipe inside the PTOS zone", () => {
+test("opens the existing drawer after a deliberate rightward swipe starting in the middle of the screen", () => {
   const { dom, win, menu, content } = setup();
-  swipe(win, content, 40, 120);
+  swipe(win, content, 180, 300);
   assert.equal(menu.style.display, "flex");
   dom.window.close();
 });
 
 test("leaves the Android system edge and short swipes untouched", () => {
   const { dom, win, menu, content } = setup();
-  swipe(win, content, 20, 120);
+  swipe(win, content, 20, 150);
   assert.equal(menu.style.display, "none");
-  swipe(win, content, 40, 100);
+  swipe(win, content, 180, 270);
   assert.equal(menu.style.display, "none");
   dom.window.close();
 });
 
 test("rejects vertical and leftward movement", () => {
   const { dom, win, menu, content } = setup();
-  swipe(win, content, 40, 120, 20, 100);
+  swipe(win, content, 180, 300, 20, 100);
   assert.equal(menu.style.display, "none");
-  swipe(win, content, 120, 40);
+  swipe(win, content, 180, 40);
   assert.equal(menu.style.display, "none");
   dom.window.close();
 });
@@ -78,7 +78,7 @@ test("does not intercept horizontally scrollable content", () => {
   const child = win.document.createElement("span");
   scroller.appendChild(child);
   content.appendChild(scroller);
-  swipe(win, child, 40, 120);
+  swipe(win, child, 180, 300);
   assert.equal(menu.style.display, "none");
   dom.window.close();
 });
@@ -87,12 +87,12 @@ test("ignores editable fields and non-mobile viewports", () => {
   const { dom, win, menu, content } = setup();
   const input = win.document.createElement("input");
   content.appendChild(input);
-  swipe(win, input, 40, 120);
+  swipe(win, input, 180, 300);
   assert.equal(menu.style.display, "none");
   dom.window.close();
 
   const desktop = setup({ mobile: false });
-  swipe(desktop.win, desktop.content, 40, 120);
+  swipe(desktop.win, desktop.content, 180, 300);
   assert.equal(desktop.menu.style.display, "none");
   desktop.dom.window.close();
 });
@@ -100,13 +100,13 @@ test("ignores editable fields and non-mobile viewports", () => {
 test("does not toggle an already-open drawer and resets cancelled gestures", () => {
   const { dom, win, menu, content } = setup();
   menu.style.display = "flex";
-  swipe(win, content, 40, 120);
+  swipe(win, content, 180, 300);
   assert.equal(menu.style.display, "flex");
 
   menu.style.display = "none";
-  dispatchTouch(win, content, "touchstart", [{ clientX: 40, clientY: 40 }]);
+  dispatchTouch(win, content, "touchstart", [{ clientX: 180, clientY: 40 }]);
   dispatchTouch(win, content, "touchcancel", []);
-  dispatchTouch(win, content, "touchend", [{ clientX: 120, clientY: 40 }]);
+  dispatchTouch(win, content, "touchend", [{ clientX: 300, clientY: 40 }]);
   assert.equal(menu.style.display, "none");
   dom.window.close();
 });
