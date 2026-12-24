@@ -224,9 +224,9 @@ function toggleMoreMenu(e) {
 /*
  * Mobile swipe shortcut for the existing More drawer.
  *
- * Recognise deliberate rightward swipes across the screen, while leaving
- * Android's leftmost system-Back edge, interactive controls and horizontal
- * scrollers alone. The listener is passive and never cancels browser scrolling.
+ * Recognise deliberate rightward swipes from the left edge, including when
+ * they begin over controls. Ignore only genuinely horizontally scrollable
+ * containers, so their native horizontal gestures remain available.
  */
 (function initMobileDrawerEdgeSwipe() {
   // Restore the original, proven narrow edge gesture first.
@@ -238,11 +238,6 @@ function toggleMoreMenu(e) {
 
   function isMobileViewport() {
     return !!(window.matchMedia && window.matchMedia("(max-width: 767px)").matches);
-  }
-
-  function isEditableTarget(target) {
-    return !!(target && target.closest &&
-      target.closest('input, textarea, select, button, a, label, summary, [role="button"], [role="link"], [contenteditable="true"], [data-no-drawer-swipe]'));
   }
 
   function isInsideHorizontalScroller(target) {
@@ -272,7 +267,7 @@ function toggleMoreMenu(e) {
     if (touch.clientX < START_MIN_X || touch.clientX > START_MAX_X) return;
 
     var target = event.target;
-    if (isEditableTarget(target) || isInsideHorizontalScroller(target)) return;
+    if (isInsideHorizontalScroller(target)) return;
 
     gesture = { x: touch.clientX, y: touch.clientY };
   }, { passive: true });
