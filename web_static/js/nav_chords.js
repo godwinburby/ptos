@@ -229,8 +229,10 @@ function toggleMoreMenu(e) {
  * scrollers alone. The listener is passive and never cancels browser scrolling.
  */
 (function initMobileDrawerEdgeSwipe() {
+  // Restore the original, proven narrow edge gesture first.
   var START_MIN_X = 32;
-  var MIN_SWIPE_X = 100;
+  var START_MAX_X = 72;
+  var MIN_SWIPE_X = 72;
   var DIRECTION_RATIO = 1.5;
   var gesture = null;
 
@@ -267,7 +269,7 @@ function toggleMoreMenu(e) {
     if (!menu || menu.style.display !== "none") return;
 
     var touch = event.touches[0];
-    if (touch.clientX < START_MIN_X) return;
+    if (touch.clientX < START_MIN_X || touch.clientX > START_MAX_X) return;
 
     var target = event.target;
     if (isEditableTarget(target) || isInsideHorizontalScroller(target)) return;
@@ -295,7 +297,6 @@ function toggleMoreMenu(e) {
     gesture = null;
   }, { passive: true });
 })();
-
 // ── Keyboard Shortcuts ────────────────────────────────────────────────────────
 (function() {
   // Shortcut map is provided by the server via window.PTOS.keys
