@@ -24,10 +24,11 @@ def test_mobile_drawer_edge_swipe_requires_horizontal_rightward_motion():
     assert 'event.changedTouches.length !== 1' in js
 
 
-def test_mobile_drawer_edge_swipe_ignores_editors_and_horizontal_scrollers():
+def test_mobile_drawer_edge_swipe_allows_controls_but_ignores_horizontal_scrollers():
     js = (REPO_ROOT / "web_static/js/nav_chords.js").read_text(encoding="utf-8")
 
-    assert '[role="button"], [role="link"], [contenteditable="true"], [data-no-drawer-swipe]' in js
+    assert "function isEditableTarget" not in js
+    assert "isInsideHorizontalScroller(target)" in js
     assert 'overflowX === "auto" || overflowX === "scroll" || overflowX === "overlay"' in js
     assert "node.scrollWidth > node.clientWidth + 1" in js
 
