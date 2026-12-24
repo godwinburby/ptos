@@ -730,3 +730,81 @@
   .emb-calendar-card[data-calendar-view-active="schedule"] .emb-cal-month { display:none; }
   .emb-calendar-card[data-calendar-view-active="schedule"] .emb-cal-schedule { display:block; }
 }
+
+
+/* Dedicated Calendar: keep month navigation and calendar selection on one
+   compact line so the calendar itself gets the available vertical space. */
+.page-shell-calendar .page-controls {
+  gap:8px;
+  margin-bottom:8px;
+  padding:8px;
+}
+.page-shell-calendar .page-month-nav {
+  flex:0 0 auto;
+  gap:4px;
+  font-size:var(--fs-sm);
+}
+.page-shell-calendar .page-month-nav .btn {
+  min-width:30px;
+  min-height:30px;
+  padding:3px 7px;
+  line-height:1;
+}
+.page-shell-calendar .page-control-field {
+  flex:1 1 150px;
+  min-width:0;
+}
+.page-shell-calendar .page-control-field select {
+  min-width:0;
+}
+.page-shell-calendar .emb-calendar-card .emb-cal-view-switch {
+  margin-bottom:8px;
+  padding:3px;
+}
+.page-shell-calendar .emb-calendar-card .emb-cal-view-btn {
+  min-height:32px;
+  padding:5px 10px;
+}
+@media (max-width:767px) {
+  .page-shell-calendar .page-controls {
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:6px;
+    margin-bottom:8px;
+    padding:6px;
+  }
+  .page-shell-calendar .page-month-nav {
+    gap:3px;
+    white-space:nowrap;
+    font-size:var(--fs-xs);
+  }
+  .page-shell-calendar .page-month-nav .btn {
+    min-width:28px;
+    min-height:30px;
+    padding:3px 6px;
+  }
+  .page-shell-calendar .page-control-field {
+    display:flex;
+    flex:1 1 0;
+    flex-direction:row;
+    align-items:center;
+    gap:5px;
+    min-width:0;
+    white-space:nowrap;
+  }
+  .page-shell-calendar .page-control-field select {
+    flex:1 1 auto;
+    width:1%;
+    min-width:0;
+    padding:5px 6px;
+    font-size:var(--fs-xs);
+  }
+  .page-shell-calendar .emb-calendar-card .emb-cal-view-switch {
+    width:min(240px,100%);
+    margin-bottom:6px;
+  }
+  .page-shell-calendar .emb-calendar-card .emb-cal-view-btn {
+    min-height:30px;
+    padding:4px 8px;
+  }
+}

@@ -486,6 +486,26 @@ class TestCalendarWeb:
 
 
 class TestCalendarResponsivePresentation:
+    def test_dedicated_calendar_controls_use_compact_page_layout(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "web_templates" / "page_shell.html").read_text(encoding="utf-8")
+        styles = (root / "web_static" / "css" / "page_shell.css").read_text(encoding="utf-8")
+        assert "page-shell-calendar" in template
+        assert ".page-shell-calendar .page-controls" in styles
+        assert ".page-shell-calendar .page-month-nav" in styles
+        assert ".page-shell-calendar .page-control-field" in styles
+        assert ".page-shell-calendar .emb-calendar-card .emb-cal-view-switch" in styles
+
+    def test_month_navigation_updates_dedicated_calendar_header(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        controller = (root / "web_static" / "js" / "page_shell.js").read_text(encoding="utf-8")
+        assert 'controls.querySelector(".page-month-nav span")' in controller
+        assert "monthLabel.textContent = date.toLocaleDateString" in controller
+        assert 'month: "long"' in controller
+        assert 'year: "numeric"' in controller
+
     def test_calendar_renderer_has_agenda_and_month_views(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]

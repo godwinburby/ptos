@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <link rel="stylesheet" href="{{ av('/static/css/page_shell.css') }}">
-<section class="page-shell{% if page_toolbar == 'todo' %} page-shell-todo{% endif %}" data-page-shell>
+<section class="page-shell{% if page_toolbar == 'todo' %} page-shell-todo{% endif %}{% if tab == 'calendar' %} page-shell-calendar{% endif %}" data-page-shell>
   <header class="page-shell-header">
     <h1>{{ page_title }}</h1>
     {% if page_toolbar == 'todo' %}<button type="button" class="todo-help-inline" aria-label="Todo format help" title="Todo format help" aria-expanded="false" aria-controls="todo-help" onclick="var h=document.getElementById('todo-help');var open=h.classList.toggle('open');this.setAttribute('aria-expanded',open?'true':'false');">?</button>{% endif %}
