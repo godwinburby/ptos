@@ -33,8 +33,11 @@
       if (on) btns[i].classList.add("active");
       else btns[i].classList.remove("active");
     }
+    var label = Math.round(v * 100) + "%";
     var lbl = document.getElementById("uiscale-label");
-    if (lbl) lbl.textContent = Math.round(v * 100) + "%";
+    if (lbl) lbl.textContent = label;
+    var drawerLabel = document.getElementById("mobile-drawer-scale-label");
+    if (drawerLabel) drawerLabel.textContent = label;
   }
 
   function setUiScale(v) {
