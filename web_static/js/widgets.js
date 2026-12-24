@@ -1171,3 +1171,92 @@ function renderTodo(d, opts) {
     ? '<div class="todo-full-list">' + parts.join("") + '</div>'
     : '<div class="card' + (toneClass ? ' ' + toneClass : '') + '"><div class="card-title">' + iconHtml + 'Task list</div>' + parts.join("") + '</div>';
 }
+
+
+// Mobile-first calendar presentation. Keep the month grid and the agenda backed
+// by the same resolved calendar payload; this is presentation-only.
+function renderCalendar(d, opts) {
+  opts = opts || {};
+  var weeks = d.weeks || [];
+  var weekdays = ["M", "T", "W", "T", "F", "S", "S"];
+  var today = new Date();
+  var todayKey = today.getFullYear() + "-" + _pad2(today.getMonth() + 1) + "-" + _pad2(today.getDate());
+  var detailDays = [];
+  weeks.forEach(function (week) {
+    (week || []).forEach(function (cell) {
+      if (cell && cell.records && cell.records.length) detailDays.push(cell);
+    });
+  });
+  function isoFor(day) {
+    return d.year + "-" + _pad2(d.month) + "-" + _pad2(day);
+  }
+  function recordLabel(record) {
+    return [record.type].concat(record.fields || []).filter(Boolean).join(" · ");
+  }
+  function recordRows(cell) {
+    return (cell.records || []).map(function (record) {
+      var label = recordLabel(record);
+      return '<article class="emb-cal-record">' +
+        '<div class="emb-cal-record-title">' + esc(label || "Record") + '</div>' +
+        (record.note ? '<div class="emb-cal-rec-note">' + esc(record.note) + '</div>' : '') +
+        '</article>';
+    }).join("");
+  }
+  function daySection(cell, extraClass) {
+    var iso = isoFor(cell.day);
+    return '<section class="emb-cal-agenda-day ' + (extraClass || '') + '" data-calendar-date="' + iso + '">' +
+      '<header class="emb-cal-agenda-head"><strong>' + esc(iso) + '</strong>' +
+      '<span class="emb-cal-day-count">' + cell.records.length + ' records</span>' +
+      '<a class="emb-cal-browse" href="/browse?time=range&from_date=' + encodeURIComponent(iso) +
+      '&to_date=' + encodeURIComponent(iso) + '">Browse →</a></header>' +
+      '<div class="emb-cal-record-list">' + recordRows(cell) + '</div></section>';
+  }
+  var cellsByDay = {};
+  weeks.forEach(function (week) { (week || []).forEach(function (cell) { if (cell) cellsByDay[cell.day] = cell; }); });
+  var rows = weeks.map(function (week) {
+    return "<tr>" + (week || []).map(function (cell) {
+      if (!cell) return '<td class="emb-calc-cell empty"></td>';
+      var iso = isoFor(cell.day);
+      var cls = "emb-calc-cell";
+      if (cell.count > 0) cls += " cnt";
+      if (iso === todayKey) cls += " today";
+      return '<td class="' + cls + '" data-calendar-day="' + cell.day + '" data-calendar-date="' + iso +
+        '" tabindex="0" role="button" aria-label="' + esc(iso + ", " + (cell.count || 0) + " records") + '">' +
+        '<div class="emb-calc-day">' + cell.day + '</div>' +
+        (cell.records || []).slice(0, 2).map(function (record) {
+          return '<div class="emb-calc-chip" title="' + esc(recordLabel(record)) + '">' +
+            esc(recordLabel(record)) + '</div>';
+        }).join("") +
+        ((cell.records || []).length > 2 ? '<div class="emb-calc-more">+' + (cell.records.length - 2) + ' more</div>' : '') +
+        '</td>';
+    }).join("") + "</tr>";
+  }).join("");
+  var label = d.calendar_name === "__all__" ? "All records" : String(d.calendar_name || "");
+  var toneClass = _toneClass(d.tone);
+  var iconHtml = d.icon ? _iconHtml(d.icon) + " " : "";
+  var schedule = detailDays.length
+    ? detailDays.map(function (cell) { return daySection(cell, ""); }).join("")
+    : '<div class="msg emb-cal-empty" style="color:var(--sub);">No records this month.</div>';
+  var monthDetails = detailDays.map(function (cell) { return daySection(cell, "emb-cal-month-day"); }).join("");
+  return '<div class="card emb-calendar-card' + (toneClass ? " " + toneClass : "") + '">' +
+    '<div class="card-title">' + iconHtml + 'Calendar · ' + esc(label) + '</div>' +
+    '<div class="emb-cal-view-switch" role="group" aria-label="Calendar view">' +
+      '<button type="button" class="emb-cal-view-btn" data-calendar-view="schedule">Schedule</button>' +
+      '<button type="button" class="emb-cal-view-btn" data-calendar-view="month">Month</button>' +
+    '</div>' +
+    '<div class="emb-cal-schedule" data-calendar-panel="schedule">' +
+      '<div class="emb-kicker">' + esc(_monthName(d.month) + " " + d.year) + '</div>' + schedule +
+    '</div>' +
+    '<div class="emb-cal-month" data-calendar-panel="month">' +
+      '<div class="emb-kicker">' + esc(_monthName(d.month) + " " + d.year) + '</div>' +
+      '<table class="emb-cal emb-cal-rec-grid"><thead><tr>' +
+      weekdays.map(function (day) { return '<th class="emb-cal-wd">' + day + '</th>'; }).join("") +
+      '</tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="emb-cal-selected" data-calendar-selected aria-live="polite">' +
+        '<div class="emb-cal-selected-empty">Select a date to see its records.</div>' +
+        monthDetails +
+      '</div>' +
+    '</div>' +
+    '<div class="emb-stat"><span><b>' + _fmt(d.total_records || 0) + '</b> records</span></div>' +
+  '</div>';
+}

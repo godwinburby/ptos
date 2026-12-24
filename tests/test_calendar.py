@@ -482,3 +482,27 @@ class TestCalendarWeb:
         assert cals["exp"]["filters"] == ["type=expense"]
         assert cals["exp"]["time_window"] == "last-month"
         assert cals["exp"]["display_fields"] == []
+
+
+
+class TestCalendarResponsivePresentation:
+    def test_calendar_renderer_has_agenda_and_month_views(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        renderer = (root / "web_static" / "js" / "widgets.js").read_text(encoding="utf-8")
+        styles = (root / "web_static" / "css" / "page_shell.css").read_text(encoding="utf-8")
+        controller = (root / "web_static" / "js" / "page_shell.js").read_text(encoding="utf-8")
+        assert 'data-calendar-panel="schedule"' in renderer
+        assert 'data-calendar-panel="month"' in renderer
+        assert 'data-calendar-day="' in renderer
+        assert "ptos-calendar-view" in controller
+        assert '.emb-calendar-card .emb-cal-schedule' in styles
+        assert '.emb-calendar-card .emb-cal-month' in styles
+
+    def test_calendar_agenda_preserves_browse_links_and_record_notes(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        renderer = (root / "web_static" / "js" / "widgets.js").read_text(encoding="utf-8")
+        assert 'href="/browse?time=range&from_date=' in renderer
+        assert 'record.note' in renderer
+        assert 'record.fields || []' in renderer

@@ -238,3 +238,92 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+
+// Calendar view and selected-date interactions are delegated from the page host
+// because calendar payloads are refreshed/replaced by the widget host.
+(function () {
+  "use strict";
+  function initCalendarControls() {
+    var host = document.getElementById("page-widget");
+    if (!host) return;
+    var mobile = window.matchMedia && window.matchMedia("(max-width: 767px)").matches;
+    var saved = "";
+    try { saved = window.localStorage.getItem("ptos-calendar-view") || ""; } catch (e) {}
+    var defaultView = mobile ? "schedule" : "month";
+    function applyCalendarState(card, view) {
+      card.setAttribute("data-calendar-view-active", view);
+      card.querySelectorAll("[data-calendar-view]").forEach(function (button) {
+        var active = button.getAttribute("data-calendar-view") === view;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      card.querySelectorAll("[data-calendar-panel]").forEach(function (panel) {
+        panel.hidden = panel.getAttribute("data-calendar-panel") !== view;
+      });
+      try { window.localStorage.setItem("ptos-calendar-view", view); } catch (e) {}
+    }
+    function initialise(root) {
+      (root || host).querySelectorAll(".emb-calendar-card").forEach(function (card) {
+        if (card.dataset.calendarReady) return;
+        card.dataset.calendarReady = "1";
+        applyCalendarState(card, saved || defaultView);
+        var firstDate = card.querySelector(".emb-cal-month-day");
+        if (firstDate) selectDate(card, firstDate.getAttribute("data-calendar-date"));
+      });
+    }
+    function selectDate(card, iso) {
+      if (!iso) return;
+      var selected = card.querySelector("[data-calendar-selected]");
+      if (!selected) return;
+      var sections = selected.querySelectorAll("[data-calendar-date]");
+      var found = false;
+      sections.forEach(function (section) {
+        var active = section.getAttribute("data-calendar-date") === iso;
+        section.hidden = !active;
+        if (active) found = true;
+      });
+      var empty = selected.querySelector(".emb-cal-selected-empty");
+      if (empty) empty.hidden = found;
+      card.querySelectorAll("[data-calendar-day]").forEach(function (cell) {
+        var active = cell.getAttribute("data-calendar-date") === iso;
+        cell.classList.toggle("expanded", active);
+        if (active) cell.setAttribute("aria-current", "date");
+        else cell.removeAttribute("aria-current");
+      });
+    }
+    host.addEventListener("click", function (event) {
+      var viewButton = event.target.closest("[data-calendar-view]");
+      if (viewButton && host.contains(viewButton)) {
+        var card = viewButton.closest(".emb-calendar-card");
+        if (card) applyCalendarState(card, viewButton.getAttribute("data-calendar-view"));
+        return;
+      }
+      var day = event.target.closest("[data-calendar-day]");
+      if (day && host.contains(day)) {
+        var dayCard = day.closest(".emb-calendar-card");
+        if (dayCard) {
+          selectDate(dayCard, day.getAttribute("data-calendar-date"));
+          applyCalendarState(dayCard, "month");
+        }
+      }
+    });
+    host.addEventListener("keydown", function (event) {
+      var day = event.target.closest && event.target.closest("[data-calendar-day]");
+      if (day && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        var card = day.closest(".emb-calendar-card");
+        if (card) {
+          selectDate(card, day.getAttribute("data-calendar-date"));
+          applyCalendarState(card, "month");
+        }
+      }
+    });
+    initialise(host);
+    if (window.MutationObserver) {
+      new MutationObserver(function () { initialise(host); }).observe(host, { childList: true, subtree: true });
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initCalendarControls);
+  else initCalendarControls();
+})();
