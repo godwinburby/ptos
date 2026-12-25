@@ -92,7 +92,64 @@
       /* font stacks */
       --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-    }
+    
+      /* Cross-platform semantic design roles.
+         These aliases deliberately reference the existing PTOS tokens so the
+         current appearance is preserved while shared components migrate
+         incrementally. Because they resolve at computed-value time, light,
+         dark and system themes stay in sync on desktop and mobile. */
+      --ptos-color-primary: var(--accent);
+      --ptos-color-on-primary: var(--text-on-accent);
+      --ptos-color-primary-container: var(--accent-lt);
+      --ptos-color-on-primary-container: var(--accent-d);
+      --ptos-color-secondary: var(--sub);
+      --ptos-color-on-secondary: var(--card);
+      --ptos-color-tertiary: var(--hl-purple);
+      --ptos-color-on-tertiary: var(--card);
+      --ptos-color-error: var(--error);
+      --ptos-color-on-error: var(--card);
+      --ptos-color-success: var(--success);
+      --ptos-color-warning: var(--warn);
+      --ptos-color-background: var(--bg);
+      --ptos-color-on-background: var(--text);
+      --ptos-color-surface: var(--card);
+      --ptos-color-on-surface: var(--text);
+      --ptos-color-surface-variant: var(--surface-2);
+      --ptos-color-on-surface-variant: var(--sub);
+      --ptos-color-outline: var(--border);
+      --ptos-color-outline-strong: var(--sub);
+      --ptos-color-inverse-surface: var(--text);
+      --ptos-color-inverse-on-surface: var(--card);
+
+      /* Shared typography roles; layout breakpoints may size them responsively. */
+      --ptos-type-display: var(--fs-2xl);
+      --ptos-type-headline: var(--fs-xl);
+      --ptos-type-title: var(--fs-lg);
+      --ptos-type-body: var(--fs-base);
+      --ptos-type-body-compact: var(--fs-md);
+      --ptos-type-label: var(--fs-sm);
+      --ptos-type-caption: var(--fs-xs);
+      --ptos-font-family: var(--font-ui);
+
+      /* Shape and elevation roles. */
+      --ptos-shape-control: var(--radius-sm);
+      --ptos-shape-button: var(--radius-md);
+      --ptos-shape-card: var(--radius-lg);
+      --ptos-shape-sheet: var(--radius-lg);
+      --ptos-shape-pill: var(--radius-pill);
+      --ptos-elevation-flat: none;
+      --ptos-elevation-low: var(--shadow-1);
+      --ptos-elevation-medium: var(--shadow-2);
+      --ptos-elevation-high: var(--shadow-3);
+
+      /* Common spacing roles shared by all viewport sizes. */
+      --ptos-space-1: var(--space-1);
+      --ptos-space-2: var(--space-2);
+      --ptos-space-3: var(--space-3);
+      --ptos-space-4: var(--space-4);
+      --ptos-space-5: var(--space-5);
+      --ptos-space-6: var(--space-6);
+}
     :root[data-theme="dark"] {
       --bg:#0F1115; --card:#171A21; --surface-2:#1C2029; --border:#2A2F3A;
 --text:#E6E8EE; --sub:#9AA3B2; --text-on-accent:#0F1115; --text-rgb: 230, 232, 238;
