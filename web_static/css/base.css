@@ -198,6 +198,20 @@
     .num { font-variant-numeric: tabular-nums; }
     td { font-variant-numeric: tabular-nums; }
     .page-title { font-size: var(--fs-xl); font-weight: 800; margin: 0 0 var(--space-3); color: var(--text); }
+    /* Shared page-level heading and action layout. */
+    .app-page-header {
+      display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+      min-width:0; margin:0 0 var(--space-4);
+    }
+    .app-page-header .page-title { margin:0; min-width:0; }
+    .app-page-header--stacked { align-items:flex-start; flex-direction:column; gap:var(--space-1); }
+    .app-page-header--stacked > .text-sub { margin:0; }
+    .app-page-header--journal { justify-content:space-between; }
+    .app-page-header--journal > div { min-width:0; }
+    @media (max-width:767px) {
+      .app-page-header { gap:8px; margin-bottom:var(--space-3); }
+      .app-page-header--journal { gap:6px; }
+    }
     .section-title { font-size: var(--fs-lg); font-weight: 700; margin: var(--space-4) 0 var(--space-2); color: var(--text); }
     .muted { color: var(--sub); font-size: var(--fs-sm); }
     .content-wrap { max-width: var(--content-max); margin: 0 auto; width: 100%; }
