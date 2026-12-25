@@ -1053,7 +1053,8 @@ class TestRoutinesMobileDayTimeline:
         mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
 
         assert "#view-cards .rc-desc" not in mobile_css
-        assert ".rv-block-desc" not in html.split("@media (max-width:767px)", 1)[0]
+        desktop_css = html.split("@media (max-width:767px)", 1)[0]
+        assert ".rv-block-desc {\n    font-size:15px;" in desktop_css
 
     def test_mobile_day_view_keeps_hour_axis_and_absolute_time_blocks(self):
         html = _repo_text("web_templates/routines.html")
