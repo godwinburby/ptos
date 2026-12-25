@@ -222,11 +222,11 @@ function toggleMoreMenu(e) {
 }
 
 /*
- * Mobile swipe shortcut for the existing More drawer.
+ * Mobile swipe shortcuts for the existing More drawer.
  *
- * Recognise deliberate rightward swipes starting anywhere in the left half
- * of the mobile viewport, including over controls. Preserve Android's
- * left-edge Back gesture and native horizontal scrolling.
+ * Open with a deliberate rightward swipe from the left half of the viewport.
+ * Close with a deliberate leftward swipe that starts inside the open drawer.
+ * Preserve Android's left-edge Back gesture and native horizontal scrolling.
  */
 (function initMobileDrawerEdgeSwipe() {
   var ANDROID_BACK_EDGE_PX = 24;
@@ -254,21 +254,38 @@ function toggleMoreMenu(e) {
     return false;
   }
 
+  function isInsideDrawerContent(target, menu) {
+    var node = target;
+    while (node && node !== menu) {
+      if (node.classList && node.classList.contains("more-menu-content")) return true;
+      node = node.parentElement;
+    }
+    return false;
+  }
+
   document.addEventListener("touchstart", function (event) {
     gesture = null;
     if (!isMobileViewport() || !event.touches || event.touches.length !== 1) return;
 
     var menu = document.getElementById("more-menu");
-    if (!menu || menu.style.display !== "none") return;
+    if (!menu) return;
 
     var touch = event.touches[0];
-    var leftHalfWidth = window.innerWidth / 2;
-    if (touch.clientX < ANDROID_BACK_EDGE_PX || touch.clientX > leftHalfWidth) return;
+    if (touch.clientX < ANDROID_BACK_EDGE_PX) return;
 
     var target = event.target;
     if (isInsideHorizontalScroller(target)) return;
 
-    gesture = { x: touch.clientX, y: touch.clientY };
+    if (menu.style.display !== "none") {
+      if (!isInsideDrawerContent(target, menu)) return;
+      gesture = { x: touch.clientX, y: touch.clientY, direction: "close" };
+      return;
+    }
+
+    var leftHalfWidth = window.innerWidth / 2;
+    if (touch.clientX > leftHalfWidth) return;
+
+    gesture = { x: touch.clientX, y: touch.clientY, direction: "open" };
   }, { passive: true });
 
   document.addEventListener("touchend", function (event) {
@@ -280,9 +297,15 @@ function toggleMoreMenu(e) {
     var touch = event.changedTouches[0];
     var dx = touch.clientX - gesture.x;
     var dy = Math.abs(touch.clientY - gesture.y);
+    var direction = gesture.direction;
     gesture = null;
 
-    if (dx >= MIN_SWIPE_X && dx > dy * DIRECTION_RATIO && isMobileViewport()) {
+    if (!isMobileViewport() || Math.abs(dx) < MIN_SWIPE_X ||
+        Math.abs(dx) <= dy * DIRECTION_RATIO) return;
+
+    if (direction === "open" && dx > 0) {
+      toggleMoreMenu();
+    } else if (direction === "close" && dx < 0) {
       toggleMoreMenu();
     }
   }, { passive: true });
