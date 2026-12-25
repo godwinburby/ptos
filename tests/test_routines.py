@@ -1052,7 +1052,7 @@ class TestRoutinesMobileDayTimeline:
         html = _repo_text("web_templates/routines.html")
         mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
 
-        assert "#view-cards .rc-desc" not in mobile_css
+        assert "#view-cards .rc-desc {" in mobile_css
         desktop_css = html.split("@media (max-width:767px)", 1)[0]
         assert ".rv-block-desc {\n    font-size:15px;" in desktop_css
 
