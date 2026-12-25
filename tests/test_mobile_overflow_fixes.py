@@ -70,7 +70,7 @@ class TestRoutinesMobileOverflow:
         assert "minmax(0,1fr)" in timeline.replace(" ", "")
         mobile = html.split("@media (max-width:767px) {", 1)[1]
         # Day view keeps a narrow hour axis beside a shrinkable timeline column.
-        assert "grid-template-columns:48pxminmax(0,1fr);" in mobile.replace(" ", "")
+        assert "grid-template-columns:64pxminmax(0,1fr);" in mobile.replace(" ", "")
         assert "overflow-wrap:anywhere;" in mobile.replace(" ", "")
         assert "word-break:break-word;" in mobile.replace(" ", "")
         # Day blocks and the current-time marker remain positioned by timeline time.
