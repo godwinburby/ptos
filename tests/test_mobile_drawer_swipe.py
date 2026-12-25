@@ -40,3 +40,14 @@ def test_mobile_drawer_edge_swipe_uses_passive_touch_listeners():
     assert 'document.addEventListener("touchend"' in js
     assert 'document.addEventListener("touchcancel"' in js
     assert js.count("{ passive: true }") >= 3
+
+
+def test_mobile_drawer_left_swipe_closes_only_from_inside_open_panel():
+    js = (REPO_ROOT / "web_static/js/nav_chords.js").read_text(encoding="utf-8")
+
+    assert "function isInsideDrawerContent(target, menu)" in js
+    assert 'gesture = { x: touch.clientX, y: touch.clientY, direction: "close" };' in js
+    assert 'direction === "close" && dx < 0' in js
+    assert "Math.abs(dx) < MIN_SWIPE_X" in js
+    assert "touch.clientX < ANDROID_BACK_EDGE_PX" in js
+    assert "isInsideHorizontalScroller(target)" in js
