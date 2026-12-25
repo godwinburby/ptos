@@ -114,7 +114,7 @@ show = "auto"
 [mobile_navigation]
 # Show configurable mobile shortcuts; the hamburger keeps every page available.
 enabled = true
-# Page tab IDs from the master navigation catalogue. Choose three or four.
+# Page tab IDs from the master navigation catalogue. Choose three, four, or five.
 items = ["home", "todo", "calendar", "routines"]
 
 [favorites]

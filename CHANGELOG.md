@@ -9,7 +9,7 @@
 ## Unreleased
 
 ### UI
-- **Configurable mobile bottom navigation** — build the mobile shortcut bar from the shared navigation catalogue and allow three or four destinations to be selected, reordered, or disabled in Settings. All pages remain available through the hamburger menu.
+- **Configurable mobile bottom navigation** — build the mobile shortcut bar from the shared navigation catalogue and allow three, four, or five destinations to be selected, reordered, or disabled in Settings. Default shortcuts are Home, Queries, To-do, Journal and Browse. All pages remain available through the hamburger menu.
 
 ### UI
 - **Mobile Routines Day timeline** — retain the hour axis, grid lines and time-positioned routine blocks on narrow screens instead of converting Day view into a vertical card list. Cards view and desktop layout remain unchanged.

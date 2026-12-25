@@ -57,7 +57,7 @@ def test_mobile_bottom_navigation_uses_master_catalogue_and_configured_items():
     assert "data-mobile-nav-choice" in settings
     assert '[data-mobile-nav-choice]' in settings
     assert '[mobile_navigation]' in starter
-    assert 'items = ["home", "todo", "calendar", "routines"]' in starter
+    assert 'items = ["home", "queries", "todo", "journal", "browse"]' in starter
 
 
 def test_mobile_navigation_settings_validate_catalogue_members_and_unique_slots():

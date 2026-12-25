@@ -237,7 +237,7 @@ def get_mobile_navigation_items(config, nav_sections=None):
                 "icon_name": icon_name,
                 "label": label,
             }
-    defaults = ["home", "todo", "calendar", "routines"]
+    defaults = ["home", "queries", "todo", "journal", "browse"]
     selected = config.get("items", defaults) if isinstance(config, dict) else defaults
     if not isinstance(selected, list):
         selected = defaults
