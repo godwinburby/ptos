@@ -912,3 +912,105 @@
   }
   html.ptos-native-app .mobile-nav-menu-button { display: none !important; }
 }
+
+/* ── Shared control consistency ─────────────────────────────────────────── */
+/* Keep common controls visually predictable across pages without changing
+   page-specific layouts or interaction logic. */
+:root {
+  --control-height: 42px;
+  --control-height-sm: 36px;
+  --control-border: 1px solid var(--border);
+}
+.btn {
+  min-height: var(--control-height);
+  border-radius: var(--radius-md);
+  font-family: var(--font-ui);
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-sm {
+  min-height: var(--control-height-sm);
+  border-radius: var(--radius-sm);
+}
+.btn:active,
+.icon-btn:active,
+button.icon-btn:active {
+  transform: translateY(1px);
+}
+.btn:focus-visible,
+.icon-btn:focus-visible,
+button.icon-btn:focus-visible,
+.chip:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.icon-btn,
+button.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0;
+  border: var(--control-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.icon-btn:hover,
+button.icon-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-lt);
+  color: var(--accent);
+}
+.chip {
+  min-height: var(--control-height-sm);
+  border-radius: var(--radius-pill);
+  -webkit-tap-highlight-color: transparent;
+}
+.chip:active { transform: translateY(1px); }
+
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="date"],
+input[type="time"],
+input[type="email"],
+input[type="password"],
+select,
+textarea {
+  border-radius: var(--radius-sm);
+  border-color: var(--border);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-lt);
+}
+.card,
+.stat-card {
+  border-color: var(--border);
+  border-radius: var(--radius-lg);
+}
+@media (max-width: 767px) {
+  .btn,
+  .btn-sm,
+  .icon-btn,
+  button.icon-btn {
+    min-height: 44px;
+  }
+  .icon-btn,
+  button.icon-btn {
+    min-width: 44px;
+  }
+  .chip { min-height: 40px; }
+}
+
