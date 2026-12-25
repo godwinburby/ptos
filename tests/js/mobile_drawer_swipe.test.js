@@ -36,7 +36,7 @@ function swipe(win, target, startX, endX, startY = 40, endY = 40) {
 
 test("opens from anywhere across the viewport, including screen edges", () => {
   const { dom, win, menu, content } = setup();
-  for (const start of [2, 190, 398]) {
+  for (const start of [2, 190, 298]) {
     swipe(win, content, start, start + 100);
     assert.equal(menu.style.display, "flex");
     menu.style.display = "none";
@@ -46,7 +46,7 @@ test("opens from anywhere across the viewport, including screen edges", () => {
 
 test("closes from anywhere across the viewport, including outside the drawer", () => {
   const { dom, win, menu, content } = setup();
-  for (const start of [2, 200, 398]) {
+  for (const start of [102, 200, 398]) {
     menu.style.display = "flex";
     swipe(win, content, start, start - 100);
     assert.equal(menu.style.display, "none");
