@@ -78,7 +78,7 @@ class TestRoutinesMobileOverflow:
         assert "min-width:0;" in mobile.replace(" ", "")
         assert ".rv-block-main" in mobile
         assert ".rv-block-meta" in mobile
-        # Mobile single-column layout works down to 320px with no fixed track widths.
+        # Keep the layout fluid at common phone widths; do not hard-code viewport widths.
         for width in ("320px", "360px", "412px"):
             assert width not in mobile
 
