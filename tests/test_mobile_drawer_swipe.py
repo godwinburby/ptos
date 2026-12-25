@@ -18,8 +18,8 @@ def test_mobile_drawer_swipe_starts_anywhere_in_left_half_but_preserves_android_
 def test_mobile_drawer_edge_swipe_requires_horizontal_rightward_motion():
     js = (REPO_ROOT / "web_static/js/nav_chords.js").read_text(encoding="utf-8")
 
-    assert "dx >= MIN_SWIPE_X" in js
-    assert "dx > dy * DIRECTION_RATIO" in js
+    assert "Math.abs(dx) < MIN_SWIPE_X" in js
+    assert "Math.abs(dx) <= dy * DIRECTION_RATIO" in js
     assert 'event.touches.length !== 1' in js
     assert 'event.changedTouches.length !== 1' in js
 
