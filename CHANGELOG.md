@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### UI
+- **Mobile drawer swipe-to-close** — close the More drawer with a deliberate leftward swipe starting inside its panel, while preserving the existing left-half right-swipe to open, Android Back-edge gesture, vertical scrolling and horizontal scrollers.
 - **Shared controls** — align button and compact-button heights, icon-button surfaces, chip sizing, form-control focus states and card borders/radii across pages. Mobile controls retain comfortable touch targets; all colours and surfaces remain theme-token driven.
 - **Consistent page headers** — introduce a shared page-header layout for key pages, aligning title hierarchy and spacing while preserving page-specific actions and desktop layouts.
 - **Android-aligned mobile navigation** — match the Android app's mobile toolbar and full-height left navigation drawer, including theme and display-scale controls. Reuse the existing More menu and navigation destinations; retain the five primary bottom-navigation destinations and preserve desktop navigation.
