@@ -10,7 +10,8 @@ def test_mobile_drawer_swipe_starts_anywhere_in_left_half_but_preserves_android_
     assert "var ANDROID_BACK_EDGE_PX = 24;" in js
     assert "var leftHalfWidth = window.innerWidth / 2;" in js
     assert "var MIN_SWIPE_X = 72;" in js
-    assert "if (touch.clientX < ANDROID_BACK_EDGE_PX || touch.clientX > leftHalfWidth) return;" in js
+    assert "if (touch.clientX < ANDROID_BACK_EDGE_PX) return;" in js
+    assert "if (touch.clientX > leftHalfWidth) return;" in js
     assert 'window.matchMedia("(max-width: 767px)")' in js
     assert "toggleMoreMenu();" in js
 
