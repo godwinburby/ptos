@@ -114,7 +114,7 @@
     {% for slot in range(4) %}
     <div class="field-group">
       <label for="mobile-nav-{{ slot + 1 }}">Shortcut {{ slot + 1 }}</label>
-      <select id="mobile-nav-{{ slot + 1 }}" class="mobile-nav-choice">
+      <select id="mobile-nav-{{ slot + 1 }}" data-mobile-nav-choice>
         {% for sec_id, sec_name, items in nav_sections %}
           <optgroup label="{{ sec_name }}">
           {% for url_path, tab_name, icon_name, label, kbd in items %}
@@ -535,7 +535,7 @@
         auth_password: document.getElementById("auth-password").value,
         mobile_nav_enabled: document.getElementById("mobile-nav-enabled").checked,
         mobile_nav_items: (function() {
-          var choices = Array.from(document.querySelectorAll(".mobile-nav-choice")).map(function(el) { return el.value; });
+          var choices = Array.from(document.querySelectorAll("[data-mobile-nav-choice]")).map(function(el) { return el.value; });
           return choices.slice(0, parseInt(document.getElementById("mobile-nav-count").value, 10) || 4);
         })(),
         dashboard_highlights: (function() {

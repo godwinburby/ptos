@@ -132,7 +132,7 @@
 {% if mobile_nav_enabled %}
 <nav class="bottom-nav">
   {% for item in mobile_nav_items %}
-  <a href="{{ item.url }}" class="nav-item {% if tab == item.tab_name %}active{% endif %}">
+  <a href="{{ item.url }}" class="nav-item {% if tab==item.tab_name %}active{% endif %}">
     {% include 'icons/' ~ item.icon_name ~ '.html' ignore missing %}
     <span>{{ item.label }}</span>
   </a>
