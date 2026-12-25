@@ -115,7 +115,7 @@ show = "auto"
 # Show configurable mobile shortcuts; the hamburger keeps every page available.
 enabled = true
 # Page tab IDs from the master navigation catalogue. Choose three, four, or five.
-items = ["home", "todo", "calendar", "routines"]
+items = ["home", "queries", "todo", "journal", "browse"]
 
 [favorites]
 # Bookmarked PTOS pages, shown in the sidebar and on the Favorites page.

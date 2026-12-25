@@ -242,7 +242,7 @@ def get_mobile_navigation_items(config, nav_sections=None):
     if not isinstance(selected, list):
         selected = defaults
     selected = [item for item in selected if isinstance(item, str) and item in available]
-    if len(selected) not in (3, 4) or len(set(selected)) != len(selected):
+    if len(selected) not in (3, 4, 5) or len(set(selected)) != len(selected):
         selected = defaults
     return [available[item] for item in selected]
 
@@ -2610,14 +2610,14 @@ def settings_save():
 
         if "mobile_nav_enabled" in data or "mobile_nav_items" in data:
             enabled = _as_bool(data.get("mobile_nav_enabled", cfg.get("mobile_navigation", {}).get("enabled", True)), True)
-            items = data.get("mobile_nav_items", cfg.get("mobile_navigation", {}).get("items", ["home", "todo", "calendar", "routines"]))
+            items = data.get("mobile_nav_items", cfg.get("mobile_navigation", {}).get("items", ["home", "queries", "todo", "journal", "browse"]))
             valid_tabs = {
                 item[1]
                 for _section_id, _section_name, section_items in get_navigation_sections()
                 for item in section_items
             }
-            if not isinstance(items, list) or len(items) not in (3, 4):
-                return jsonify(ok=False, error="Choose three or four bottom navigation pages")
+            if not isinstance(items, list) or len(items) not in (3, 4, 5):
+                return jsonify(ok=False, error="Choose three, four, or five bottom navigation pages")
             if any(not isinstance(item, str) or item not in valid_tabs for item in items):
                 return jsonify(ok=False, error="One or more bottom navigation pages are invalid")
             if len(set(items)) != len(items):
