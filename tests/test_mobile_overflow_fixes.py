@@ -73,8 +73,9 @@ class TestRoutinesMobileOverflow:
         assert "grid-template-columns:48pxminmax(0,1fr);" in mobile.replace(" ", "")
         assert "overflow-wrap:anywhere;" in mobile.replace(" ", "")
         assert "word-break:break-word;" in mobile.replace(" ", "")
-        assert "height:auto!important;" in mobile.replace(" ", "")
-        assert "position:static;" in mobile.replace(" ", "")
+        # Day blocks and the current-time marker remain positioned by timeline time.
+        assert ".rv-block {\n      position:absolute;" in mobile
+        assert ".rv-now { position:absolute;" in mobile
         assert "min-width:0;" in mobile.replace(" ", "")
         assert ".rv-block-main" in mobile
         assert ".rv-block-meta" in mobile
