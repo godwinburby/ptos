@@ -1038,6 +1038,23 @@ class TestTodoPageHideRoutines:
         assert "Call client" not in html
 
 class TestRoutinesMobileDayTimeline:
+    def test_mobile_day_timeline_uses_readable_cards_view_typography(self):
+        html = _repo_text("web_templates/routines.html")
+        mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
+
+        assert ".rv-hour-label { font-size:12px; }" in mobile_css
+        assert ".rv-block-time { font-size:12px; }" in mobile_css
+        assert "font-size:15px;" in mobile_css
+        assert ".rv-block-meta .routine-rec { font-size:12px; }" in mobile_css
+        assert ".rv-block-meta .routine-due { font-size:12px; }" in mobile_css
+
+    def test_mobile_day_typography_does_not_change_cards_or_desktop(self):
+        html = _repo_text("web_templates/routines.html")
+        mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
+
+        assert "#view-cards .rc-desc" not in mobile_css
+        assert ".rv-block-desc" not in html.split("@media (max-width:767px)", 1)[0]
+
     def test_mobile_day_view_keeps_hour_axis_and_absolute_time_blocks(self):
         html = _repo_text("web_templates/routines.html")
         mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
