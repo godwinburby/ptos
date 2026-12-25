@@ -62,7 +62,7 @@ def test_mobile_bottom_navigation_uses_master_catalogue_and_configured_items():
 
 def test_mobile_navigation_settings_validate_catalogue_members_and_unique_slots():
     web = (REPO_ROOT / "ptos_web.py").read_text(encoding="utf-8")
-    assert 'Choose three or four bottom navigation pages' in web
+    assert 'Choose three, four, or five bottom navigation pages' in web
     assert 'One or more bottom navigation pages are invalid' in web
     assert 'Choose each bottom navigation page only once' in web
     assert '"mobile_nav_enabled": _as_bool' in web
