@@ -1036,3 +1036,40 @@ class TestTodoPageHideRoutines:
         html = resp.get_data(as_text=True)
         assert "Water plants" in html
         assert "Call client" not in html
+
+class TestRoutinesMobileDayTimeline:
+    def test_mobile_day_timeline_uses_readable_cards_view_typography(self):
+        html = _repo_text("web_templates/routines.html")
+        mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
+
+        assert ".rv-hour-label { font-size:12px; }" in mobile_css
+        assert ".rv-block-time { font-size:12px; }" in mobile_css
+        assert "font-size:15px;" in mobile_css
+        assert ".rv-block-meta .routine-rec," in mobile_css
+        assert ".rv-block-meta .routine-due { font-size:12px; }" in mobile_css
+
+    def test_mobile_day_typography_does_not_change_cards_or_desktop(self):
+        html = _repo_text("web_templates/routines.html")
+        mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
+
+        assert "#view-cards .rc-desc {" in mobile_css
+        desktop_css = html.split("@media (max-width:767px)", 1)[0]
+        assert ".rv-block-desc {\n    font-size:15px;" in desktop_css
+
+    def test_mobile_day_view_keeps_hour_axis_and_absolute_time_blocks(self):
+        html = _repo_text("web_templates/routines.html")
+        mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
+
+        assert ".rv-timeline { grid-template-columns:64px minmax(0, 1fr); overflow-x:hidden; }" in mobile_css
+        assert ".rv-hours { display:block; }" in mobile_css
+        assert ".rv-hour-line { display:block; }" in mobile_css
+        assert "position:absolute; left:4px; right:4px;" in mobile_css
+        assert ".rv-now { position:absolute; margin:0; }" in mobile_css
+
+    def test_mobile_day_view_does_not_turn_timeline_into_stacked_cards(self):
+        html = _repo_text("web_templates/routines.html")
+        mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
+
+        assert ".rv-hours { display:none; }" not in mobile_css
+        assert "position:static; left:auto; right:auto; top:auto !important;" not in mobile_css
+        assert "display:flex; flex-direction:column; gap:10px;" not in mobile_css

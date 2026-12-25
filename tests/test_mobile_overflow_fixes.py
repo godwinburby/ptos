@@ -69,15 +69,17 @@ class TestRoutinesMobileOverflow:
         assert "overflow-x:hidden;" in timeline.replace(" ", "")
         assert "minmax(0,1fr)" in timeline.replace(" ", "")
         mobile = html.split("@media (max-width:767px) {", 1)[1]
-        assert "grid-template-columns:1fr;" in mobile.replace(" ", "")
+        # Day view keeps a narrow hour axis beside a shrinkable timeline column.
+        assert "grid-template-columns:64pxminmax(0,1fr);" in mobile.replace(" ", "")
         assert "overflow-wrap:anywhere;" in mobile.replace(" ", "")
         assert "word-break:break-word;" in mobile.replace(" ", "")
-        assert "height:auto!important;" in mobile.replace(" ", "")
-        assert "position:static;" in mobile.replace(" ", "")
+        # Day blocks and the current-time marker remain positioned by timeline time.
+        assert ".rv-block {\n      position:absolute;" in mobile
+        assert ".rv-now { position:absolute;" in mobile
         assert "min-width:0;" in mobile.replace(" ", "")
         assert ".rv-block-main" in mobile
         assert ".rv-block-meta" in mobile
-        # Mobile single-column layout works down to 320px with no fixed track widths.
+        # Keep the layout fluid at common phone widths; do not hard-code viewport widths.
         for width in ("320px", "360px", "412px"):
             assert width not in mobile
 
