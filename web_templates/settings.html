@@ -27,6 +27,7 @@
   <a href="#sec-data">Data</a>
   <a href="#sec-profile">Profile</a>
   <a href="#sec-home">Home</a>
+  <a href="#sec-mobile-navigation">Mobile navigation</a>
   <a href="#sec-theme">Theme</a>
   <a href="#sec-display">Display</a>
   {% if dashboards %}<a href="#sec-highlights">Highlights</a>{% endif %}
@@ -92,6 +93,39 @@
     <span class="fs-xs text-muted">
       Rewrites the note from the template; the old one is kept as a backup.
     </span>
+  </div>
+</div>
+
+<div class="card mb-2" id="sec-mobile-navigation">
+  <div class="card-title">Mobile bottom navigation</div>
+  <p class="fs-xs text-muted">Choose three, four, or five shortcuts from the same page catalogue used by the sidebar and hamburger menu. All other pages remain available there.</p>
+  <label class="d-flex items-center gap-2">
+    <input type="checkbox" id="mobile-nav-enabled" {% if mobile_nav_enabled %}checked{% endif %}>
+    <span>Show bottom navigation on mobile</span>
+  </label>
+  <div class="field-group mt-3">
+    <label for="mobile-nav-count">Number of shortcuts</label>
+    <select id="mobile-nav-count">
+      <option value="3" {% if mobile_nav_items|length == 3 %}selected{% endif %}>3</option>
+      <option value="4" {% if mobile_nav_items|length == 4 %}selected{% endif %}>4</option>
+      <option value="5" {% if mobile_nav_items|length == 5 %}selected{% endif %}>5</option>
+    </select>
+  </div>
+  <div class="mt-3" id="mobile-nav-choices">
+    {% for slot in range(5) %}
+    <div class="field-group">
+      <label for="mobile-nav-{{ slot + 1 }}">Shortcut {{ slot + 1 }}</label>
+      <select id="mobile-nav-{{ slot + 1 }}" data-mobile-nav-choice>
+        {% for sec_id, sec_name, items in nav_sections %}
+          <optgroup label="{{ sec_name }}">
+          {% for url_path, tab_name, icon_name, label, kbd in items %}
+          <option value="{{ tab_name }}" {% if mobile_nav_items|length > slot and mobile_nav_items[slot].tab_name == tab_name %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+    {% endfor %}
   </div>
 </div>
 
@@ -500,6 +534,11 @@
         auth_enabled: document.getElementById("auth-enabled").checked,
         auth_username: document.getElementById("auth-username").value.trim(),
         auth_password: document.getElementById("auth-password").value,
+        mobile_nav_enabled: document.getElementById("mobile-nav-enabled").checked,
+        mobile_nav_items: (function() {
+          var choices = Array.from(document.querySelectorAll("[data-mobile-nav-choice]")).map(function(el) { return el.value; });
+          return choices.slice(0, parseInt(document.getElementById("mobile-nav-count").value, 10) || 5);
+        })(),
         dashboard_highlights: (function() {
           var h = {};
           document.querySelectorAll(".hl-chip").forEach(function(chip) {

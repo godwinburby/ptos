@@ -24,6 +24,7 @@ HOOK_ONLY_CLASSES = {
     "rc-meta": "routines cards metadata row (template-local style)",
     "rc-desc": "routines cards title hook (template-local style)",
     "rc-del": "routines cards delete hook (template-local style)",
+    "mobile-nav-choice": "Settings form hook used to collect configurable mobile navigation destinations",
 }
 
 REQUIRED_THRESHOLD_CLASSES = {

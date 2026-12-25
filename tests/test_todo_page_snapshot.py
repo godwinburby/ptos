@@ -308,10 +308,12 @@ class TestBottomNav:
                   encoding="utf-8") as f:
             css = f.read()
         assert '<nav class="bottom-nav">' in base
-        for href, label in (("/", "Home"), ("/queries", "Queries"),
-                            ("/todo", "Todo"), ("/browse", "Browse")):
-            assert 'href="' + href + '"' in base
-            assert "<span>" + label + "</span>" in base
+        # Destinations and labels are now generated from the master navigation
+        # catalogue rather than duplicated as hardcoded links in this template.
+        assert "{% for item in mobile_nav_items %}" in base
+        assert 'href="{{ item.url }}"' in base
+        assert "{{ item.label }}" in base
+        assert "tab==item.tab_name" in base
         assert 'id="more-btn"' in base
         main_start = css.index("    .main {")
         main_block = css[main_start:css.index("    /* ── Bottom nav ── */", main_start)]

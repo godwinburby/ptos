@@ -39,3 +39,30 @@ def test_native_android_navigation_does_not_duplicate_hamburger():
 
     assert "PTOSNativePrefs" in template
     assert "html.ptos-native-app .mobile-nav-menu-button" in css
+
+
+def test_mobile_bottom_navigation_uses_master_catalogue_and_configured_items():
+    web = (REPO_ROOT / "ptos_web.py").read_text(encoding="utf-8")
+    template = (REPO_ROOT / "web_templates/base.html").read_text(encoding="utf-8")
+    settings = (REPO_ROOT / "web_templates/settings.html").read_text(encoding="utf-8")
+    starter = (REPO_ROOT / "starters/starter_config.toml").read_text(encoding="utf-8")
+
+    assert "def get_navigation_sections():" in web
+    assert "get_mobile_navigation_items(cfg.get(\"mobile_navigation\", {}), nav_sections)" in web
+    assert "{% for item in mobile_nav_items %}" in template
+    assert "icons/' ~ item.icon_name ~ '.html'" in template
+    assert 'id="sec-mobile-navigation"' in settings
+    assert 'id="mobile-nav-enabled"' in settings
+    assert 'id="mobile-nav-count"' in settings
+    assert "data-mobile-nav-choice" in settings
+    assert '[data-mobile-nav-choice]' in settings
+    assert '[mobile_navigation]' in starter
+    assert 'items = ["home", "queries", "todo", "journal", "browse"]' in starter
+
+
+def test_mobile_navigation_settings_validate_catalogue_members_and_unique_slots():
+    web = (REPO_ROOT / "ptos_web.py").read_text(encoding="utf-8")
+    assert 'Choose three, four, or five bottom navigation pages' in web
+    assert 'One or more bottom navigation pages are invalid' in web
+    assert 'Choose each bottom navigation page only once' in web
+    assert '"mobile_nav_enabled": _as_bool' in web

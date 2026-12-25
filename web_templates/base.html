@@ -129,32 +129,20 @@
 </div>
 <script src="{{ av('/static/js/date_picker.js') }}"></script>
 
+{% if mobile_nav_enabled %}
 <nav class="bottom-nav">
-  <a href="/"        class="nav-item {% if tab=='home'    %}active{% endif %}">
-    {% include 'icons/home.html' ignore missing %}
-    <span>Home</span>
+  {% for item in mobile_nav_items %}
+  <a href="{{ item.url }}" class="nav-item {% if tab==item.tab_name %}active{% endif %}">
+    {% include 'icons/' ~ item.icon_name ~ '.html' ignore missing %}
+    <span>{{ item.label }}</span>
   </a>
-  <a href="/queries" class="nav-item {% if tab=='queries' %}active{% endif %}">
-    {% include 'icons/query.html' ignore missing %}
-    <span>Queries</span>
-  </a>
-  <a href="/todo" class="nav-item {% if tab=='todo' %}active{% endif %}">
-    {% include 'icons/todo.html' ignore missing %}
-    <span>Todo</span>
-  </a>
-  <a href="/journal" class="nav-item {% if tab=='journal' %}active{% endif %}">
-    {% include 'icons/journal.html' ignore missing %}
-    <span>Journal</span>
-  </a>
-  <a href="/browse" class="nav-item {% if tab=='browse' %}active{% endif %}">
-    {% include 'icons/browse.html' ignore missing %}
-    <span>Browse</span>
-  </a>
+  {% endfor %}
   <a href="#" id="more-btn" class="nav-item" onclick="toggleMoreMenu(event)">
     {% include 'icons/more.html' ignore missing %}
     <span>More</span>
   </a>
 </nav>
+{% endif %}
 
 <!-- Floating Add button -->
 <button class="floating-add" onclick="floatingAddAction()" title="Add Record">
