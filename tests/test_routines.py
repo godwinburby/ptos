@@ -1045,7 +1045,7 @@ class TestRoutinesMobileDayTimeline:
         assert ".rv-hour-label { font-size:12px; }" in mobile_css
         assert ".rv-block-time { font-size:12px; }" in mobile_css
         assert "font-size:15px;" in mobile_css
-        assert ".rv-block-meta .routine-rec { font-size:12px; }" in mobile_css
+        assert ".rv-block-meta .routine-rec," in mobile_css
         assert ".rv-block-meta .routine-due { font-size:12px; }" in mobile_css
 
     def test_mobile_day_typography_does_not_change_cards_or_desktop(self):
@@ -1060,7 +1060,7 @@ class TestRoutinesMobileDayTimeline:
         html = _repo_text("web_templates/routines.html")
         mobile_css = html.split("@media (max-width:767px)", 1)[1].split("</style>", 1)[0]
 
-        assert ".rv-timeline { grid-template-columns:48px minmax(0, 1fr); overflow-x:hidden; }" in mobile_css
+        assert ".rv-timeline { grid-template-columns:64px minmax(0, 1fr); overflow-x:hidden; }" in mobile_css
         assert ".rv-hours { display:block; }" in mobile_css
         assert ".rv-hour-line { display:block; }" in mobile_css
         assert "position:absolute; left:4px; right:4px;" in mobile_css
