@@ -1,3 +1,11 @@
+## 2026-12-25
+
+### Mobile drawer global swipe
+
+- Rightward swipe anywhere on the mobile viewport opens the More drawer; leftward swipe anywhere closes it.
+- Uses an 80px horizontal threshold and 1.5:1 horizontal-to-vertical ratio; ignores native text controls and horizontally scrollable regions.
+- Keeps the existing drawer toggle and overlay behavior; desktop behavior is unchanged.
+
 ## Unreleased
 
 ### UI
