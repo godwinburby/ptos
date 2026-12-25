@@ -58,7 +58,9 @@ test("ignores wrong directions, short and predominantly vertical gestures", () =
   const { dom, win, menu, content } = setup();
   swipe(win, content, 150, 50);
   assert.equal(menu.style.display, "none");
-  swipe(win, content, 150, 220);
+  swipe(win, content, 150, 229);
+  assert.equal(menu.style.display, "none");
+  swipe(win, content, 150, 250);
   assert.equal(menu.style.display, "flex");
   menu.style.display = "none";
   swipe(win, content, 100, 170);
