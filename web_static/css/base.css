@@ -919,12 +919,11 @@
 :root {
   --control-height: 42px;
   --control-height-sm: 36px;
-  --control-radius: var(--radius-md);
   --control-border: 1px solid var(--border);
 }
 .btn {
   min-height: var(--control-height);
-  border-radius: var(--control-radius);
+  border-radius: var(--radius-md);
   font-family: var(--font-ui);
   -webkit-tap-highlight-color: transparent;
 }
@@ -957,7 +956,7 @@ button.icon-btn {
   min-height: var(--control-height);
   padding: 0;
   border: var(--control-border);
-  border-radius: var(--control-radius);
+  border-radius: var(--radius-md);
   background: var(--card);
   color: var(--text);
   cursor: pointer;
