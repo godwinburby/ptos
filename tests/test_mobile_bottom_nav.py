@@ -54,7 +54,8 @@ def test_mobile_bottom_navigation_uses_master_catalogue_and_configured_items():
     assert 'id="sec-mobile-navigation"' in settings
     assert 'id="mobile-nav-enabled"' in settings
     assert 'id="mobile-nav-count"' in settings
-    assert 'class="mobile-nav-choice"' in settings
+    assert "data-mobile-nav-choice" in settings
+    assert '[data-mobile-nav-choice]' in settings
     assert '[mobile_navigation]' in starter
     assert 'items = ["home", "todo", "calendar", "routines"]' in starter
 
