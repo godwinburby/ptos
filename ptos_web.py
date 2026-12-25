@@ -185,6 +185,68 @@ def _gzip_response(resp):
     return resp
 
 
+def get_navigation_sections():
+    """Return the master page catalogue used by every navigation surface."""
+    return [
+        ("log", "Log", [
+            ("",            "home",    "home",      "Home",        "H"),
+            ("add",         "add",     "add",       "Add Record",  "A"),
+            ("todo",        "todo",    "todo",      "Todos",       "T"),
+            ("journal",     "journal", "journal",   "Journal",     "J"),
+            ("notes",       "notes",   "notes",     "Pages",       "P"),
+            ("types",       "types",   "types",     "Types",       "G Y"),
+            ("routines",    "routines","routines",  "Routines",    "R"),
+            ("favorites",   "favorites","favorites", "Favorites",   "G F"),
+        ]),
+        ("find", "Find", [
+            ("search",      "search",  "search",    "Search",      "F"),
+            ("due",         "due",     "due",       "Due List",    "D"),
+            ("browse",      "browse",  "browse",    "Browse",      "B"),
+            ("entity",      "entity",  "entity",    "Entity",      "G J"),
+        ]),
+        ("track", "Track", [
+            ("queries",     "queries", "query",     "Queries",     "Q"),
+            ("board",       "board",   "board",     "Board",       "G B"),
+            ("habits",      "habits",  "habits",    "Habits",      "G H"),
+            ("calendar",    "calendar","calendar",  "Calendar",    "G C"),
+            ("thresholds",  "thresholds","thresholds","Thresholds","G T"),
+            ("projects",    "projects","projects",  "Projects",    "G P"),
+            ("areas",       "areas",   "areas",     "Areas",       "G A"),
+        ]),
+        ("setup", "Setup", [
+            ("query-builder",  "query_builder",   "query_builder",   "Query Builder",  "G Q"),
+            ("schema-builder", "schema_builder",  "schema_builder",  "Schema Builder", "G S"),
+            ("editor",         "editor",          "editor",          "Log Editor",     "G L"),
+            ("templates",      "templates",       "templates",       "Templates",      "G M"),
+            ("lint",           "lint",            "lint",            "Lint",           "G I"),
+            ("backup",         "backup",          "backup",          "Backup",         "G U"),
+            ("settings",       "settings",        "settings",        "Settings",       "S"),
+        ]),
+    ]
+
+
+def get_mobile_navigation_items(config, nav_sections=None):
+    """Resolve configured bottom-nav destinations against the master catalogue."""
+    nav_sections = nav_sections if nav_sections is not None else get_navigation_sections()
+    available = {}
+    for _section_id, _section_name, items in nav_sections:
+        for url_path, tab_name, icon_name, label, _shortcut in items:
+            available[tab_name] = {
+                "url": "/" + url_path if url_path else "/",
+                "tab_name": tab_name,
+                "icon_name": icon_name,
+                "label": label,
+            }
+    defaults = ["home", "todo", "calendar", "routines"]
+    selected = config.get("items", defaults) if isinstance(config, dict) else defaults
+    if not isinstance(selected, list):
+        selected = defaults
+    selected = [item for item in selected if isinstance(item, str) and item in available]
+    if len(selected) not in (3, 4) or len(set(selected)) != len(selected):
+        selected = defaults
+    return [available[item] for item in selected]
+
+
 @app.context_processor
 def _inject_globals():
     # Pick up data changed outside PTOS (folder sync). Throttled and
@@ -306,42 +368,7 @@ def _inject_globals():
   </div>
 </div>'''
 
-    nav_sections = [
-        ("log", "Log", [
-            ("",            "home",    "home",      "Home",        "H"),
-            ("add",         "add",     "add",       "Add Record",  "A"),
-            ("todo",        "todo",    "todo",      "Todos",       "T"),
-            ("journal",     "journal", "journal",   "Journal",     "J"),
-            ("notes",       "notes",   "notes",     "Pages",       "P"),
-            ("types",       "types",   "types",     "Types",       "G Y"),
-            ("routines",    "routines","routines",  "Routines",    "R"),
-            ("favorites",   "favorites","favorites", "Favorites",   "G F"),
-        ]),
-        ("find", "Find", [
-            ("search",      "search",  "search",    "Search",      "F"),
-            ("due",         "due",     "due",       "Due List",    "D"),
-            ("browse",      "browse",  "browse",    "Browse",      "B"),
-            ("entity",      "entity",  "entity",    "Entity",      "G J"),
-        ]),
-        ("track", "Track", [
-            ("queries",     "queries", "query",     "Queries",     "Q"),
-            ("board",       "board",   "board",     "Board",       "G B"),
-            ("habits",      "habits",  "habits",    "Habits",      "G H"),
-            ("calendar",    "calendar","calendar",  "Calendar",    "G C"),
-            ("thresholds",  "thresholds","thresholds","Thresholds","G T"),
-            ("projects",    "projects","projects",  "Projects",    "G P"),
-            ("areas",       "areas",   "areas",     "Areas",       "G A"),
-        ]),
-        ("setup", "Setup", [
-            ("query-builder",  "query_builder",   "query_builder",   "Query Builder",  "G Q"),
-            ("schema-builder", "schema_builder",  "schema_builder",  "Schema Builder", "G S"),
-            ("editor",         "editor",          "editor",          "Log Editor",     "G L"),
-            ("templates",      "templates",       "templates",       "Templates",      "G M"),
-            ("lint",           "lint",            "lint",            "Lint",           "G I"),
-            ("backup",         "backup",          "backup",          "Backup",         "G U"),
-            ("settings",       "settings",        "settings",        "Settings",       "S"),
-        ]),
-    ]
+    nav_sections = get_navigation_sections()
     shortcut_map = _build_shortcut_map(nav_sections)
     return {
         "frozen": bool(getattr(sys, "frozen", False)),
@@ -355,6 +382,8 @@ def _inject_globals():
         "priority_labels": priority_labels,
         "fav_urls": [f["url"] for f in favorites],
         "nav_sections": nav_sections,
+        "mobile_nav_enabled": _as_bool(cfg.get("mobile_navigation", {}).get("enabled", True), True),
+        "mobile_nav_items": get_mobile_navigation_items(cfg.get("mobile_navigation", {}), nav_sections),
         "shortcut_map": shortcut_map,
         "help_overlay_html": _build_help_overlay(nav_sections),
     }
@@ -2510,6 +2539,7 @@ def settings_page():
     backup = cfg.get("backup", {})
     todo = cfg.get("todo", {})
     auth = cfg.get("auth", {})
+    mobile_navigation = cfg.get("mobile_navigation", {})
 
     cycles = [{"name": k, "day": v} for k, v in cycles_raw.items()]
     
@@ -2567,7 +2597,9 @@ def settings_page():
         todo=todo,
         demo_present=svc.demo_data_present(),
         demo_available=svc.demo_data_available(),
-        base_dir=ptos.BASE_DIR)
+        base_dir=ptos.BASE_DIR,
+        mobile_nav_enabled=_as_bool(mobile_navigation.get("enabled", True), True),
+        mobile_nav_items=get_mobile_navigation_items(mobile_navigation))
 
 
 @app.route("/settings/save", methods=["POST"])
@@ -2575,7 +2607,23 @@ def settings_save():
     try:
         data = request.get_json(silent=True) or {}
         cfg = svc.get_config()
-        
+
+        if "mobile_nav_enabled" in data or "mobile_nav_items" in data:
+            enabled = _as_bool(data.get("mobile_nav_enabled", cfg.get("mobile_navigation", {}).get("enabled", True)), True)
+            items = data.get("mobile_nav_items", cfg.get("mobile_navigation", {}).get("items", ["home", "todo", "calendar", "routines"]))
+            valid_tabs = {
+                item[1]
+                for _section_id, _section_name, section_items in get_navigation_sections()
+                for item in section_items
+            }
+            if not isinstance(items, list) or len(items) not in (3, 4):
+                return jsonify(ok=False, error="Choose three or four bottom navigation pages")
+            if any(not isinstance(item, str) or item not in valid_tabs for item in items):
+                return jsonify(ok=False, error="One or more bottom navigation pages are invalid")
+            if len(set(items)) != len(items):
+                return jsonify(ok=False, error="Choose each bottom navigation page only once")
+            cfg["mobile_navigation"] = {"enabled": enabled, "items": items}
+
         if "user_name" in data:
             cfg.setdefault("user", {})["name"] = data["user_name"]
         if "currency" in data:
