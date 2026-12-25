@@ -36,7 +36,7 @@
   .cal-browse-all { font-size:12px; color:var(--accent); text-decoration:none; display:inline-block; margin-top:4px; }
 </style>
 
-<div class="cal-header">
+<header class="cal-header app-page-header">
   <div class="page-title">Calendar</div>
   {% if active and active != '__all__' %}
   <a class="edit-btn" style="font-size:12px;" href="/query-builder?section=calendars&amp;edit={{ active | urlencode }}" title="Edit this calendar in Query Builder">⚙ Configure</a>
