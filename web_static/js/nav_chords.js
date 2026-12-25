@@ -223,14 +223,11 @@ function toggleMoreMenu(e) {
 
 /*
  * Mobile swipe shortcuts for the existing More drawer.
- *
- * Open with a deliberate rightward swipe from the left half of the viewport.
- * Close with a deliberate leftward swipe that starts inside the open drawer.
- * Preserve Android's left-edge Back gesture and native horizontal scrolling.
+ * Right swipe anywhere opens; left swipe anywhere closes.
+ * Native controls and horizontal scrollers retain their normal behaviour.
  */
-(function initMobileDrawerEdgeSwipe() {
-  var ANDROID_BACK_EDGE_PX = 24;
-  var MIN_SWIPE_X = 72;
+(function initMobileDrawerGlobalSwipe() {
+  var MIN_SWIPE_X = 80;
   var DIRECTION_RATIO = 1.5;
   var gesture = null;
 
@@ -245,19 +242,18 @@ function toggleMoreMenu(e) {
         var style = window.getComputedStyle(node);
         var overflowX = style && style.overflowX;
         if ((overflowX === "auto" || overflowX === "scroll" || overflowX === "overlay") &&
-            node.scrollWidth > node.clientWidth + 1) {
-          return true;
-        }
+            node.scrollWidth > node.clientWidth + 1) return true;
       }
       node = node.parentElement;
     }
     return false;
   }
 
-  function isInsideDrawerContent(target, menu) {
+  function isNativeInteractiveTarget(target) {
     var node = target;
-    while (node && node !== menu) {
-      if (node.classList && node.classList.contains("more-menu-content")) return true;
+    while (node && node !== document.body && node !== document.documentElement) {
+      var tag = node.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || node.isContentEditable) return true;
       node = node.parentElement;
     }
     return false;
@@ -266,53 +262,26 @@ function toggleMoreMenu(e) {
   document.addEventListener("touchstart", function (event) {
     gesture = null;
     if (!isMobileViewport() || !event.touches || event.touches.length !== 1) return;
-
     var menu = document.getElementById("more-menu");
-    if (!menu) return;
-
+    if (!menu || isInsideHorizontalScroller(event.target) || isNativeInteractiveTarget(event.target)) return;
     var touch = event.touches[0];
-    if (touch.clientX < ANDROID_BACK_EDGE_PX) return;
-
-    var target = event.target;
-    if (isInsideHorizontalScroller(target)) return;
-
-    if (menu.style.display !== "none") {
-      if (!isInsideDrawerContent(target, menu)) return;
-      gesture = { x: touch.clientX, y: touch.clientY, direction: "close" };
-      return;
-    }
-
-    var leftHalfWidth = window.innerWidth / 2;
-    if (touch.clientX > leftHalfWidth) return;
-
-    gesture = { x: touch.clientX, y: touch.clientY, direction: "open" };
+    gesture = { x: touch.clientX, y: touch.clientY, wasOpen: menu.style.display !== "none" };
   }, { passive: true });
 
   document.addEventListener("touchend", function (event) {
-    if (!gesture || !event.changedTouches || event.changedTouches.length !== 1) {
-      gesture = null;
-      return;
-    }
-
+    if (!gesture || !event.changedTouches || event.changedTouches.length !== 1) { gesture = null; return; }
     var touch = event.changedTouches[0];
     var dx = touch.clientX - gesture.x;
     var dy = Math.abs(touch.clientY - gesture.y);
-    var direction = gesture.direction;
+    var wasOpen = gesture.wasOpen;
     gesture = null;
-
-    if (!isMobileViewport() || Math.abs(dx) < MIN_SWIPE_X ||
-        Math.abs(dx) <= dy * DIRECTION_RATIO) return;
-
-    if (direction === "open" && dx > 0) {
-      toggleMoreMenu();
-    } else if (direction === "close" && dx < 0) {
-      toggleMoreMenu();
-    }
+    if (!isMobileViewport() || Math.abs(dx) < MIN_SWIPE_X || Math.abs(dx) <= dy * DIRECTION_RATIO) return;
+    var menu = document.getElementById("more-menu");
+    if (!menu || (menu.style.display !== "none") !== wasOpen) return;
+    if ((!wasOpen && dx > 0) || (wasOpen && dx < 0)) toggleMoreMenu();
   }, { passive: true });
 
-  document.addEventListener("touchcancel", function () {
-    gesture = null;
-  }, { passive: true });
+  document.addEventListener("touchcancel", function () { gesture = null; }, { passive: true });
 })();
 // ── Keyboard Shortcuts ────────────────────────────────────────────────────────
 (function() {
