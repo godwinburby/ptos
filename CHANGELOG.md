@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### UI
+- **Consistent page headers** — introduce a shared page-header layout for key pages, aligning title hierarchy and spacing while preserving page-specific actions and desktop layouts.
 - **Android-aligned mobile navigation** — match the Android app's mobile toolbar and full-height left navigation drawer, including theme and display-scale controls. Reuse the existing More menu and navigation destinations; retain the five primary bottom-navigation destinations and preserve desktop navigation.
 - **Mobile drawer swipe** — open the existing More drawer with a deliberate rightward swipe starting anywhere in the left half of the mobile viewport. Preserve Android's 24px Back-gesture edge, the 72px movement threshold, vertical-scroll safeguards and native horizontal scrolling.
 

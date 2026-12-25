@@ -2,7 +2,7 @@
 {% block content %}
 
 <!-- date nav -->
-<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+<header class="app-page-header app-page-header--journal" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
   <a href="/journal?date={{ prev_date }}"
      style="padding:10px 16px;border-radius:8px;border:1px solid var(--border);
             background:var(--card);color:var(--text);text-decoration:none;
@@ -26,7 +26,7 @@
   {% else %}
   <span style="padding:10px 16px;color:var(--border);font-size:20px;line-height:1;">›</span>
   {% endif %}
-</div>
+</header>
 
 {% if msg %}
 <div class="msg msg-{{ 'success' if msg == 'saved' else 'error' }}">

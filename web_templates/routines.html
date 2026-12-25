@@ -302,16 +302,17 @@
   }
 </style>
 
-<div class="page-title">Routines</div>
-
-<div class="rv-header">
+<header class="app-page-header app-page-header--stacked">
+  <h1 class="page-title">Routines</h1>
+  <div class="rv-header">
   <a onclick="document.getElementById('routine-help').classList.toggle('open');this.textContent=this.textContent==='Hide help'?'? Help':'Hide help'" style="font-size:12px;color:var(--sub);cursor:pointer;user-select:none;">? Help</a>
   <div style="margin-left:auto;"></div>
   <div class="rv-toggle">
     <button id="rv-cards" class="active" onclick="setView('cards')">Cards</button>
     <button id="rv-day" onclick="setView('day')">Day</button>
   </div>
-</div>
+  </div>
+</header>
 
 <div id="routine-help" class="routine-help{% if cards %}{% else %} open{% endif %}">
   <div class="routine-help-title">What are routines?</div>
