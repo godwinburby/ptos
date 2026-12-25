@@ -10,6 +10,7 @@
 
 ### UI
 - **Mobile Routines Day timeline** — retain the hour axis, grid lines and time-positioned routine blocks on narrow screens instead of converting Day view into a vertical card list. Cards view and desktop layout remain unchanged.
+- **Mobile Routines Day typography** — increase routine titles, time labels, hour-axis labels and metadata to improve readability on phones, using Cards view as the visual reference; keep the change scoped to the mobile Day timeline.
 
 ### UI
 - **Mobile drawer swipe-to-close** — close the More drawer with a deliberate leftward swipe starting inside its panel, while preserving the existing left-half right-swipe to open, Android Back-edge gesture, vertical scrolling and horizontal scrollers.
