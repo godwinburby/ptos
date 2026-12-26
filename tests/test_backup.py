@@ -604,3 +604,17 @@ class TestStartupBackupThread:
         monkeypatch.setattr(ptos_web.svc, "backup_if_needed", boom)
         ptos_web._startup_backup()
         assert "Startup backup skipped: disk full" in capsys.readouterr().out
+
+
+class TestBackupTemplatePreviewHandlers:
+    def test_backup_template_defines_preview_handlers(self):
+        p = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        html = open(os.path.join(p, "web_templates", "backup.html"), encoding="utf-8").read()
+        # Regression: restore/upload preview and history buttons call these handlers.
+        assert "function showPreviewModal(" in html
+        assert "function showRestorePreview(" in html
+        assert "function showBackupPreview(" in html
+        assert "function exportConfig(" in html
+        assert "/backup/restore/preview/" in html
+        assert "/backup/preview" in html
+        assert "renderRestorePreview(preview, backupName)" in html
