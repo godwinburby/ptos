@@ -11,6 +11,7 @@
 ### Backup and restore
 - Require a validated JSON manifest on backup archives, reject unsafe or invalid ZIP entries, and restore through a staged transaction with automatic rollback recovery. Preview uploaded full and config archives before confirmation, retain a pre-restore recovery archive, and remove `scripts/` from the starter backup folder list.
 - **Backup preview handlers** — restore missing `showPreviewModal`/`showRestorePreview`/`showBackupPreview`/`exportConfig` handlers on the Backup page so history preview/restore and config export work again.
+- **Restore hardening edge cases** — reject non-directory workspace roots before staging, propagate invalid history-preview errors to the UI, and cover case-insensitive duplicate paths, archive entry limits and compression-ratio limits.
 
 ### UI
 - **Configurable mobile bottom navigation** — build the mobile shortcut bar from the shared navigation catalogue and allow three, four, or five destinations to be selected, reordered, or disabled in Settings. Default shortcuts are Home, Queries, To-do, Journal and Browse. All pages remain available through the hamburger menu.

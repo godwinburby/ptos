@@ -809,6 +809,8 @@ def get_restore_preview(filename):
             raise PTOSError(f"Invalid backup name: {filename!r}")
         backup_path = os.path.join(ptos.BACKUP_DIR, filename)
         preview = ptos.get_restore_preview(backup_path)
+        if preview.get("error"):
+            raise PTOSError(preview["error"])
         return {"ok": True, "preview": preview}
     except Exception as e:
         raise PTOSError(str(e))

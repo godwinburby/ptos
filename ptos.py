@@ -2884,6 +2884,12 @@ def _restore_from_archive_locked(zip_path, backup_type):
                     for name in manifest["included_paths"]})
     if not roots:
         raise PTOSError("Backup contains no workspace folders")
+    for folder in roots:
+        source = os.path.join(BASE_DIR, folder)
+        if os.path.islink(source):
+            raise PTOSError(f"Workspace folder is a symlink: {folder}")
+        if os.path.lexists(source) and not os.path.isdir(source):
+            raise PTOSError(f"Workspace path is not a directory: {folder}")
     transaction_id = uuid.uuid4().hex
     transaction_dir = os.path.join(BASE_DIR, f".ptos-restore-txn-{transaction_id}")
     stage_dir = os.path.join(transaction_dir, "new")
@@ -2907,8 +2913,6 @@ def _restore_from_archive_locked(zip_path, backup_type):
         existed = {}
         for folder in roots:
             source = os.path.join(BASE_DIR, folder)
-            if os.path.islink(source):
-                raise PTOSError(f"Workspace folder is a symlink: {folder}")
             existed[folder] = os.path.isdir(source)
             if existed[folder]:
                 shutil.copytree(source, os.path.join(snapshot_dir, folder), symlinks=True)

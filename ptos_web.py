@@ -2806,7 +2806,7 @@ def backup_restore_preview(name):
         result = svc.get_restore_preview(name)
         return jsonify(result)
     except Exception as e:
-        return jsonify(ok=False, error=str(e))
+        return jsonify(ok=False, error=str(e)), 400
 
 
 @app.route("/backup/restore/preview-upload", methods=["POST"])

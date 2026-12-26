@@ -553,6 +553,96 @@ class TestZipSlipProtection:
         assert (target_records / "2026.log").read_text() == "source record\n"
 
 
+    def test_existing_workspace_root_file_is_rejected_without_displacement(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        base.mkdir()
+        config_file = base / "config"
+        config_file.write_text("do not replace", encoding="utf-8")
+        records = base / "records"
+        records.mkdir()
+        (records / "2026.log").write_text("keep record", encoding="utf-8")
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[new]\\nvalue = true\\n'),
+            ("records/2026.log", "new record\\n"),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+
+        with pytest.raises(ptos.PTOSError, match="not a directory"):
+            ptos.restore_data(zip_path)
+
+        assert config_file.is_file()
+        assert config_file.read_text(encoding="utf-8") == "do not replace"
+        assert (records / "2026.log").read_text(encoding="utf-8") == "keep record"
+        assert not list(base.glob(".ptos-restore-txn-*"))
+
+    def test_duplicate_case_insensitive_archive_paths_are_rejected(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        (base / "records").mkdir()
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[x]\\nvalue = true\\n'),
+            ("config/SCHEMA.toml", '[y]\\nvalue = true\\n'),
+            ("records/2026.log", "line\\n"),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+
+        with pytest.raises(ptos.PTOSError, match="Duplicate or conflicting"):
+            ptos.restore_data(zip_path)
+
+    def test_archive_entry_limit_is_enforced(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[x]\\nvalue = true\\n'),
+            ("config/queries.toml", '[y]\\nvalue = true\\n'),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        monkeypatch.setattr(ptos, "BACKUP_MAX_ENTRIES", 2)
+
+        with pytest.raises(ptos.PTOSError, match="too many entries"):
+            ptos.restore_config(zip_path)
+
+    def test_archive_compression_ratio_limit_is_enforced(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", 'value = "' + ("x" * 10000) + '"\\n'),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        monkeypatch.setattr(ptos, "BACKUP_MAX_RATIO", 2)
+
+        with pytest.raises(ptos.PTOSError, match="compression ratio"):
+            ptos.restore_config(zip_path)
+
+    def test_history_restore_preview_rejects_invalid_archive(self, tmp_path, monkeypatch):
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        filename = "ptos-backup-full-20261226_120000.zip"
+        (backup_dir / filename).write_bytes(b"not a zip archive")
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+
+        response = ptos_web.app.test_client().get(
+            "/backup/restore/preview/" + filename
+        )
+
+        assert response.status_code == 400
+        data = response.get_json()
+        assert data["ok"] is False
+        assert "invalid backup zip" in data["error"].lower()
+
+
 class TestStartupBackupThread:
     def test_thread_targets_startup_backup_as_daemon(self, monkeypatch):
         started = []
