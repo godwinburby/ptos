@@ -129,7 +129,7 @@ class TestIncrementPresetUse:
     def test_increments_legacy_root_level_preset(self, tmp_path, monkeypatch):
         presets_path = tmp_path / "presets.toml"
         presets_path.write_text(
-            '[coffee]\\ntype = "expense"\\nuse_count = 5\\n',
+            '[coffee]\ntype = "expense"\nuse_count = 5\n',
             encoding="utf-8",
         )
         monkeypatch.setattr(ptos, "PRESETS_PATH", str(presets_path))
@@ -143,8 +143,8 @@ class TestIncrementPresetUse:
     def test_current_preset_overrides_legacy_duplicate(self, tmp_path, monkeypatch):
         presets_path = tmp_path / "presets.toml"
         presets_path.write_text(
-            '[coffee]\\ntype = "expense"\\namount = 10\\n'
-            '[presets.coffee]\\ntype = "expense"\\namount = 20\\n',
+            '[coffee]\ntype = "expense"\namount = 10\n'
+            '[presets.coffee]\ntype = "expense"\namount = 20\n',
             encoding="utf-8",
         )
         monkeypatch.setattr(ptos, "PRESETS_PATH", str(presets_path))
@@ -154,8 +154,8 @@ class TestIncrementPresetUse:
     def test_get_presets_reads_legacy_root_level_tables(self, tmp_path, monkeypatch):
         presets_path = tmp_path / "presets.toml"
         presets_path.write_text(
-            '[auto]\\ntype = "expense"\\namount = 60\\n'
-            '[bus]\\ntype = "expense"\\namount = 30\\n',
+            '[auto]\ntype = "expense"\namount = 60\n'
+            '[bus]\ntype = "expense"\namount = 30\n',
             encoding="utf-8",
         )
         monkeypatch.setattr(ptos, "PRESETS_PATH", str(presets_path))
