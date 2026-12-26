@@ -564,8 +564,8 @@ class TestZipSlipProtection:
         backup_dir = tmp_path / "backups"
         backup_dir.mkdir()
         zip_path = self._make_zip(tmp_path, [
-            ("config/schema.toml", '[new]\\nvalue = true\\n'),
-            ("records/2026.log", "new record\\n"),
+            ("config/schema.toml", '[new]\nvalue = true\n'),
+            ("records/2026.log", "new record\n"),
         ])
         monkeypatch.setattr(ptos, "BASE_DIR", str(base))
         monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
@@ -585,9 +585,9 @@ class TestZipSlipProtection:
         backup_dir = base / "backups"
         backup_dir.mkdir()
         zip_path = self._make_zip(tmp_path, [
-            ("config/schema.toml", '[x]\\nvalue = true\\n'),
-            ("config/SCHEMA.toml", '[y]\\nvalue = true\\n'),
-            ("records/2026.log", "line\\n"),
+            ("config/schema.toml", '[x]\nvalue = true\n'),
+            ("config/SCHEMA.toml", '[y]\nvalue = true\n'),
+            ("records/2026.log", "line\n"),
         ])
         monkeypatch.setattr(ptos, "BASE_DIR", str(base))
         monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
@@ -601,8 +601,8 @@ class TestZipSlipProtection:
         backup_dir = base / "backups"
         backup_dir.mkdir()
         zip_path = self._make_zip(tmp_path, [
-            ("config/schema.toml", '[x]\\nvalue = true\\n'),
-            ("config/queries.toml", '[y]\\nvalue = true\\n'),
+            ("config/schema.toml", '[x]\nvalue = true\n'),
+            ("config/queries.toml", '[y]\nvalue = true\n'),
         ])
         monkeypatch.setattr(ptos, "BASE_DIR", str(base))
         monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
@@ -617,7 +617,7 @@ class TestZipSlipProtection:
         backup_dir = base / "backups"
         backup_dir.mkdir()
         zip_path = self._make_zip(tmp_path, [
-            ("config/schema.toml", 'value = "' + ("x" * 10000) + '"\\n'),
+            ("config/schema.toml", 'value = "' + ("x" * 10000) + '"\n'),
         ])
         monkeypatch.setattr(ptos, "BASE_DIR", str(base))
         monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
