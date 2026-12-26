@@ -1,0 +1,44 @@
+name: sandbox source artifact
+
+on:
+  push:
+    branches:
+      - sandbox/ptos-artifact-transfer
+
+permissions:
+  contents: read
+
+jobs:
+  package-source:
+    name: Package exact PTOS source for sandbox
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact base commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.before }}
+          fetch-depth: 0
+
+      - name: Create complete tracked-source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_SHA="$(git rev-parse HEAD)"
+          echo "Source commit: $SOURCE_SHA"
+          git archive --format=tar.gz --output=ptos-source.tar.gz "$SOURCE_SHA"
+          tar -tzf ptos-source.tar.gz >/dev/null
+          sha256sum ptos-source.tar.gz | tee ptos-source.sha256
+          echo "### PTOS source archive" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Source commit: `$SOURCE_SHA`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Archive size: $(du -h ptos-source.tar.gz | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: $(cut -d' ' -f1 ptos-source.sha256)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ptos-sandbox-source
+          path: |
+            ptos-source.tar.gz
+            ptos-source.sha256
+          if-no-files-found: error
+          retention-days: 2
