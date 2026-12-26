@@ -126,6 +126,44 @@ class TestIncrementPresetUse:
         increment_preset_use("coffee")
         assert not (tmp_path / "nope.toml").exists()
 
+    def test_increments_legacy_root_level_preset(self, tmp_path, monkeypatch):
+        presets_path = tmp_path / "presets.toml"
+        presets_path.write_text(
+            '[coffee]\\ntype = "expense"\\nuse_count = 5\\n',
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(ptos, "PRESETS_PATH", str(presets_path))
+        monkeypatch.setattr(ptos, "BASE_DIR", str(tmp_path))
+        increment_preset_use("coffee")
+        import tomllib
+        data = tomllib.loads(presets_path.read_text(encoding="utf-8"))
+        assert data["coffee"]["use_count"] == 6
+        assert "presets" not in data
+
+    def test_current_preset_overrides_legacy_duplicate(self, tmp_path, monkeypatch):
+        presets_path = tmp_path / "presets.toml"
+        presets_path.write_text(
+            '[coffee]\\ntype = "expense"\\namount = 10\\n'
+            '[presets.coffee]\\ntype = "expense"\\namount = 20\\n',
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(ptos, "PRESETS_PATH", str(presets_path))
+        ptos._invalidate("presets")
+        assert ptos.get_presets()["coffee"]["amount"] == 20
+
+    def test_get_presets_reads_legacy_root_level_tables(self, tmp_path, monkeypatch):
+        presets_path = tmp_path / "presets.toml"
+        presets_path.write_text(
+            '[auto]\\ntype = "expense"\\namount = 60\\n'
+            '[bus]\\ntype = "expense"\\namount = 30\\n',
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(ptos, "PRESETS_PATH", str(presets_path))
+        ptos._invalidate("presets")
+        presets = ptos.get_presets()
+        assert presets["auto"]["amount"] == 60
+        assert presets["bus"]["amount"] == 30
+
 
 class TestInstantPresets:
     """Single presets flagged `instant = true` save via /api/preset_add
