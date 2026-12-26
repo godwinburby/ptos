@@ -8,6 +8,9 @@
 
 ## Unreleased
 
+### Preset compatibility
+- **Legacy preset files** — read root-level preset tables alongside the current [presets.NAME] format. Current-format entries take precedence when names collide, and usage counts continue to update in the file's existing layout.
+
 ### Reliability
 - Recover abandoned empty lockfiles after a short creation grace period, avoiding prolonged startup/write failures when a process is interrupted before recording its owner metadata.
 

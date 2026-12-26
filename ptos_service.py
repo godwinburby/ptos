@@ -4472,10 +4472,13 @@ def increment_preset_use(name):
                     import tomli as tomllib
                 data = tomllib.load(f)
             presets = data.get("presets", {})
-            if name not in presets:
+            if isinstance(presets, dict) and name in presets:
+                target = presets[name]
+            elif name in data and isinstance(data[name], dict):
+                target = data[name]
+            else:
                 return
-            presets[name]["use_count"] = presets[name].get("use_count", 0) + 1
-            data["presets"] = presets
+            target["use_count"] = target.get("use_count", 0) + 1
             with ptos.AtomicWrite(path, "presets") as w:
                 tomli_w.dump(data, w.stream)
     except Exception:

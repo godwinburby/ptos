@@ -3482,7 +3482,25 @@ def include_demo_records():
         _CACHE["demo_has_real"] = has_real
     return not _CACHE["demo_has_real"]
 
-def get_presets(): return _load("presets", PRESETS_PATH).get("presets", {}) if os.path.exists(PRESETS_PATH) else {}
+def get_presets():
+    """Return presets from current and legacy TOML table layouts.
+
+    Current [presets.NAME] tables take precedence over legacy [NAME] tables
+    when both define the same preset.
+    """
+    if not os.path.exists(PRESETS_PATH):
+        return {}
+    data = _load("presets", PRESETS_PATH)
+    if not isinstance(data, dict):
+        return {}
+    legacy = {
+        name: value for name, value in data.items()
+        if name != "presets" and isinstance(value, dict)
+    }
+    current = data.get("presets", {})
+    if not isinstance(current, dict):
+        current = {}
+    return {**legacy, **current}
 
 def get_thresholds():
     """Return {name: config_dict} for all [threshold.*] sections in queries.toml."""
