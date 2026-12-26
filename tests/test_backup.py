@@ -225,7 +225,7 @@ class TestDeleteBackup:
 class TestZipSlipProtection:
     def _make_zip(self, tmp_path, entries):
         zip_path = tmp_path / "evil.zip"
-        with zipfile.ZipFile(str(zip_path), "w") as zf:
+        with zipfile.ZipFile(str(zip_path), "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for name, content in entries:
                 zf.writestr(name, content)
             paths = sorted(zf.namelist())
