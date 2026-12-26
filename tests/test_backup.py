@@ -485,8 +485,10 @@ class TestZipSlipProtection:
         failed = {"done": False}
 
         def fail_once(source, destination):
-            if (not failed["done"] and "\\new\\records" in str(source)
-                    and str(destination).endswith("\\records")):
+            source_parts = os.path.normpath(str(source)).split(os.sep)
+            destination_name = os.path.basename(os.path.normpath(str(destination)))
+            if (not failed["done"] and source_parts[-2:] == ["new", "records"]
+                    and destination_name == "records"):
                 failed["done"] = True
                 raise OSError("simulated replacement failure")
             return real_rename(source, destination)
