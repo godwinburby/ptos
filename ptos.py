@@ -2587,6 +2587,8 @@ def _validate_backup_archive(zip_path, expected_type):
         if (type(manifest.get("format_version")) is not int
                 or manifest["format_version"] != BACKUP_FORMAT_VERSION):
             raise PTOSError("Unsupported backup format version")
+        if manifest.get("backup_type") == "schema-bundle" and expected_type != "schema-bundle":
+            raise PTOSError("This is a Share Schema bundle; use Import Bundle instead of Import Config / Restore")
         if manifest.get("backup_type") != expected_type:
             raise PTOSError(f"Expected a {expected_type} backup")
         if (not isinstance(manifest.get("created_at"), str)
@@ -3658,7 +3660,7 @@ def export_schema_bundle(selected_types):
 
 
 def build_schema_bundle_zip(selected_types):
-    """Return (bytes, filename) for a schema share ZIP."""
+    """Return (bytes, filename) for a manifested schema share ZIP."""
     import io
     import tomli_w
 
@@ -3672,9 +3674,247 @@ def build_schema_bundle_zip(selected_types):
             stream = io.BytesIO()
             tomli_w.dump(data, stream)
             zf.writestr(f"config/{name}.toml", stream.getvalue())
+        _write_backup_manifest(zf, "schema-bundle")
 
     ts = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     return buf.getvalue(), f"ptos-schema-share-{ts}.zip"
+
+
+def _read_schema_bundle_zip(zip_path):
+    """Validate a schema-share bundle ZIP and return {name: TOML dict}.
+
+    Accepts manifested bundles (schema-bundle or config).
+    """
+    if not os.path.exists(zip_path):
+        raise FileNotFoundError(f"Bundle file not found: {zip_path}")
+    try:
+        zf = zipfile.ZipFile(zip_path, "r")
+    except (OSError, zipfile.BadZipFile) as e:
+        raise PTOSError("Invalid bundle ZIP") from e
+    allowed = {
+        "config/schema.toml": "schema",
+        "config/queries.toml": "queries",
+        "config/presets.toml": "presets",
+        "config/config.toml": "config",
+    }
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > BACKUP_MAX_ENTRIES:
+            raise PTOSError("Bundle contains too many entries")
+        total_size = sum(info.file_size for info in infos)
+        if total_size > BACKUP_MAX_UNCOMPRESSED:
+            raise PTOSError("Bundle exceeds the uncompressed size limit")
+        for info in infos:
+            if info.flag_bits & 1:
+                raise PTOSError("Encrypted bundle entries are not supported")
+            if info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
+                raise PTOSError("Unsupported bundle compression method")
+            if info.compress_size == 0 and info.file_size:
+                raise PTOSError("Bundle contains an invalid compression ratio")
+            if info.compress_size and info.file_size / info.compress_size > BACKUP_MAX_RATIO:
+                raise PTOSError("Bundle contains an excessive compression ratio")
+            mode = (info.external_attr >> 16) & 0xFFFF
+            kind = mode & 0o170000
+            if kind and kind not in {0o100000, 0o040000}:
+                raise PTOSError(f"Unsupported bundle entry type: {info.filename!r}")
+        try:
+            bad_file = zf.testzip()
+        except Exception as e:
+            raise PTOSError("Bundle ZIP integrity check failed") from e
+        if bad_file:
+            raise PTOSError(f"Bundle ZIP integrity check failed: {bad_file}")
+
+        manifest = None
+        names = []
+        for info in infos:
+            name = info.filename
+            if not name or "\\" in name or name.startswith("/") or ":" in name:
+                raise PTOSError(f"Invalid bundle path: {name!r}")
+            is_dir = info.is_dir()
+            path = name[:-1] if is_dir else name
+            parts = path.split("/")
+            if any(part in {"", ".", ".."} for part in parts):
+                raise PTOSError(f"Invalid bundle path: {name!r}")
+            if (kind := ((info.external_attr >> 16) & 0o170000)) and (kind == 0o040000) != is_dir:
+                raise PTOSError(f"Bundle entry type does not match its path: {name!r}")
+            if name == BACKUP_MANIFEST:
+                if is_dir:
+                    raise PTOSError("Bundle manifest is missing")
+                if info.file_size > 1024 * 1024:
+                    raise PTOSError("Bundle manifest exceeds the size limit")
+                try:
+                    manifest = json.loads(zf.read(name).decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as e:
+                    raise PTOSError("Bundle manifest is invalid JSON") from e
+                if not isinstance(manifest, dict):
+                    raise PTOSError("Bundle manifest must be a JSON object")
+                if manifest.get("format") != BACKUP_FORMAT:
+                    raise PTOSError("Unsupported bundle format")
+                if (type(manifest.get("format_version")) is not int
+                        or manifest["format_version"] != BACKUP_FORMAT_VERSION):
+                    raise PTOSError("Unsupported bundle format version")
+                if manifest.get("backup_type") not in {"schema-bundle", "config"}:
+                    raise PTOSError("Not a schema bundle")
+                continue
+            if is_dir:
+                if path != "config":
+                    raise PTOSError(f"Unsupported bundle path: {name!r}")
+                continue
+            if name not in allowed:
+                raise PTOSError(f"Unsupported bundle file: {name!r}")
+            names.append(name)
+
+        if manifest is None:
+            raise PTOSError("Bundle manifest is missing")
+        actual = sorted(names)
+        if manifest.get("included_paths") not in (None, actual):
+            raise PTOSError("Bundle manifest paths do not match the archive")
+        file_count = sum(1 for info in infos
+                         if info.filename != BACKUP_MANIFEST and not info.is_dir())
+        if manifest.get("file_count") is not None and manifest["file_count"] != file_count:
+            raise PTOSError("Bundle manifest file count does not match the archive")
+
+        out = {}
+        for name, key in allowed.items():
+            try:
+                raw = zf.read(name)
+            except KeyError:
+                continue
+            try:
+                data = tomllib.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+                raise PTOSError(f"Invalid TOML in bundle: {name}") from e
+            if not isinstance(data, dict):
+                raise PTOSError(f"Invalid TOML in bundle: {name}")
+            out[key] = data
+        if not out:
+            raise PTOSError("Bundle contains no config files")
+        return out
+
+
+def get_schema_bundle_preview(zip_path):
+    """Return a summary of what importing a schema bundle would merge."""
+    bundle = _read_schema_bundle_zip(zip_path)
+    files = sorted(name for name in (
+        "config/schema.toml", "config/queries.toml",
+        "config/presets.toml", "config/config.toml") if name.rsplit("/", 1)[-1][:-5] in bundle)
+    size = os.path.getsize(zip_path)
+    schema = bundle.get("schema", {})
+    queries = bundle.get("queries", {})
+    presets = bundle.get("presets", {})
+    config = bundle.get("config", {})
+    types = schema.get("types", {}).get("allowed", [])
+    if not isinstance(types, list):
+        types = []
+    query_keys = [k for k in queries if k not in {"metrics", "dashboards", "aliases", "due"}]
+    metrics = queries.get("metrics", {})
+    dashboards = queries.get("dashboards", {})
+    return {
+        "filename": os.path.basename(zip_path),
+        "type": "bundle",
+        "files": files,
+        "file_count": len(files),
+        "types": sorted(str(t) for t in types),
+        "query_count": len(query_keys),
+        "metric_count": len(metrics) if isinstance(metrics, dict) else 0,
+        "dashboard_count": len(dashboards) if isinstance(dashboards, dict) else 0,
+        "preset_count": len(presets.get("presets", presets)) if isinstance(presets, dict) else 0,
+        "config_sections": sorted(config.keys()),
+        "total_size": size,
+        "total_size_formatted": _format_size(size),
+    }
+
+
+def _deep_merge_dict(base, incoming):
+    """Merge incoming into base (dicts merged recursively; other values replaced)."""
+    for k, v in incoming.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _deep_merge_dict(base[k], v)
+        else:
+            base[k] = copy.deepcopy(v)
+    return base
+
+
+def apply_schema_bundle(zip_path):
+    """Merge a share-schema bundle into the current config (non-destructive).
+
+    Creates a config backup first, then unions schema types.allowed and
+    deep-merges each bundled TOML file into the existing one. Existing keys
+    not present in the bundle are preserved. Local [auth] and [server] config
+    sections are kept untouched so a shared bundle cannot change credentials
+    or the server bind address.
+    """
+    bundle = _read_schema_bundle_zip(zip_path)
+    merged = {}
+    paths = {
+        "schema": SCHEMA_PATH,
+        "queries": QUERIES_PATH,
+        "presets": PRESETS_PATH,
+        "config": CONFIG_PATH,
+    }
+
+    if "schema" in bundle:
+        existing = get_schema() if os.path.exists(SCHEMA_PATH) else {}
+        incoming = bundle["schema"] or {}
+        result = copy.deepcopy(existing) if isinstance(existing, dict) else {}
+        in_types = incoming.get("types", {})
+        if isinstance(in_types, dict):
+            ex_types = result.get("types", {})
+            if not isinstance(ex_types, dict):
+                ex_types = {}
+            ex_allowed = ex_types.get("allowed", [])
+            in_allowed = in_types.get("allowed", [])
+            ex_allowed = [str(x) for x in ex_allowed] if isinstance(ex_allowed, list) else []
+            in_allowed = [str(x) for x in in_allowed] if isinstance(in_allowed, list) else []
+            ex_types["allowed"] = sorted(set(ex_allowed) | set(in_allowed))
+            result["types"] = ex_types
+        for key, val in incoming.items():
+            if key == "types" and isinstance(val, dict):
+                other = {k: v for k, v in val.items() if k != "allowed"}
+                if other:
+                    _deep_merge_dict(result.setdefault("types", {}), other)
+            elif isinstance(val, dict) and isinstance(result.get(key), dict):
+                _deep_merge_dict(result[key], val)
+            else:
+                result[key] = copy.deepcopy(val)
+        issues = validate_schema_structure(result)
+        if issues:
+            raise PTOSError("Bundle schema is invalid: " + "; ".join(issues[:5]))
+        merged["schema"] = result
+
+    for key in ("queries", "presets", "config"):
+        if key not in bundle:
+            continue
+        path = paths[key]
+        existing = (get_queries() if key == "queries" else
+                    get_presets() if key == "presets" else
+                    get_config()) if os.path.exists(path) else {}
+        result = copy.deepcopy(existing) if isinstance(existing, dict) else {}
+        incoming = dict(bundle[key] or {})
+        if key == "presets" and isinstance(incoming.get("presets"), dict):
+            incoming = dict(incoming["presets"])
+        if key == "config":
+            incoming.pop("auth", None)
+            incoming.pop("server", None)
+        _deep_merge_dict(result, incoming)
+        merged[key] = result
+
+    if not merged:
+        raise PTOSError("Bundle contains no config files")
+    recovery_path = backup_config()
+    with file_lock(CONFIG_DIR):
+        for key, data in merged.items():
+            import tomli_w
+            with AtomicWrite(paths[key], key) as w:
+                tomli_w.dump(data, w.stream)
+    _invalidate_all()
+    return {
+        "ok": True,
+        "applied": sorted(merged.keys()),
+        "count": len(merged),
+        "recovery": os.path.basename(recovery_path),
+    }
+
 
 # --------------------------------------------------
 # Display helpers  (currency from config)

@@ -4612,6 +4612,25 @@ def restore_config(zip_path):
     _emit_changed("config")
     return {"ok": True, "message": "Config restored successfully"}
 
+
+def get_schema_bundle_preview(zip_path):
+    """Return a preview of what importing a share-schema bundle would merge."""
+    try:
+        return ptos.get_schema_bundle_preview(zip_path)
+    except Exception as e:
+        raise PTOSError(str(e)) from e
+
+
+def import_schema_bundle(zip_path):
+    """Merge a share-schema bundle into config and notify after success."""
+    try:
+        result = ptos.apply_schema_bundle(zip_path)
+    except Exception as e:
+        raise PTOSError(str(e)) from e
+    invalidate_all()
+    _emit_changed("config")
+    return result
+
 # ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Board / Kanban
 # ------------------------------------------------------------------------------------------------------------------------------------------------------------

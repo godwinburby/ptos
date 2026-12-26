@@ -2957,6 +2957,51 @@ def share_schema():
         return jsonify(ok=False, error=str(e))
 
 
+@app.route("/backup/schema-bundle/preview-upload", methods=["POST"])
+def backup_schema_bundle_preview_upload():
+    """Preview a Share Schema bundle before merging it into config."""
+    if "file" not in request.files or request.files["file"].filename == "":
+        return jsonify(ok=False, error="No file selected"), 400
+    import tempfile
+    tmp = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
+    tmp_path = tmp.name
+    try:
+        with tmp:
+            request.files["file"].save(tmp_path)
+        preview = svc.get_schema_bundle_preview(tmp_path)
+        return jsonify(ok=True, preview=preview)
+    except Exception as e:
+        return jsonify(ok=False, error=str(e)), 400
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
+@app.route("/backup/schema-bundle/import", methods=["POST"])
+def backup_schema_bundle_import():
+    """Merge a Share Schema bundle into config without replacing config files."""
+    if "file" not in request.files or request.files["file"].filename == "":
+        return jsonify(ok=False, error="No file selected"), 400
+    import tempfile
+    tmp = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
+    tmp_path = tmp.name
+    try:
+        with tmp:
+            request.files["file"].save(tmp_path)
+        result = svc.import_schema_bundle(tmp_path)
+        return jsonify(ok=True, applied=result.get("applied", []),
+                       count=result.get("count", 0), recovery=result.get("recovery"))
+    except Exception as e:
+        return jsonify(ok=False, error=str(e)), 400
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
 # ------------------------------------------------------------
 # Sync conflicts (any file-sync tool)
 # ------------------------------------------------------------

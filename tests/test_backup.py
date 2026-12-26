@@ -1,6 +1,8 @@
 import os
 import zipfile
 import json
+import tomllib
+from pathlib import Path
 import pytest
 import ptos
 import ptos_web
@@ -708,3 +710,213 @@ class TestBackupTemplatePreviewHandlers:
         assert "/backup/restore/preview/" in html
         assert "/backup/preview" in html
         assert "renderRestorePreview(preview, backupName)" in html
+
+
+class TestSchemaBundleImport:
+    def _sample_schema(self):
+        return """
+[types]
+allowed = ["expense", "custom"]
+
+[fields.amount]
+type = "int"
+dimension = false
+aggregatable = true
+
+[type.expense]
+required = ["amount"]
+
+[type.expense.fields.amount]
+
+[type.custom]
+required = ["name"]
+
+[type.custom.fields.name]
+type = "string"
+"""
+
+    def _save_bundle(self, tmp_path, zip_bytes):
+        path = tmp_path / "share.zip"
+        path.write_bytes(zip_bytes)
+        return str(path)
+
+    def test_share_bundle_zip_carries_valid_manifest(self, tmp_path):
+        open(ptos.SCHEMA_PATH, "w", encoding="utf-8").write(self._sample_schema())
+        open(ptos.QUERIES_PATH, "w", encoding="utf-8").write(
+            '[expenses]\nwhere = "type=expense"\n'
+        )
+        open(ptos.PRESETS_PATH, "w", encoding="utf-8").write(
+            '[presets.coffee]\ntype = "expense"\namount = 100\n'
+        )
+        open(ptos.CONFIG_PATH, "w", encoding="utf-8").write('[user]\nname = "Test"\n')
+        ptos._invalidate_all()
+
+        zip_bytes, filename = ptos.build_schema_bundle_zip(["expense", "custom"])
+        assert filename.startswith("ptos-schema-share-")
+        path = self._save_bundle(tmp_path, zip_bytes)
+        with zipfile.ZipFile(path) as zf:
+            assert ptos.BACKUP_MANIFEST in zf.namelist()
+            manifest = json.loads(zf.read(ptos.BACKUP_MANIFEST).decode("utf-8"))
+        assert manifest["format"] == ptos.BACKUP_FORMAT
+        assert manifest["format_version"] == ptos.BACKUP_FORMAT_VERSION
+        assert manifest["backup_type"] == "schema-bundle"
+        assert manifest["included_paths"] == sorted(
+            p for p in zipfile.ZipFile(path).namelist() if p != ptos.BACKUP_MANIFEST
+        )
+        assert manifest["file_count"] == 4
+        assert ptos._validate_backup_archive(path, "schema-bundle")["backup_type"] == "schema-bundle"
+
+    @pytest.mark.parametrize("expected_type", ["full", "config"])
+    def test_import_config_rejects_schema_bundle_with_guidance(self, tmp_path, expected_type):
+        open(ptos.SCHEMA_PATH, "w", encoding="utf-8").write(self._sample_schema())
+        ptos._invalidate_all()
+        zip_bytes, _ = ptos.build_schema_bundle_zip(["expense"])
+        path = self._save_bundle(tmp_path, zip_bytes)
+        with pytest.raises(ptos.PTOSError, match="Import Bundle"):
+            ptos._validate_backup_archive(path, expected_type)
+
+    def test_restore_preview_routes_point_to_import_bundle(self, tmp_path):
+        open(ptos.SCHEMA_PATH, "w", encoding="utf-8").write(self._sample_schema())
+        ptos._invalidate_all()
+        zip_bytes, _ = ptos.build_schema_bundle_zip(["expense"])
+        path = self._save_bundle(tmp_path, zip_bytes)
+        with open(path, "rb") as fh:
+            response = ptos_web.app.test_client().post(
+                "/backup/restore/preview-upload",
+                data={"file": (fh, "share.zip"), "type": "config"},
+                content_type="multipart/form-data",
+            )
+        assert response.status_code == 400
+        assert "Import Bundle" in response.get_json()["error"]
+
+    def test_preview_summarizes_bundle_contents(self, tmp_path):
+        open(ptos.SCHEMA_PATH, "w", encoding="utf-8").write(self._sample_schema())
+        open(ptos.QUERIES_PATH, "w", encoding="utf-8").write(
+            '[expenses]\nwhere = "type=expense"\n'
+        )
+        open(ptos.PRESETS_PATH, "w", encoding="utf-8").write(
+            '[presets.coffee]\ntype = "expense"\namount = 100\n'
+        )
+        open(ptos.CONFIG_PATH, "w", encoding="utf-8").write('[user]\nname = "Test"\n')
+        ptos._invalidate_all()
+        zip_bytes, _ = ptos.build_schema_bundle_zip(["expense"])
+        path = self._save_bundle(tmp_path, zip_bytes)
+
+        preview = ptos.get_schema_bundle_preview(path)
+        assert preview["type"] == "bundle"
+        assert preview["file_count"] == 4
+        assert preview["types"] == ["expense"]
+        assert preview["query_count"] == 1
+        assert preview["preset_count"] == 1
+        assert "config/schema.toml" in preview["files"]
+
+    def test_apply_merges_without_replacing_existing_config(self, tmp_path):
+        open(ptos.SCHEMA_PATH, "w", encoding="utf-8").write(self._sample_schema())
+        open(ptos.QUERIES_PATH, "w", encoding="utf-8").write(
+            '[local]\nwhere = "type=custom"\n[expenses]\nwhere = "type=expense"\ntime = "ty"\n'
+        )
+        open(ptos.PRESETS_PATH, "w", encoding="utf-8").write(
+            '[presets.local]\ntype = "custom"\n[presets.coffee]\ntype = "expense"\n'
+        )
+        open(ptos.CONFIG_PATH, "w", encoding="utf-8").write(
+            '[user]\nname = "Local"\n[auth]\npassword = "local-hash"\n'
+            '[server]\nport = 5099\n'
+        )
+        ptos._invalidate_all()
+        zip_bytes, _ = ptos.build_schema_bundle_zip(["expense"])
+        path = self._save_bundle(tmp_path, zip_bytes)
+
+        result = ptos.apply_schema_bundle(path)
+        assert result["ok"] is True
+        assert result["applied"] == ["config", "presets", "queries", "schema"]
+        assert list(Path(ptos.BACKUP_DIR).glob("ptos-backup-config-*.zip"))
+
+        schema = tomllib.loads(open(ptos.SCHEMA_PATH, encoding="utf-8").read())
+        assert set(schema["types"]["allowed"]) == {"expense", "custom"}
+        queries = tomllib.loads(open(ptos.QUERIES_PATH, encoding="utf-8").read())
+        assert queries["local"]["where"] == "type=custom"
+        assert queries["expenses"]["time"] == "ty"
+        presets = tomllib.loads(open(ptos.PRESETS_PATH, encoding="utf-8").read())
+        assert "local" in presets and "coffee" in presets
+        config = tomllib.loads(open(ptos.CONFIG_PATH, encoding="utf-8").read())
+        assert config["auth"]["password"] == "local-hash"
+        assert config["server"]["port"] == 5099
+
+    def test_apply_rejects_unsafe_and_invalid_bundles(self, tmp_path):
+        open(ptos.SCHEMA_PATH, "w", encoding="utf-8").write(self._sample_schema())
+        ptos._invalidate_all()
+        before = open(ptos.SCHEMA_PATH, encoding="utf-8").read()
+
+        evil = tmp_path / "evil.zip"
+        with zipfile.ZipFile(evil, "w") as zf:
+            zf.writestr("config/../escape.toml", "x = 1\n")
+        with pytest.raises(ptos.PTOSError, match="Invalid bundle path"):
+            ptos.apply_schema_bundle(str(evil))
+        assert open(ptos.SCHEMA_PATH, encoding="utf-8").read() == before
+
+        bad_toml = tmp_path / "bad.zip"
+        with zipfile.ZipFile(bad_toml, "w") as zf:
+            zf.writestr("config/schema.toml", "not = [valid\n")
+            ptos._write_backup_manifest(zf, "schema-bundle")
+        with pytest.raises(ptos.PTOSError, match="Invalid TOML"):
+            ptos.get_schema_bundle_preview(str(bad_toml))
+
+    def test_unmanifested_bundle_is_rejected(self, tmp_path):
+        open(ptos.SCHEMA_PATH, "w", encoding="utf-8").write(self._sample_schema())
+        ptos._invalidate_all()
+        legacy = tmp_path / "legacy-share.zip"
+        with zipfile.ZipFile(legacy, "w") as zf:
+            zf.writestr("config/queries.toml", '[from_legacy]\nwhere = "type=expense"\n')
+        with pytest.raises(ptos.PTOSError, match="Bundle manifest is missing"):
+            ptos.get_schema_bundle_preview(str(legacy))
+        with pytest.raises(ptos.PTOSError, match="Bundle manifest is missing"):
+            ptos.apply_schema_bundle(str(legacy))
+
+    def test_web_preview_and_import_routes(self, tmp_path):
+        import io
+
+        open(ptos.SCHEMA_PATH, "w", encoding="utf-8").write(self._sample_schema())
+        open(ptos.QUERIES_PATH, "w", encoding="utf-8").write(
+            '[local]\nwhere = "type=custom"\n[expenses]\nwhere = "type=expense"\n'
+        )
+        ptos._invalidate_all()
+        zip_bytes, _ = ptos.build_schema_bundle_zip(["expense"])
+        client = ptos_web.app.test_client()
+
+        with io.BytesIO(zip_bytes) as fh:
+            resp = client.post(
+                "/backup/schema-bundle/preview-upload",
+                data={"file": (fh, "share.zip")},
+                content_type="multipart/form-data",
+            )
+        assert resp.status_code == 200 and resp.get_json()["ok"]
+        assert resp.get_json()["preview"]["types"] == ["expense"]
+
+        with io.BytesIO(zip_bytes) as fh:
+            resp = client.post(
+                "/backup/schema-bundle/import",
+                data={"file": (fh, "share.zip")},
+                content_type="multipart/form-data",
+            )
+        assert resp.status_code == 200 and resp.get_json()["ok"], resp.get_json()
+        queries = tomllib.loads(open(ptos.QUERIES_PATH, encoding="utf-8").read())
+        assert "local" in queries and "expenses" in queries
+
+        bad = io.BytesIO(b"not a zip")
+        resp = client.post(
+            "/backup/schema-bundle/preview-upload",
+            data={"file": (bad, "broken.zip")},
+            content_type="multipart/form-data",
+        )
+        assert resp.status_code == 400 and not resp.get_json()["ok"]
+
+    def test_backup_template_has_separate_import_bundle_workflow(self):
+        p = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        html = open(os.path.join(p, "web_templates", "backup.html"), encoding="utf-8").read()
+        assert "Import Bundle" in html
+        assert "bundle-import-input" in html
+        assert "function handleBundleImport(" in html
+        assert "function importUploadedBundle(" in html
+        assert "function renderBundlePreview(" in html
+        assert "/backup/schema-bundle/preview-upload" in html
+        assert "/backup/schema-bundle/import" in html

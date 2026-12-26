@@ -50,7 +50,7 @@
 
 <div class="card mb-2" id="sec-share">
   <div class="card-title">Share Schema</div>
-  <p class="fs-xs text-muted mb-2">Export a filtered bundle of your schema, queries, presets, and config as a ZIP. Select which record types to include — queries and presets are filtered automatically.</p>
+  <p class="fs-xs text-muted mb-2">Export a filtered bundle of your schema, queries, presets, and config as a ZIP. Select which record types to include — queries and presets are filtered automatically. Importing a bundle merges its settings into your config without deleting existing keys.</p>
   {% if schema_types %}
   <div class="d-flex flex-wrap gap-2 mb-3">
     {% for t in schema_types %}
@@ -59,10 +59,18 @@
     </label>
     {% endfor %}
   </div>
-  <button onclick="downloadShareBundle()" class="btn btn-primary fs-xs">Download Bundle</button>
   {% else %}
-  <p class="fs-xs text-muted">No schema types defined.</p>
+  <p class="fs-xs text-muted mb-3">No schema types defined.</p>
   {% endif %}
+  <div class="d-flex gap-2 flex-wrap">
+    {% if schema_types %}
+    <button onclick="downloadShareBundle()" class="btn btn-primary fs-xs">Download Bundle</button>
+    {% endif %}
+    <label class="btn btn-ghost fs-xs cursor-pointer">
+      📥 Import Bundle
+      <input type="file" id="bundle-import-input" accept=".zip" onchange="handleBundleImport(this)" class="d-none">
+    </label>
+  </div>
 </div>
 
 <!-- Backup/Restore Preview Modal -->
@@ -257,6 +265,54 @@ function deleteBackup(name, rowNum) {
 
 var _pendingUploadedRestore = null;
 var _pendingUploadedConfig = null;
+var _pendingBundleFile = null;
+
+function handleBundleImport(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  _pendingBundleFile = file;
+  var formData = new FormData();
+  formData.append("file", file);
+  fetch("/backup/schema-bundle/preview-upload", {method: "POST", body: formData})
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.ok) {
+        showPreviewModal(d.preview, "bundle", "Uploaded Schema Bundle");
+      } else {
+        _pendingBundleFile = null;
+        alert("Bundle preview failed: " + d.error);
+      }
+      input.value = "";
+    })
+    .catch(function(e) {
+      _pendingBundleFile = null;
+      alert("Bundle preview failed: " + e);
+      input.value = "";
+    });
+}
+
+function importUploadedBundle() {
+  if (!_pendingBundleFile) return;
+  if (!confirm("This will merge the bundle's schema, queries, presets, and config into your workspace. Existing keys not in the bundle are kept, and your local login/server settings are unchanged. A config backup is created first. Continue?")) return;
+  closePreviewModal();
+  var formData = new FormData();
+  formData.append("file", _pendingBundleFile);
+  fetch("/backup/schema-bundle/import", {method: "POST", body: formData})
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      _pendingBundleFile = null;
+      if (d.ok) {
+        alert("Bundle imported (" + (d.applied || []).join(", ") + "). Page will reload.");
+        location.reload();
+      } else {
+        alert("Bundle import failed: " + d.error);
+      }
+    })
+    .catch(function(e) {
+      _pendingBundleFile = null;
+      alert("Bundle import failed: " + e);
+    });
+}
 
 function exportConfig() {
   window.location = '/backup/config';
@@ -275,11 +331,13 @@ function handleConfigImport(input) {
       if (d.ok) {
         showPreviewModal(d.preview, "restore", "Uploaded Config ZIP");
       } else {
+        _pendingUploadedConfig = null;
         alert("Config preview failed: " + d.error);
       }
       input.value = "";
     })
     .catch(function(e) {
+      _pendingUploadedConfig = null;
       alert("Config preview failed: " + e);
       input.value = "";
     });
@@ -327,6 +385,7 @@ function restoreUpload(e) {
       if (d.ok) {
         showPreviewModal(d.preview, "restore", "Uploaded ZIP");
       } else {
+        _pendingUploadedRestore = null;
         msg.classList.remove("d-none");
         msg.className = "fs-xs text-error";
         msg.textContent = "Restore preview failed: " + d.error;
@@ -334,6 +393,7 @@ function restoreUpload(e) {
     })
     .catch(function(e) {
       btn.disabled = false;
+      _pendingUploadedRestore = null;
       msg.classList.remove("d-none");
       msg.className = "fs-xs text-error";
       msg.textContent = "Restore preview failed: " + e;
@@ -466,6 +526,34 @@ function formatDateTime(dtStr) {
   }
 }
 
+function renderBundlePreview(preview) {
+  var html = '<div class="max-h-70vh overflow-y-auto pr-2">';
+  html += '<div class="bg-bg p-3 rounded-md mb-4">';
+  html += '<div class="fw-700 fs-lg mb-2">Schema Bundle</div>';
+  html += '<div class="grid grid-cols-2 gap-2 fs-xs">';
+  html += '<div><span class="text-sub">Files:</span> ' + (preview.file_count || 0) + '</div>';
+  html += '<div><span class="text-sub">Size:</span> ' + (preview.total_size_formatted || '0 bytes') + '</div>';
+  html += '<div><span class="text-sub">Types:</span> ' + (preview.types && preview.types.length ? preview.types.map(escapePreviewText).join(', ') : '—') + '</div>';
+  html += '<div><span class="text-sub">Queries / metrics / dashboards:</span> ' + (preview.query_count || 0) + ' / ' + (preview.metric_count || 0) + ' / ' + (preview.dashboard_count || 0) + '</div>';
+  html += '<div><span class="text-sub">Presets:</span> ' + (preview.preset_count || 0) + '</div>';
+  html += '</div></div>';
+  if (preview.files && preview.files.length) {
+    html += '<div class="fs-lg fw-700 mb-2">Files to merge</div>';
+    html += '<div class="bg-card border border-border rounded-md p-3">';
+    for (var i = 0; i < preview.files.length; i++) {
+      html += '<div class="fs-xs p-1 border-b border-border-light">' + escapePreviewText(preview.files[i]) + '</div>';
+    }
+    html += '</div>';
+  }
+  html += '<div class="fs-xs text-sub mt-3">Merged into existing config — your records are untouched, and local login/server settings are preserved.</div>';
+  html += '</div>';
+  html += '<div class="d-flex gap-2 mt-4 pt-4 border-t border-border">';
+  html += '<button onclick="closePreviewModal()" class="btn btn-ghost flex-1">Cancel</button>';
+  html += '<button onclick="importUploadedBundle()" class="btn btn-primary flex-1">Import Bundle</button>';
+  html += '</div>';
+  return html;
+}
+
 function showPreviewModal(preview, type, backupName) {
   var modal = document.getElementById("preview-modal");
   var content = document.getElementById("preview-modal-content");
@@ -473,6 +561,9 @@ function showPreviewModal(preview, type, backupName) {
   if (type === "backup") {
     title.textContent = "Backup Preview";
     content.innerHTML = renderBackupPreview(preview);
+  } else if (type === "bundle") {
+    title.textContent = "Bundle Preview: " + (backupName || "");
+    content.innerHTML = renderBundlePreview(preview);
   } else {
     title.textContent = "Restore Preview: " + (backupName || "");
     content.innerHTML = renderRestorePreview(preview, backupName);
