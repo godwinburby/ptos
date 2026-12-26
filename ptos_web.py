@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ptos_service as svc
 import ptos
+ptos.recover_pending_restore()
 import ptos_widgets
 from ptos import _glob_match
 from ptos_service import PTOSError
@@ -2806,6 +2807,31 @@ def backup_restore_preview(name):
         return jsonify(result)
     except Exception as e:
         return jsonify(ok=False, error=str(e))
+
+
+@app.route("/backup/restore/preview-upload", methods=["POST"])
+def backup_restore_preview_upload():
+    if "file" not in request.files or request.files["file"].filename == "":
+        return jsonify(ok=False, error="No file selected"), 400
+    backup_type = request.form.get("type", "full")
+    if backup_type not in {"full", "config"}:
+        return jsonify(ok=False, error="Invalid backup type"), 400
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
+        request.files["file"].save(tmp.name)
+        tmp_path = tmp.name
+    try:
+        preview = ptos.get_restore_preview(tmp_path, backup_type)
+        if preview.get("error"):
+            return jsonify(ok=False, error=preview["error"]), 400
+        return jsonify(ok=True, preview=preview)
+    except Exception as e:
+        return jsonify(ok=False, error=str(e)), 400
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
 
 
 @app.route("/backup/restore", methods=["POST"])
@@ -6400,6 +6426,7 @@ def _start_background_threads():
     an enclosing try/except would swallow silently (due-todo notifications
     stopped starting that way once).
     """
+    ptos.recover_pending_restore()
     _start_housekeeping_thread()
     _start_reminder_thread()
     _start_external_watch_thread()

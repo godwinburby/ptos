@@ -1204,6 +1204,8 @@ Access the **Backup** tab:
 - Create full or config-only backups
 - Download any backup
 - Restore from a local backup or uploaded ZIP file
+- Restore validates a JSON manifest first and replaces only workspace folders present in the archive; folders not listed in the archive remain in place
+- Archives without a supported manifest version are rejected
 - Delete old backups
 - **Share Schema** — export a filtered bundle of schema, queries, presets, and config as a ZIP. Select which record types to include; queries, metrics, dashboards, and presets are filtered automatically. Downloaded as `ptos-schema-share-YYYYMMDD_HHMMSS.zip`
 
@@ -1226,6 +1228,8 @@ ptos --backup-config  # Config-only backup: schema, queries, presets, config
 Stored in `ptos-backups/` (sibling to `ptos-data`, outside sync scope) with timestamped names:
 - Full: `ptos-backup-full-YYYYMMDD_HHMMSS.zip`
 - Config: `ptos-backup-config-YYYYMMDD_HHMMSS.zip`
+
+Full backup folders come from `[backup].folders` in `config.toml`, filtered to folders that exist. Config-only archives include top-level `.toml` files from `config/`. Every PTOS backup includes a `ptos-manifest.json` with its type, format version, timestamp, included paths and file count. A pre-restore recovery ZIP is retained in backup history.
 
 ---
 

@@ -4601,100 +4601,14 @@ def get_instant_presets():
 
 
 def restore_config(zip_path):
-    """Restore config from a backup zip file.
-    Validates contents, backs up current config first, then restores atomically.
-    """
-    import zipfile
-    import uuid
-    import shutil
-
-    if not os.path.exists(zip_path):
-        raise PTOSError(f"Backup file not found: {zip_path}")
-
-    # Validate zip contents and check for path traversal
+    """Restore config using the engine transaction and notify after success."""
     try:
-        base_dir = os.path.abspath(ptos.BASE_DIR)
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            names = zf.namelist()
-            for name in names:
-                # Check that only config folder files are present
-                if not name.startswith("config/") or not name.endswith(".toml"):
-                    raise PTOSError(f"Invalid config backup: '{name}' is not a valid config file")
-                # Prevent zip slip (path traversal)
-                resolved_path = os.path.abspath(os.path.join(base_dir, name))
-                if not resolved_path.startswith(base_dir + os.sep):
-                    raise PTOSError(f"Invalid path in backup: {name}")
-    except zipfile.BadZipFile:
-        raise PTOSError("Invalid zip file")
-
-    # Backup current config first - abort if this fails
-    try:
-        current_backup = ptos.backup_config()
+        ptos.restore_config(zip_path)
     except Exception as e:
-        raise PTOSError(f"Failed to create backup before restore: {e}")
-
-    # Restore config atomically using temp directory
-    temp_dir = os.path.join(ptos.BACKUP_DIR, f".config-restore-{uuid.uuid4().hex[:8]}")
-    config_path = os.path.join(ptos.BASE_DIR, "config")
-
-    try:
-        # Extract to temp directory
-        os.makedirs(temp_dir)
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            zf.extractall(temp_dir)
-
-        # Verify extraction
-        temp_config = os.path.join(temp_dir, "config")
-        if not os.path.isdir(temp_config):
-            raise PTOSError("Invalid backup: config folder not found after extraction")
-
-        # Atomic swap with rollback: backup to config.bak, copy new, cleanup on success
-        config_bak = config_path + ".bak"
-
-        # Backup existing config to config.bak
-        if os.path.exists(config_path):
-            if os.path.exists(config_bak):
-                shutil.rmtree(config_bak)
-            ptos.rename_with_retry(config_path, config_bak)
-
-        # Copy new config — each file under its sidecar lock, atomically,
-        # so a settings/schema save racing this restore serializes.
-        try:
-            os.makedirs(config_path, exist_ok=True)
-            for f in os.listdir(temp_config):
-                src_f = os.path.join(temp_config, f)
-                if not os.path.isfile(src_f):
-                    continue
-                with open(src_f, "rb") as fh:
-                    data = fh.read()
-                with ptos.AtomicWrite(os.path.join(config_path, f)) as w:
-                    w.stream.write(data)
-        except Exception:
-            # Rollback: restore config.bak
-            if os.path.exists(config_bak):
-                if os.path.exists(config_path):
-                    shutil.rmtree(config_path)
-                ptos.rename_with_retry(config_bak, config_path)
-            raise
-
-        # Success: delete config.bak
-        if os.path.exists(config_bak):
-            shutil.rmtree(config_bak)
-
-        # Cleanup temp
-        shutil.rmtree(temp_dir)
-
-    except Exception as e:
-        if os.path.exists(temp_dir):
-            shutil.rmtree(temp_dir)
-        raise PTOSError(f"Failed to restore config: {e}")
-
-    # Invalidate caches
+        raise PTOSError(str(e)) from e
     invalidate_all()
     _emit_changed("config")
-
     return {"ok": True, "message": "Config restored successfully"}
-
 
 # ------------------------------------------------------------------------------------------------------------------------------------------------------------
 # Board / Kanban

@@ -213,12 +213,14 @@ class TestNoteSaveEmission:
         cfg_dir = os.path.dirname(ptos.CONFIG_PATH)
         zip_path = str(tmp_path / name)
         with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.write(cfg_dir, "config/")
             for fname in sorted(os.listdir(cfg_dir)):
                 if fname.endswith((".bak", ".tmp", ".lock")):
                     continue
                 full = os.path.join(cfg_dir, fname)
                 if os.path.isfile(full):
                     zf.write(full, "config/" + fname)
+            ptos._write_backup_manifest(zf, "config")
         return zip_path
 
 

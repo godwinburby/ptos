@@ -3118,6 +3118,7 @@ def _edit_text(text):
 # --------------------------------------------------
 
 def main():
+    ptos.recover_pending_restore()
     config = get_config()
     cycles = config.get("cycles", {})
     args   = build_parser(cycles).parse_args()

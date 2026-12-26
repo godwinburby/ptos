@@ -305,6 +305,15 @@ class TestBackupStateManifest:
             def testzip(self, *a, **kw):
                 return self._z.testzip(*a, **kw)
 
+            def namelist(self):
+                return self._z.namelist()
+
+            def infolist(self):
+                return self._z.infolist()
+
+            def writestr(self, *a, **kw):
+                return self._z.writestr(*a, **kw)
+
         monkeypatch.setattr(ptos.zipfile, "ZipFile", InjectingZip)
         ptos.backup_data()
         # The snapshot was taken before the walk, so the late file is seen as
