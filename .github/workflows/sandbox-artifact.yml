@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   package-source:
-    name: Package exact PTOS source for sandbox
+    name: Package PTOS source and offline test dependencies
     runs-on: ubuntu-latest
     steps:
       - name: Check out the exact base commit
@@ -19,26 +19,35 @@ jobs:
           ref: ${{ github.event.before }}
           fetch-depth: 0
 
-      - name: Create complete tracked-source archive
+      - name: Prepare offline dependencies
+        run: |
+          python -m pip download --disable-pip-version-check -r requirements-dev.txt -d wheelhouse
+          npm ci --no-audit --no-fund
+
+      - name: Create complete sandbox bundle
         shell: bash
         run: |
           set -euo pipefail
           SOURCE_SHA="$(git rev-parse HEAD)"
-          echo "Source commit: $SOURCE_SHA"
-          git archive --format=tar.gz --output=ptos-source.tar.gz "$SOURCE_SHA"
-          tar -tzf ptos-source.tar.gz >/dev/null
-          sha256sum ptos-source.tar.gz | tee ptos-source.sha256
-          echo "### PTOS source archive" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p bundle
+          git archive --format=tar.gz --output=bundle/ptos-source.tar.gz "$SOURCE_SHA"
+          cp -a wheelhouse bundle/wheelhouse
+          cp -a node_modules bundle/node_modules
+          printf '%s\n' "$SOURCE_SHA" > bundle/source-commit.txt
+          tar -tzf bundle/ptos-source.tar.gz >/dev/null
+          tar -czf ptos-sandbox-bundle.tar.gz -C bundle .
+          sha256sum ptos-sandbox-bundle.tar.gz | tee ptos-sandbox-bundle.sha256
+          echo "### PTOS sandbox bundle" >> "$GITHUB_STEP_SUMMARY"
           echo "- Source commit: `$SOURCE_SHA`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Archive size: $(du -h ptos-source.tar.gz | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- SHA-256: $(cut -d' ' -f1 ptos-source.sha256)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Bundle size: $(du -h ptos-sandbox-bundle.tar.gz | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: $(cut -d' ' -f1 ptos-sandbox-bundle.sha256)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload source archive
+      - name: Upload sandbox bundle
         uses: actions/upload-artifact@v4
         with:
-          name: ptos-sandbox-source
+          name: ptos-sandbox-bundle
           path: |
-            ptos-source.tar.gz
-            ptos-source.sha256
+            ptos-sandbox-bundle.tar.gz
+            ptos-sandbox-bundle.sha256
           if-no-files-found: error
           retention-days: 2
