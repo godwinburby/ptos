@@ -1232,6 +1232,7 @@ def init_version():
 _LOCK_RETRY_SECONDS = 0.025
 _LOCK_TIMEOUT = 10.0
 _LOCK_STALE_SECONDS = 60.0
+_LOCK_INCOMPLETE_SECONDS = 5.0
 _LOCK_MAX_AGE_SECONDS = 600.0
 _LOCK_MODE = {}
 _LOCK_FALLBACK_LOGGED = False
@@ -1412,6 +1413,15 @@ def _pid_lock_is_stale(lock_path):
     except OSError:
         return False
     if age < _LOCK_STALE_SECONDS:
+        # A process creates the lockfile before writing its PID/host metadata.
+        # If it is killed in that tiny window, an empty file remains. Reclaim
+        # only after a separate grace period, long enough for a live creator
+        # to finish writing its owner record.
+        try:
+            if age >= _LOCK_INCOMPLETE_SECONDS and os.path.getsize(lock_path) == 0:
+                return True
+        except OSError:
+            return False
         return False
     if age >= _LOCK_MAX_AGE_SECONDS:
         return True
