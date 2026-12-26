@@ -58,7 +58,7 @@ window_months = 24
 
 [backup]
 # Folders to include in full backup
-folders = ["records", "config", "templates", "journal", "todo", "exports", "notes", "scripts"]
+folders = ["records", "config", "templates", "journal", "todo", "exports", "notes"]
 
 # Auto-backup settings (disable in Settings if not wanted)
 auto_backup_on_startup = true

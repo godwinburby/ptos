@@ -66,6 +66,12 @@ DONE_PATH    = os.path.join(TODO_DIR, "done.txt")
 NOTES_DIR    = os.path.join(BASE_DIR, "notes")
 BACKUP_FOLDERS = ["records", "config", "templates", "journal", "todo", "notes"]
 MAX_BACKUPS = 10  # Keep last 10 backups
+BACKUP_MANIFEST = "ptos-manifest.json"
+BACKUP_FORMAT = "ptos-backup"
+BACKUP_FORMAT_VERSION = 1
+BACKUP_MAX_ENTRIES = 20000
+BACKUP_MAX_UNCOMPRESSED = 8 * 1024 * 1024 * 1024
+BACKUP_MAX_RATIO = 1000
 
 VERSION_FILE = os.path.join(SCRIPT_DIR, ".version")
 GITHUB_REPO = "godwinburby/ptos"
@@ -1039,7 +1045,7 @@ def _format_size(bytes_size):
         return f"{bytes_size / (1024 * 1024 * 1024):.1f} GB"
 
 
-def get_restore_preview(backup_path):
+def get_restore_preview(backup_path, backup_type=None):
     """Get preview of what will be restored from a backup file.
     Returns dict with backup contents summary.
     """
@@ -1048,7 +1054,8 @@ def get_restore_preview(backup_path):
     
     preview = {
         "filename": os.path.basename(backup_path),
-        "type": "config" if "config" in os.path.basename(backup_path).lower() else "full",
+        "type": (backup_type or ("config" if "config" in os.path.basename(backup_path).lower()
+                                  else "full")),
         "total_files": 0,
         "total_size": 0,
         "folders": {},
@@ -1059,6 +1066,15 @@ def get_restore_preview(backup_path):
     try:
         if not os.path.exists(backup_path):
             return {"error": f"Backup file not found: {backup_path}"}
+        manifest = _validate_backup_archive(backup_path, preview["type"])
+        preview["format_version"] = manifest["format_version"]
+        preview["created_at"] = manifest["created_at"]
+        preview["backup_date"] = manifest["created_at"]
+        preview["included_folders"] = sorted({
+            path.rstrip("/").split("/", 1)[0]
+            for path in manifest["included_paths"]
+        })
+        preview["file_count"] = manifest["file_count"]
         
         # Try to extract backup date from filename
         import re
@@ -1075,7 +1091,7 @@ def get_restore_preview(backup_path):
         with zipfile.ZipFile(backup_path, 'r') as zipf:
             # Get all file info
             for file_info in zipf.infolist():
-                if file_info.filename.endswith('/'):
+                if file_info.filename.endswith('/') or file_info.filename == BACKUP_MANIFEST:
                     continue  # Skip directories
                     
                 preview["total_files"] += 1
@@ -1491,6 +1507,24 @@ def _release_sidecar(holder):
             pass
 
 
+def _acquire_workspace_guard(timeout=_LOCK_TIMEOUT):
+    guard_path = os.path.join(BASE_DIR, ".ptos-workspace-restore-guard")
+    key = os.path.normcase(os.path.abspath(guard_path))
+    held = _lock_held_paths()
+    if key in held:
+        return None
+    lock_path = guard_path + ".lock"
+    deadline = time.monotonic() + timeout
+    holder = _acquire_sidecar(lock_path, guard_path, timeout, deadline)
+    held.add(key)
+
+    def release():
+        held.discard(key)
+        _release_sidecar(holder)
+
+    return release
+
+
 def _acquire_file_lock(path, timeout=_LOCK_TIMEOUT):
     """Acquire the sidecar lock for *path*.
 
@@ -1501,17 +1535,32 @@ def _acquire_file_lock(path, timeout=_LOCK_TIMEOUT):
     held = _lock_held_paths()
     if key in held:
         return None
+    guard_release = _acquire_workspace_guard(timeout)
+    try:
+        if os.path.isfile(_restore_marker_path()):
+            if guard_release is not None:
+                guard_release()
+            raise FileBusyError("Workspace restore is in progress; retry this write")
+    except NameError:
+        pass
     lock_path = path + ".lock"
     parent = os.path.dirname(lock_path)
     if parent:
         os.makedirs(parent, exist_ok=True)
     deadline = time.monotonic() + timeout
-    holder = _acquire_sidecar(lock_path, path, timeout, deadline)
+    try:
+        holder = _acquire_sidecar(lock_path, path, timeout, deadline)
+    except BaseException:
+        if guard_release is not None:
+            guard_release()
+        raise
     held.add(key)
 
     def release():
         held.discard(key)
         _release_sidecar(holder)
+        if guard_release is not None:
+            guard_release()
 
     return release
 
@@ -2420,6 +2469,181 @@ def print_doctor_results(errors, warnings, messages, fixes_applied, verbose=Fals
 # Backup functions
 # --------------------------------------------------
 
+def _backup_manifest(backup_type, included_paths, file_count):
+    try:
+        version = open(VERSION_FILE, encoding="utf-8").read().strip() or "unknown"
+    except OSError:
+        version = "unknown"
+    return {
+        "format": BACKUP_FORMAT,
+        "format_version": BACKUP_FORMAT_VERSION,
+        "backup_type": backup_type,
+        "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "ptos_version": version,
+        "included_paths": sorted(included_paths),
+        "file_count": file_count,
+    }
+
+
+def _write_backup_manifest(zf, backup_type):
+    paths = sorted(zf.namelist())
+    file_count = sum(1 for info in zf.infolist() if not info.is_dir())
+    zf.writestr(BACKUP_MANIFEST, json.dumps(
+        _backup_manifest(backup_type, paths, file_count),
+        ensure_ascii=False, indent=2) + "\n")
+
+
+def _allowed_backup_roots():
+    roots = set(BACKUP_FOLDERS) | {"exports"}
+    try:
+        configured = get_backup_config().get("folders", [])
+    except Exception:
+        configured = []
+    if isinstance(configured, (tuple, list)):
+        for value in configured:
+            if (isinstance(value, str) and value and value not in {".", ".."}
+                    and "/" not in value and "\\" not in value and ":" not in value
+                    and not value.endswith((".", " "))
+                    and not any(char in value for char in '<>"|?*')):
+                roots.add(value)
+    return roots
+
+
+def _validate_backup_archive(zip_path, expected_type):
+    """Validate a manifested archive without extracting any untrusted paths."""
+    try:
+        zf = zipfile.ZipFile(zip_path, "r")
+    except (OSError, zipfile.BadZipFile) as e:
+        raise PTOSError("Invalid backup ZIP") from e
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > BACKUP_MAX_ENTRIES:
+            raise PTOSError("Backup contains too many entries")
+        total_size = sum(info.file_size for info in infos)
+        if total_size > BACKUP_MAX_UNCOMPRESSED:
+            raise PTOSError("Backup exceeds the uncompressed size limit")
+        for info in infos:
+            if info.flag_bits & 1:
+                raise PTOSError("Encrypted backup entries are not supported")
+            if info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
+                raise PTOSError("Unsupported backup compression method")
+            if info.compress_size == 0 and info.file_size:
+                raise PTOSError("Backup contains an invalid compression ratio")
+            if info.compress_size and info.file_size / info.compress_size > BACKUP_MAX_RATIO:
+                raise PTOSError("Backup contains an excessive compression ratio")
+        try:
+            bad_file = zf.testzip()
+        except Exception as e:
+            raise PTOSError("Backup ZIP integrity check failed") from e
+        if bad_file:
+            raise PTOSError(f"Backup ZIP integrity check failed: {bad_file}")
+
+        normalized = {}
+        canonical_names = set()
+        for info in infos:
+            name = info.filename
+            if not name or "\\" in name or name.startswith("/") or ":" in name:
+                raise PTOSError(f"Invalid backup path: {name!r}")
+            is_dir = info.is_dir()
+            path = name[:-1] if is_dir else name
+            parts = path.split("/")
+            if any(part in {"", ".", ".."} for part in parts):
+                raise PTOSError(f"Invalid backup path: {name!r}")
+            canonical = path.casefold()
+            if canonical in canonical_names:
+                raise PTOSError(f"Duplicate or conflicting backup path: {name!r}")
+            canonical_names.add(canonical)
+            mode = (info.external_attr >> 16) & 0xFFFF
+            kind = mode & 0o170000
+            if kind and kind not in {0o100000, 0o040000}:
+                raise PTOSError(f"Unsupported backup entry type: {name!r}")
+            if (kind == 0o040000) != is_dir and kind:
+                raise PTOSError(f"Backup entry type does not match its path: {name!r}")
+            if name in normalized:
+                raise PTOSError(f"Duplicate backup path: {name!r}")
+            normalized[name] = (info, is_dir, parts)
+
+        for name, (_, is_dir, _) in normalized.items():
+            if is_dir:
+                continue
+            prefix = name.rstrip("/").casefold() + "/"
+            if any(other.casefold().startswith(prefix)
+                   for other in normalized if other != name):
+                raise PTOSError(f"Conflicting backup paths: {name!r}")
+
+        manifest_item = normalized.get(BACKUP_MANIFEST)
+        if not manifest_item or manifest_item[1]:
+            raise PTOSError("Backup manifest is missing")
+        if manifest_item[0].file_size > 1024 * 1024:
+            raise PTOSError("Backup manifest exceeds the size limit")
+        try:
+            manifest = json.loads(zf.read(BACKUP_MANIFEST).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError, KeyError) as e:
+            raise PTOSError("Backup manifest is invalid JSON") from e
+        if not isinstance(manifest, dict):
+            raise PTOSError("Backup manifest must be a JSON object")
+        if manifest.get("format") != BACKUP_FORMAT:
+            raise PTOSError("Unsupported backup format")
+        if (type(manifest.get("format_version")) is not int
+                or manifest["format_version"] != BACKUP_FORMAT_VERSION):
+            raise PTOSError("Unsupported backup format version")
+        if manifest.get("backup_type") != expected_type:
+            raise PTOSError(f"Expected a {expected_type} backup")
+        if (not isinstance(manifest.get("created_at"), str)
+                or not isinstance(manifest.get("ptos_version"), str)):
+            raise PTOSError("Backup manifest metadata is incomplete")
+        try:
+            dt.datetime.fromisoformat(manifest["created_at"])
+        except ValueError as e:
+            raise PTOSError("Backup manifest timestamp is invalid") from e
+        paths = manifest.get("included_paths")
+        actual_paths = sorted(name for name in normalized if name != BACKUP_MANIFEST)
+        if (not isinstance(paths, list) or any(not isinstance(p, str) for p in paths)
+                or paths != actual_paths):
+            raise PTOSError("Backup manifest paths do not match the archive")
+        file_count = sum(1 for name, (_, is_dir, _) in normalized.items()
+                         if name != BACKUP_MANIFEST and not is_dir)
+        if type(manifest.get("file_count")) is not int or manifest["file_count"] != file_count:
+            raise PTOSError("Backup manifest file count does not match the archive")
+
+        roots = _allowed_backup_roots()
+        found_roots = set()
+        for name, (_, is_dir, parts) in normalized.items():
+            if name == BACKUP_MANIFEST:
+                continue
+            root = parts[0]
+            if root not in roots:
+                raise PTOSError(f"Unsupported top-level backup path: {root!r}")
+            if len(parts) == 1 and not is_dir:
+                raise PTOSError(f"Workspace root must be a directory: {name!r}")
+            found_roots.add(root)
+            if expected_type == "config":
+                if (root != "config" or not (
+                        (is_dir and len(parts) == 1)
+                        or (not is_dir and len(parts) == 2 and parts[1].endswith(".toml")))):
+                    raise PTOSError(f"Invalid config backup path: {name!r}")
+            if root == "config" and len(parts) > 1 and parts[-1].endswith(".toml"):
+                try:
+                    tomllib.loads(zf.read(name).decode("utf-8"))
+                except (UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+                    raise PTOSError(f"Invalid TOML in backup: {name}") from e
+        if expected_type == "full" and not {"config", "records"}.issubset(found_roots):
+            raise PTOSError("Full backup must include config/ and records/")
+        if expected_type == "config" and "config" not in found_roots:
+            raise PTOSError("Config backup must include config/")
+        return manifest
+
+
+def _write_zip_tree(zf, source, arc_root):
+    zf.write(source, arc_root.rstrip("/") + "/")
+    for root, _dirs, files in os.walk(source):
+        for name in files:
+            if _is_writer_leftover(name):
+                continue
+            path = os.path.join(root, name)
+            arcname = os.path.relpath(path, os.path.dirname(source)).replace(os.sep, "/")
+            zf.write(path, arcname)
+
 def backup_data(force=False):
     """Create a timestamped backup ZIP of configured folders.
     Returns the path to the created backup file.
@@ -2453,14 +2677,8 @@ def backup_data(force=False):
             for folder in backup_folders:
                 folder_path = os.path.join(BASE_DIR, folder)
                 if os.path.exists(folder_path):
-                    for root, dirs, files in os.walk(folder_path):
-                        for file in files:
-                            # Skip .bak, .tmp and .lock files
-                            if _is_writer_leftover(file):
-                                continue
-                            file_path = os.path.join(root, file)
-                            arcname = os.path.relpath(file_path, BASE_DIR)
-                            zf.write(file_path, arcname)
+                    _write_zip_tree(zf, folder_path, folder)
+            _write_backup_manifest(zf, "full")
         
         # Verify ZIP integrity
         with zipfile.ZipFile(temp_path, "r") as zf:
@@ -2513,10 +2731,12 @@ def backup_config():
         # Write to .tmp file
         with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as zf:
             if os.path.exists(config_path):
+                zf.write(config_path, "config/")
                 for file in os.listdir(config_path):
-                    if file.endswith(".toml"):
+                    if file.endswith(".toml") and os.path.isfile(os.path.join(config_path, file)):
                         file_path = os.path.join(config_path, file)
                         zf.write(file_path, os.path.join("config", file))
+            _write_backup_manifest(zf, "config")
         
         # Verify ZIP integrity
         with zipfile.ZipFile(temp_path, "r") as zf:
@@ -2538,106 +2758,203 @@ def backup_config():
         _log_error(f"Config backup failed: {e}")
         raise
 
-def restore_data(zip_path):
-    """Restore data from a backup ZIP file.
-    Overwrites existing files with the contents of the backup.
-    """
+def _restore_marker_path():
+    return os.path.join(BASE_DIR, ".ptos-restore-transaction.json")
+
+
+def _write_restore_marker(transaction_id, folders, existed):
+    marker_path = _restore_marker_path()
+    fd, temp_path = tempfile.mkstemp(prefix=".ptos-restore-marker-", dir=BASE_DIR)
+    data = json.dumps({"id": transaction_id, "folders": folders,
+                       "existed": existed}, sort_keys=True).encode("utf-8")
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+    replace_with_retry(temp_path, marker_path)
+
+
+def _move_displaced(path, displaced_dir, folder):
+    os.makedirs(displaced_dir, exist_ok=True)
+    stem = folder.replace("/", "_")
+    target = os.path.join(displaced_dir, stem)
+    suffix = 1
+    while os.path.lexists(target):
+        target = os.path.join(displaced_dir, f"{stem}-{suffix}")
+        suffix += 1
+    rename_with_retry(path, target)
+
+
+def _recover_pending_restore_locked():
+    """Roll back an interrupted restore before the workspace accepts writes."""
+    marker_path = _restore_marker_path()
+    if not os.path.lexists(marker_path):
+        return False
+    try:
+        if os.path.islink(marker_path) or not os.path.isfile(marker_path):
+            raise PTOSError("Restore transaction marker is unsafe; workspace preserved")
+        with open(marker_path, "r", encoding="utf-8") as fh:
+            marker = json.load(fh)
+        transaction_id = marker.get("id")
+        folders = marker.get("folders")
+        existed = marker.get("existed")
+        if (not isinstance(transaction_id, str) or not re.fullmatch(r"[0-9a-f]{32}", transaction_id)
+                or not isinstance(folders, list) or not folders
+                or folders != sorted(set(folders)) or not isinstance(existed, dict)
+                or set(existed) != set(folders)):
+            raise PTOSError("Restore transaction marker is malformed; workspace preserved")
+        allowed = _allowed_backup_roots()
+        if any(not isinstance(folder, str) or folder not in allowed for folder in folders):
+            raise PTOSError("Restore transaction marker contains an unknown folder; workspace preserved")
+        if any(not isinstance(existed.get(folder), bool) for folder in folders):
+            raise PTOSError("Restore transaction marker is incomplete; workspace preserved")
+        transaction_dir = os.path.join(BASE_DIR, f".ptos-restore-txn-{transaction_id}")
+        real_base = os.path.realpath(BASE_DIR)
+        real_transaction = os.path.realpath(transaction_dir)
+        if (os.path.islink(transaction_dir)
+                or not real_transaction.startswith(real_base + os.sep)):
+            raise PTOSError("Restore transaction directory is unsafe; workspace preserved")
+        snapshot_dir = os.path.join(transaction_dir, "original")
+        displaced_dir = os.path.join(transaction_dir, "displaced")
+        for folder in folders:
+            destination = os.path.join(BASE_DIR, folder)
+            snapshot = os.path.join(snapshot_dir, folder)
+            if existed[folder]:
+                if os.path.islink(snapshot) or not os.path.isdir(snapshot):
+                    raise PTOSError("Restore snapshot is missing; workspace preserved")
+                if os.path.lexists(destination):
+                    _move_displaced(destination, displaced_dir, folder)
+                restore_tmp = os.path.join(BASE_DIR, f".ptos-recover-{transaction_id}-{folder}")
+                if os.path.lexists(restore_tmp):
+                    if os.path.isdir(restore_tmp) and not os.path.islink(restore_tmp):
+                        shutil.rmtree(restore_tmp)
+                    else:
+                        os.remove(restore_tmp)
+                shutil.copytree(snapshot, restore_tmp, symlinks=True)
+                rename_with_retry(restore_tmp, destination)
+            elif os.path.lexists(destination):
+                _move_displaced(destination, displaced_dir, folder)
+        os.remove(marker_path)
+        shutil.rmtree(transaction_dir, ignore_errors=True)
+        return True
+    except Exception as e:
+        if isinstance(e, PTOSError):
+            raise
+        raise PTOSError(f"Restore recovery failed; transaction data preserved: {e}") from e
+
+
+def recover_pending_restore():
+    release = _acquire_workspace_guard()
+    try:
+        return _recover_pending_restore_locked()
+    finally:
+        if release is not None:
+            release()
+
+
+def _create_recovery_backup(transaction_dir, backup_type, folders):
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    path = os.path.join(BACKUP_DIR,
+                        f"ptos-backup-{backup_type}-recovery-{stamp}-{uuid.uuid4().hex[:8]}.zip")
+    fd, temp_path = tempfile.mkstemp(prefix=".ptos-recovery-", suffix=".tmp", dir=BACKUP_DIR)
+    os.close(fd)
+    snapshot = os.path.join(transaction_dir, "original")
+    try:
+        with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for folder in folders:
+                source = os.path.join(snapshot, folder)
+                if os.path.isdir(source):
+                    _write_zip_tree(zf, source, folder)
+            _write_backup_manifest(zf, backup_type)
+        replace_with_retry(temp_path, path)
+        return path
+    except Exception:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+        raise
+
+
+def _restore_from_archive_locked(zip_path, backup_type):
     if not os.path.exists(zip_path):
         raise FileNotFoundError(f"Backup file not found: {zip_path}")
-    
-    temp_dir = os.path.join(BACKUP_DIR, f".restore-{uuid.uuid4().hex[:8]}")
-    
+    recover_pending_restore()
+    manifest = _validate_backup_archive(zip_path, backup_type)
+    roots = sorted({name.rstrip("/").split("/", 1)[0]
+                    for name in manifest["included_paths"]})
+    if not roots:
+        raise PTOSError("Backup contains no workspace folders")
+    for folder in roots:
+        source = os.path.join(BASE_DIR, folder)
+        if os.path.islink(source):
+            raise PTOSError(f"Workspace folder is a symlink: {folder}")
+        if os.path.lexists(source) and not os.path.isdir(source):
+            raise PTOSError(f"Workspace path is not a directory: {folder}")
+    transaction_id = uuid.uuid4().hex
+    transaction_dir = os.path.join(BASE_DIR, f".ptos-restore-txn-{transaction_id}")
+    stage_dir = os.path.join(transaction_dir, "new")
+    snapshot_dir = os.path.join(transaction_dir, "original")
+    os.makedirs(stage_dir)
+    os.makedirs(snapshot_dir)
+    marker_written = False
     try:
-        os.makedirs(temp_dir)
-        real_temp = os.path.realpath(temp_dir)
         with zipfile.ZipFile(zip_path, "r") as zf:
             for info in zf.infolist():
-                member_path = os.path.realpath(os.path.join(temp_dir, info.filename))
-                if not member_path.startswith(real_temp + os.sep) and member_path != real_temp:
-                    raise Exception(f"Invalid backup: path traversal detected in {info.filename}")
-            zf.extractall(temp_dir)
-        _sweep_writer_leftovers(temp_dir)
-        
-        folders_in_zip = {item for item in os.listdir(temp_dir) if os.path.isdir(os.path.join(temp_dir, item))}
-        
-        if "config" not in folders_in_zip:
-            raise Exception("Invalid backup: config/ folder not found in archive")
-        if "records" not in folders_in_zip:
-            raise Exception("Invalid backup: records/ folder not found in archive")
-        
-        for item in os.listdir(temp_dir):
-            src = os.path.join(temp_dir, item)
-            dst = os.path.join(BASE_DIR, item)
-            
-            if os.path.isdir(src):
-                if os.path.exists(dst):
-                    shutil.rmtree(dst)
-                shutil.copytree(src, dst)
-            else:
-                if os.path.exists(dst):
-                    os.remove(dst)
-                shutil.copy2(src, dst)
-        
-        _invalidate_all()
-
-        shutil.rmtree(temp_dir)
-        
+                if info.filename == BACKUP_MANIFEST:
+                    continue
+                relative = info.filename.rstrip("/")
+                target = os.path.join(stage_dir, *relative.split("/"))
+                if info.is_dir():
+                    os.makedirs(target, exist_ok=True)
+                    continue
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with zf.open(info, "r") as source, open(target, "wb") as output:
+                    shutil.copyfileobj(source, output)
+        existed = {}
+        for folder in roots:
+            source = os.path.join(BASE_DIR, folder)
+            existed[folder] = os.path.isdir(source)
+            if existed[folder]:
+                shutil.copytree(source, os.path.join(snapshot_dir, folder), symlinks=True)
+        _sweep_writer_leftovers(snapshot_dir)
+        _create_recovery_backup(transaction_dir, backup_type, roots)
+        _write_restore_marker(transaction_id, roots, existed)
+        marker_written = True
+        for folder in roots:
+            destination = os.path.join(BASE_DIR, folder)
+            replacement = os.path.join(stage_dir, folder)
+            if os.path.lexists(destination):
+                _move_displaced(destination, os.path.join(transaction_dir, "displaced"), folder)
+            rename_with_retry(replacement, destination)
+        os.remove(_restore_marker_path())
+        shutil.rmtree(transaction_dir, ignore_errors=True)
     except Exception as e:
-        if os.path.exists(temp_dir):
-            shutil.rmtree(temp_dir)
-        _log_error(f"Restore failed: {e}")
-        raise
+        if marker_written:
+            recover_pending_restore()
+        else:
+            shutil.rmtree(transaction_dir, ignore_errors=True)
+        raise PTOSError(f"Failed to restore {backup_type} backup: {e}") from e
+
+
+def _restore_from_archive(zip_path, backup_type):
+    release = _acquire_workspace_guard()
+    try:
+        return _restore_from_archive_locked(zip_path, backup_type)
+    finally:
+        if release is not None:
+            release()
+
+
+def restore_data(zip_path):
+    """Validate and transactionally restore a full manifested workspace ZIP."""
+    _restore_from_archive(zip_path, "full")
+    _invalidate_all()
+
 
 def restore_config(zip_path):
-    """Restore config from a backup ZIP file (config/ folder only).
-    Overwrites existing config files with the contents of the backup.
-    """
-    if not os.path.exists(zip_path):
-        raise FileNotFoundError(f"Backup file not found: {zip_path}")
-    
-    temp_dir = os.path.join(BACKUP_DIR, f".restore-config-{uuid.uuid4().hex[:8]}")
-    
-    try:
-        os.makedirs(temp_dir)
-        real_temp = os.path.realpath(temp_dir)
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            for info in zf.infolist():
-                member_path = os.path.realpath(os.path.join(temp_dir, info.filename))
-                if not member_path.startswith(real_temp + os.sep) and member_path != real_temp:
-                    raise Exception(f"Invalid backup: path traversal detected in {info.filename}")
-            zf.extractall(temp_dir)
-        _sweep_writer_leftovers(temp_dir)
-        
-        config_temp = os.path.join(temp_dir, "config")
-        if not os.path.isdir(config_temp):
-            raise Exception("Invalid backup: config/ folder not found in archive")
-        
-        config_dst = os.path.join(BASE_DIR, "config")
-        if os.path.exists(config_dst):
-            shutil.rmtree(config_dst)
-        os.makedirs(config_dst, exist_ok=True)
-        # Per-file, sidecar-locked, atomic: a settings/schema save racing
-        # this restore serializes on the same lock it uses for its writes.
-        for walk_root, _dirs, files in os.walk(config_temp):
-            rel_root = os.path.relpath(walk_root, config_temp)
-            dst_root = (config_dst if rel_root == "."
-                        else os.path.join(config_dst, rel_root))
-            os.makedirs(dst_root, exist_ok=True)
-            for fname in files:
-                with open(os.path.join(walk_root, fname), "rb") as fh:
-                    data = fh.read()
-                with AtomicWrite(os.path.join(dst_root, fname)) as w:
-                    w.stream.write(data)
-        
-        _invalidate("config")
-
-        shutil.rmtree(temp_dir)
-
-    except Exception as e:
-        if os.path.exists(temp_dir):
-            shutil.rmtree(temp_dir)
-        _log_error(f"Config restore failed: {e}")
-        raise
+    """Validate and transactionally restore a config-only manifested ZIP."""
+    _restore_from_archive(zip_path, "config")
+    _invalidate("config")
 
 def list_backups():
     """Return list of backup files with creation dates, sorted newest first.
@@ -8990,6 +9307,7 @@ def init_ptos(demo=None):
     journal.md, and the current year's empty record file.
     Safe to re-run — skips existing files.
     demo: True/False to force/skip the demo-data seed, None to ask."""
+    recover_pending_restore()
     print("\nInitializing PTOS...\n")
 
     for d in [CONFIG_DIR, RECORDS_DIR, JOURNAL_DIR, TEMPLATE_DIR, TODO_DIR]:

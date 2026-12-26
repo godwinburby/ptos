@@ -9,7 +9,7 @@
 
 <div class="card mb-2">
   <div class="card-title">Full Backup</div>
-  <p class="fs-xs text-muted mb-3">Creates a full backup of <code>records/</code>, <code>config/</code>, and <code>templates/</code> folders.</p>
+  <p class="fs-xs text-muted mb-3">Creates a full backup of the configured workspace folders.</p>
   <div class="d-flex gap-2 items-center flex-wrap">
     <button onclick="createBackup()" class="btn btn-primary" id="create-btn">
       💾 Create Full Backup
@@ -23,7 +23,7 @@
 
 <div class="card mb-2">
   <div class="card-title">Restore Full Backup</div>
-  <p class="fs-xs text-muted mb-2">Upload a full backup ZIP file to restore. This will overwrite existing data.</p>
+  <p class="fs-xs text-muted mb-2">Upload a manifested full backup ZIP. It replaces the workspace folders included in that archive; folders outside the archive stay in place.</p>
   <form onsubmit="return restoreUpload(event)">
     <div class="d-flex gap-2 items-center flex-wrap">
       <input type="file" id="restore-file" accept=".zip" class="flex-1">
@@ -63,23 +63,6 @@
   {% else %}
   <p class="fs-xs text-muted">No schema types defined.</p>
   {% endif %}
-</div>
-
-<!-- Config Import Confirmation Modal -->
-<div id="import-config-modal" class="fixed inset-0 bg-black-40 z-500 d-none items-center justify-center">
-  <div class="bg-card rounded-xl p-6 w-340 shadow-3">
-    <div class="fw-700 fs-lg mb-3 text-warn">
-      ⚠️ Warning: Import Config
-    </div>
-    <div class="fs-md text-sub mb-4">
-      This will replace your current config files with the imported ones.<br><br>
-      Your existing config will be backed up first.
-    </div>
-    <div class="d-flex gap-2">
-      <button onclick="confirmConfigImport()" class="btn btn-primary">Import</button>
-      <button onclick="closeConfigModal()" class="btn btn-ghost">Cancel</button>
-    </div>
-  </div>
 </div>
 
 <!-- Backup/Restore Preview Modal -->
@@ -272,6 +255,55 @@ function deleteBackup(name, rowNum) {
     });
 }
 
+var _pendingUploadedRestore = null;
+var _pendingUploadedConfig = null;
+
+function exportConfig() {
+  window.location = '/backup/config';
+}
+
+function handleConfigImport(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  _pendingUploadedConfig = file;
+  var formData = new FormData();
+  formData.append("file", file);
+  formData.append("type", "config");
+  fetch("/backup/restore/preview-upload", {method: "POST", body: formData})
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.ok) {
+        showPreviewModal(d.preview, "restore", "Uploaded Config ZIP");
+      } else {
+        alert("Config preview failed: " + d.error);
+      }
+      input.value = "";
+    })
+    .catch(function(e) {
+      alert("Config preview failed: " + e);
+      input.value = "";
+    });
+}
+
+function restoreUploadedConfig() {
+  if (!_pendingUploadedConfig) return;
+  if (!confirm("This will replace your config files. Records, journal, todos, and notes are not included. Your current config will be backed up first. Continue?")) return;
+  closePreviewModal();
+  var formData = new FormData();
+  formData.append("file", _pendingUploadedConfig);
+  fetch("/backup/config/restore", {method: "POST", body: formData})
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.ok) {
+        alert("Config restore complete. Page will reload.");
+        location.reload();
+      } else {
+        alert("Config restore failed: " + d.error);
+      }
+    })
+    .catch(function(e) { alert("Config restore failed: " + e); });
+}
+
 function restoreUpload(e) {
   e.preventDefault();
   var fileInput = document.getElementById("restore-file");
@@ -280,206 +312,66 @@ function restoreUpload(e) {
     alert("Please select a backup file first.");
     return false;
   }
-  
-  if (!confirm("A backup of your current data will be created first.\n\nThis will then overwrite your data with the uploaded backup.\n\nAre you sure?")) {
-    return false;
-  }
-  
   var btn = document.getElementById("restore-btn");
   var msg = document.getElementById("restore-msg");
   btn.disabled = true;
   msg.classList.add("d-none");
-  
+  _pendingUploadedRestore = file;
   var formData = new FormData();
   formData.append("file", file);
-  
-  fetch("/backup/restore", {
-    method: "POST",
-    body: formData
-  })
+  formData.append("type", "full");
+  fetch("/backup/restore/preview-upload", {method: "POST", body: formData})
     .then(function(r) { return r.json(); })
     .then(function(d) {
       btn.disabled = false;
-      msg.classList.remove("d-none");
       if (d.ok) {
-        msg.className = "fs-xs text-success";
-        msg.textContent = "✔ Restore complete! Page will reload.";
-        setTimeout(function() { location.reload(); }, 1000);
+        showPreviewModal(d.preview, "restore", "Uploaded ZIP");
       } else {
+        msg.classList.remove("d-none");
         msg.className = "fs-xs text-error";
-        msg.textContent = "✖ " + d.error;
+        msg.textContent = "Restore preview failed: " + d.error;
       }
     })
     .catch(function(e) {
       btn.disabled = false;
       msg.classList.remove("d-none");
       msg.className = "fs-xs text-error";
-      msg.textContent = "✖ " + e;
+      msg.textContent = "Restore preview failed: " + e;
     });
-  
   return false;
 }
 
-function exportConfig() {
-  window.location = "/backup/config";
-}
-
-function handleConfigImport(input) {
-  if (input.files && input.files[0]) {
-    _pendingConfigFile = input.files[0];
-    document.getElementById("import-config-modal").classList.remove("d-none");
-    document.getElementById("import-config-modal").classList.add("d-flex");
-  }
-}
-
-function confirmConfigImport() {
-  if (!_pendingConfigFile) return;
-  
-  var formData = new FormData();
-  formData.append("file", _pendingConfigFile);
-  
-  fetch("/backup/config/restore", {
-    method: "POST",
-    body: formData
-  })
-    .then(function(r) { return r.json(); })
-    .then(function(d) {
-      closeConfigModal();
-      if (d.ok) {
-        alert("Config imported successfully!");
-        location.reload();
-      } else {
-        alert("Error: " + d.error);
-      }
-    })
-    .catch(function(e) {
-      closeConfigModal();
-      alert("Error: " + e);
-    });
-}
-
-function closeConfigModal() {
-  document.getElementById("import-config-modal").classList.add("d-none");
-  document.getElementById("import-config-modal").classList.remove("d-flex");
-  _pendingConfigFile = null;
-}
-
-// Backup Preview Modal
-function showBackupPreview() {
-  var btn = document.getElementById("preview-btn");
+function restoreUploadedBackup() {
+  if (!_pendingUploadedRestore) return;
+  if (!confirm("A backup of your current data will be created first.\n\nThis will replace the workspace folders shown in the preview.\n\nAre you sure?")) return;
+  closePreviewModal();
+  var btn = document.getElementById("restore-btn");
+  var msg = document.getElementById("restore-msg");
   btn.disabled = true;
-  btn.textContent = "Loading...";
-  
-  fetch("/backup/preview")
+  msg.classList.remove("d-none");
+  msg.className = "fs-xs text-sub";
+  msg.textContent = "Restoring...";
+  var formData = new FormData();
+  formData.append("file", _pendingUploadedRestore);
+  fetch("/backup/restore", {method: "POST", body: formData})
     .then(function(r) { return r.json(); })
     .then(function(d) {
       btn.disabled = false;
-      btn.textContent = "🔍 Preview Backup";
-      
       if (d.ok) {
-        showPreviewModal(d.preview, "backup");
+        msg.className = "fs-xs text-success";
+        msg.textContent = "Restore complete! Page will reload.";
+        setTimeout(function() { location.reload(); }, 1000);
       } else {
-        alert("Error loading backup preview: " + d.error);
+        msg.className = "fs-xs text-error";
+        msg.textContent = "Restore failed: " + d.error;
       }
     })
     .catch(function(e) {
       btn.disabled = false;
-      btn.textContent = "🔍 Preview Backup";
-      alert("Error: " + e);
+      msg.className = "fs-xs text-error";
+      msg.textContent = "Restore failed: " + e;
     });
 }
-
-function showRestorePreview(name) {
-  fetch("/backup/restore/preview/" + encodeURIComponent(name))
-    .then(function(r) { return r.json(); })
-    .then(function(d) {
-      if (d.ok) {
-        showPreviewModal(d.preview, "restore", name);
-      } else {
-        alert("Error loading restore preview: " + d.error);
-      }
-    })
-    .catch(function(e) {
-      alert("Error: " + e);
-    });
-}
-
-function showPreviewModal(preview, type, backupName) {
-  var modal = document.getElementById("preview-modal");
-  var content = document.getElementById("preview-modal-content");
-  var title = document.getElementById("preview-modal-title");
-  
-  if (type === "backup") {
-    title.textContent = "Backup Preview";
-    content.innerHTML = renderBackupPreview(preview);
-  } else {
-    title.textContent = "Restore Preview: " + (backupName || "");
-    content.innerHTML = renderRestorePreview(preview, backupName);
-  }
-  
-  modal.classList.remove("d-none");
-  modal.classList.add("d-flex");
-}
-
-function renderBackupPreview(preview) {
-  var html = '<div class="max-h-70vh overflow-y-auto pr-2">';
-  
-  // Summary
-  html += '<div class="bg-bg p-3 rounded-md mb-4">';
-  html += '<div class="fw-700 fs-lg mb-2">Summary</div>';
-  html += '<div class="grid grid-cols-2 gap-2 fs-xs">';
-  html += '<div><span class="text-sub">Total files:</span> ' + preview.total_files + '</div>';
-  html += '<div><span class="text-sub">Total size:</span> ' + (preview.total_size_formatted || '0 bytes') + '</div>';
-  html += '</div>';
-  
-  if (preview.last_backup) {
-    html += '<div class="mt-2 fs-xs text-accent">';
-    html += 'Last backup: ' + formatDateTime(preview.last_backup.timestamp) + ' (' + preview.last_backup.file_count + ' files)';
-    html += '</div>';
-  }
-  html += '</div>';
-  
-  // Folders
-  html += '<div class="fs-lg fw-700 mb-2">Folders to backup</div>';
-  
-  if (preview.folders && preview.folders.length > 0) {
-    for (var i = 0; i < preview.folders.length; i++) {
-      var folder = preview.folders[i];
-      html += '<div class="bg-card border border-border rounded-md p-3 mb-2">';
-      html += '<div class="d-flex justify-between items-center mb-1">';
-      html += '<div class="fw-700 text-text"><code>' + folder.name + '/</code></div>';
-      html += '<div class="fs-xs text-sub">' + folder.file_count + ' files · ' + (folder.size_formatted || '0 bytes') + '</div>';
-      html += '</div>';
-      
-      if (folder.files && folder.files.length > 0) {
-        html += '<div class="fs-xs text-sub mt-1">Sample files:</div>';
-        html += '<div class="d-flex flex-wrap gap-1 mt-1">';
-        for (var j = 0; j < Math.min(folder.files.length, 8); j++) {
-          var file = folder.files[j];
-          html += '<span class="bg-bg px-1 py-px rounded-sm fs-xs text-text">' + file.name + '</span>';
-        }
-        if (folder.file_count > 8) {
-          html += '<span class="bg-bg px-1 py-px rounded-sm fs-xs text-sub">+' + (folder.file_count - 8) + ' more</span>';
-        }
-        html += '</div>';
-      }
-      html += '</div>';
-    }
-  } else {
-    html += '<div class="text-sub fs-xs p-3 text-center">No folders to backup</div>';
-  }
-  
-  html += '</div>'; // Close scrollable div
-  
-  // Action buttons
-  html += '<div class="d-flex gap-2 mt-4 pt-4 border-t border-border">';
-  html += '<button onclick="closePreviewModal()" class="btn btn-ghost flex-1">Close</button>';
-  html += '<button onclick="closePreviewModal();createBackup();" class="btn btn-primary flex-1">Create Backup Now</button>';
-  html += '</div>';
-  
-  return html;
-}
-
 function renderRestorePreview(preview, backupName) {
   var html = '<div class="max-h-70vh overflow-y-auto pr-2">';
   
@@ -488,13 +380,22 @@ function renderRestorePreview(preview, backupName) {
   html += '<div class="fw-700 fs-lg mb-2">Backup Details</div>';
   html += '<div class="grid grid-cols-2 gap-2 fs-xs">';
   html += '<div><span class="text-sub">Type:</span> ' + (preview.type === 'config' ? 'Config only' : 'Full backup') + '</div>';
-  html += '<div><span class="text-sub">Total files:</span> ' + preview.total_files + '</div>';
+  html += '<div><span class="text-sub">Format:</span> PTOS v' + preview.format_version + '</div>';
+  html += '<div><span class="text-sub">Total files:</span> ' + (preview.file_count || preview.total_files) + '</div>';
   html += '<div><span class="text-sub">Total size:</span> ' + (preview.total_size_formatted || '0 bytes') + '</div>';
   if (preview.backup_date) {
     html += '<div><span class="text-sub">Created:</span> ' + formatDateTime(preview.backup_date) + '</div>';
   }
   html += '</div>';
   html += '</div>';
+
+  if (preview.included_folders && preview.included_folders.length) {
+    html += '<div class="fs-xs text-sub mb-3">Included folders: ' +
+      preview.included_folders.map(escapePreviewText).join(', ') + '</div>';
+  }
+  if (preview.type === 'config') {
+    html += '<div class="fs-xs text-sub mb-3">Records, journal, todos, and notes are not included in this config restore.</div>';
+  }
   
   // Folders in backup
   if (preview.folders_formatted && Object.keys(preview.folders_formatted).length > 0) {
@@ -504,7 +405,7 @@ function renderRestorePreview(preview, backupName) {
       var info = preview.folders_formatted[folder];
       html += '<div class="bg-card border border-border rounded-md p-3 mb-2">';
       html += '<div class="d-flex justify-between items-center">';
-      html += '<div class="fw-700 text-text"><code>' + folder + '/</code></div>';
+      html += '<div class="fw-700 text-text"><code>' + escapePreviewText(folder) + '/</code></div>';
       html += '<div class="fs-xs text-sub">' + info.file_count + ' files · ' + info.size + '</div>';
       html += '</div>';
       html += '</div>';
@@ -518,7 +419,7 @@ function renderRestorePreview(preview, backupName) {
     for (var i = 0; i < Math.min(preview.contents.length, 20); i++) {
       var file = preview.contents[i];
       html += '<div class="d-flex justify-between items-center p-1 border-b border-border-light fs-xs">';
-      html += '<div class="text-text truncate pr-2 max-w-[70%]">' + file.path + '</div>';
+      html += '<div class="text-text truncate pr-2 max-w-[70%]">' + escapePreviewText(file.path) + '</div>';
       html += '<div class="text-sub whitespace-nowrap ml-2">' + (file.size_formatted || '0 bytes') + '</div>';
       html += '</div>';
     }
@@ -534,13 +435,25 @@ function renderRestorePreview(preview, backupName) {
   html += '<div class="d-flex gap-2 mt-4 pt-4 border-t border-border">';
   html += '<button onclick="closePreviewModal()" class="btn btn-ghost flex-1">Cancel</button>';
   if (preview.type === 'config') {
-    html += '<button onclick="restoreFromModal(\'' + escapeSingleQuotes(backupName || '') + '\', \'config\')" class="btn btn-primary flex-1">Restore Config</button>';
+    if (backupName === 'Uploaded Config ZIP') {
+      html += '<button onclick="restoreUploadedConfig()" class="btn btn-primary flex-1">Restore Config</button>';
+    } else {
+      html += '<button onclick="restoreFromModal(\'' + escapeSingleQuotes(backupName || '') + '\', \'config\')" class="btn btn-primary flex-1">Restore Config</button>';
+    }
+  } else if (backupName === 'Uploaded ZIP') {
+    html += '<button onclick="restoreUploadedBackup()" class="btn btn-warn flex-1">Restore Backup</button>';
   } else {
     html += '<button onclick="restoreFromModal(\'' + escapeSingleQuotes(backupName || '') + '\', \'full\')" class="btn btn-warn flex-1">Restore Backup</button>';
   }
   html += '</div>';
   
   return html;
+}
+
+function escapePreviewText(value) {
+  return String(value).replace(/[&<>"']/g, function(ch) {
+    return {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[ch];
+  });
 }
 
 function formatDateTime(dtStr) {
@@ -553,9 +466,100 @@ function formatDateTime(dtStr) {
   }
 }
 
+function showPreviewModal(preview, type, backupName) {
+  var modal = document.getElementById("preview-modal");
+  var content = document.getElementById("preview-modal-content");
+  var title = document.getElementById("preview-modal-title");
+  if (type === "backup") {
+    title.textContent = "Backup Preview";
+    content.innerHTML = renderBackupPreview(preview);
+  } else {
+    title.textContent = "Restore Preview: " + (backupName || "");
+    content.innerHTML = renderRestorePreview(preview, backupName);
+  }
+  modal.classList.remove("d-none");
+  modal.classList.add("d-flex");
+}
+
 function closePreviewModal() {
   document.getElementById("preview-modal").classList.add("d-none");
   document.getElementById("preview-modal").classList.remove("d-flex");
+}
+
+function showRestorePreview(name) {
+  fetch("/backup/restore/preview/" + encodeURIComponent(name))
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.ok) {
+        showPreviewModal(d.preview, "restore", name);
+      } else {
+        alert("Preview failed: " + (d.error || "Unknown error"));
+      }
+    })
+    .catch(function(e) { alert("Preview failed: " + e); });
+}
+
+function showBackupPreview() {
+  var btn = document.getElementById("preview-btn");
+  if (btn) { btn.disabled = true; btn.textContent = "Loading..."; }
+  fetch("/backup/preview")
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (btn) { btn.disabled = false; btn.textContent = "\ud83d\udd0d Preview Backup"; }
+      if (d.ok) {
+        showPreviewModal(d.preview, "backup");
+      } else {
+        alert("Preview failed: " + (d.error || "Unknown error"));
+      }
+    })
+    .catch(function(e) {
+      if (btn) { btn.disabled = false; btn.textContent = "\ud83d\udd0d Preview Backup"; }
+      alert("Preview failed: " + e);
+    });
+}
+
+function renderBackupPreview(preview) {
+  var html = '<div class="max-h-70vh overflow-y-auto pr-2">';
+  html += '<div class="bg-bg p-3 rounded-md mb-4">';
+  html += '<div class="fw-700 fs-lg mb-2">Summary</div>';
+  html += '<div class="grid grid-cols-2 gap-2 fs-xs">';
+  html += '<div><span class="text-sub">Total files:</span> ' + (preview.total_files || 0) + '</div>';
+  html += '<div><span class="text-sub">Total size:</span> ' + (preview.total_size_formatted || '0 bytes') + '</div>';
+  html += '</div>';
+  if (preview.last_backup) {
+    html += '<div class="mt-2 fs-xs text-accent">Last backup: ' + formatDateTime(preview.last_backup.timestamp) + ' (' + preview.last_backup.file_count + ' files)</div>';
+  }
+  html += '</div>';
+  html += '<div class="fs-lg fw-700 mb-2">Folders to backup</div>';
+  if (preview.folders && preview.folders.length > 0) {
+    for (var i = 0; i < preview.folders.length; i++) {
+      var folder = preview.folders[i];
+      html += '<div class="bg-card border border-border rounded-md p-3 mb-2">';
+      html += '<div class="d-flex justify-between items-center mb-1">';
+      html += '<div class="fw-700 text-text"><code>' + escapePreviewText(folder.name) + '/</code></div>';
+      html += '<div class="fs-xs text-sub">' + folder.file_count + ' files · ' + (folder.size_formatted || '0 bytes') + '</div>';
+      html += '</div>';
+      if (folder.files && folder.files.length > 0) {
+        html += '<div class="fs-xs text-sub mt-1">Sample files:</div><div class="d-flex flex-wrap gap-1 mt-1">';
+        for (var j = 0; j < Math.min(folder.files.length, 8); j++) {
+          html += '<span class="bg-bg px-1 rounded text-text fs-xs">' + escapePreviewText(folder.files[j].name) + '</span>';
+        }
+        if (folder.file_count > 8) {
+          html += '<span class="bg-bg px-1 rounded text-sub fs-xs">+' + (folder.file_count - 8) + ' more</span>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+  } else {
+    html += '<div class="text-sub fs-xs p-3 text-center">No folders to backup</div>';
+  }
+  html += '</div>';
+  html += '<div class="d-flex gap-2 mt-4 pt-4 border-t border-border">';
+  html += '<button onclick="closePreviewModal()" class="btn btn-ghost flex-1">Close</button>';
+  html += '<button onclick="closePreviewModal();createBackup();" class="btn btn-primary flex-1">Create Backup Now</button>';
+  html += '</div>';
+  return html;
 }
 
 function escapeSingleQuotes(str) {

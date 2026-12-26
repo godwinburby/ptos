@@ -1,5 +1,6 @@
 import os
 import zipfile
+import json
 import pytest
 import ptos
 import ptos_web
@@ -41,9 +42,13 @@ class TestBackupData:
 
         with zipfile.ZipFile(result, "r") as zf:
             names = zf.namelist()
+            manifest = json.loads(zf.read(ptos.BACKUP_MANIFEST))
         assert "config/schema.toml" in names
         assert "config/queries.toml" in names
         assert "records/2026.log" in names
+        assert manifest["backup_type"] == "full"
+        assert manifest["format_version"] == ptos.BACKUP_FORMAT_VERSION
+        assert manifest["file_count"] == 3
 
     def test_backup_skips_bak_and_tmp(self, tmp_path, monkeypatch):
         base, config_dir, records_dir, backup_dir = self._setup(tmp_path)
@@ -77,6 +82,12 @@ class TestBackupData:
 
 
 class TestBackupConfig:
+    def test_starter_backup_folders_omit_scripts(self):
+        starter = os.path.join(ptos.STARTER_DIR, "starter_config.toml")
+        with open(starter, "rb") as fh:
+            folders = ptos.tomllib.load(fh)["backup"]["folders"]
+        assert "scripts" not in folders
+
     def test_creates_config_backup_zip(self, tmp_path, monkeypatch):
         base = tmp_path / "ptos"
         config_dir = base / "config"
@@ -98,9 +109,12 @@ class TestBackupConfig:
 
         with zipfile.ZipFile(result, "r") as zf:
             names = zf.namelist()
+            manifest = json.loads(zf.read(ptos.BACKUP_MANIFEST))
         assert "config/schema.toml" in names
         assert "config/queries.toml" in names
         assert "config/notes.txt" not in names
+        assert manifest["backup_type"] == "config"
+        assert "config/" in manifest["included_paths"]
 
 
 class TestBackupIfNeeded:
@@ -211,15 +225,29 @@ class TestDeleteBackup:
 class TestZipSlipProtection:
     def _make_zip(self, tmp_path, entries):
         zip_path = tmp_path / "evil.zip"
-        with zipfile.ZipFile(str(zip_path), "w") as zf:
+        with zipfile.ZipFile(str(zip_path), "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for name, content in entries:
                 zf.writestr(name, content)
+            paths = sorted(zf.namelist())
+            file_count = sum(not name.endswith("/") for name in paths)
+            backup_type = "config" if all(
+                name.startswith("config/") for name in paths
+            ) else "full"
+            zf.writestr(ptos.BACKUP_MANIFEST, json.dumps({
+                "format": ptos.BACKUP_FORMAT,
+                "format_version": ptos.BACKUP_FORMAT_VERSION,
+                "backup_type": backup_type,
+                "created_at": "2026-12-15T00:00:00+00:00",
+                "ptos_version": "test",
+                "included_paths": paths,
+                "file_count": file_count,
+            }))
         return str(zip_path)
 
     def test_traversal_in_full_restore_rejected(self, tmp_path, monkeypatch):
         base = tmp_path / "ptos"
         (base / "config").mkdir(parents=True)
-        (base / "config" / "schema.toml").write_text("x")
+        (base / "config" / "schema.toml").write_text('value = "original"\n')
         (base / "records").mkdir(parents=True)
         backup_dir = base / "backups"
         backup_dir.mkdir()
@@ -232,13 +260,13 @@ class TestZipSlipProtection:
         monkeypatch.setattr(ptos, "BASE_DIR", str(base))
         monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
 
-        with pytest.raises(Exception, match="path traversal"):
+        with pytest.raises(Exception, match="backup path"):
             ptos.restore_data(evil_zip)
 
     def test_absolute_path_in_full_restore_rejected(self, tmp_path, monkeypatch):
         base = tmp_path / "ptos"
         (base / "config").mkdir(parents=True)
-        (base / "config" / "schema.toml").write_text("x")
+        (base / "config" / "schema.toml").write_text('value = "original"\n')
         (base / "records").mkdir(parents=True)
         backup_dir = base / "backups"
         backup_dir.mkdir()
@@ -250,13 +278,13 @@ class TestZipSlipProtection:
         monkeypatch.setattr(ptos, "BASE_DIR", str(base))
         monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
 
-        with pytest.raises(Exception, match="path traversal"):
+        with pytest.raises(Exception, match="backup path"):
             ptos.restore_data(evil_zip)
 
     def test_traversal_in_config_restore_rejected(self, tmp_path, monkeypatch):
         base = tmp_path / "ptos"
         (base / "config").mkdir(parents=True)
-        (base / "config" / "schema.toml").write_text("x")
+        (base / "config" / "schema.toml").write_text('value = "original"\n')
         backup_dir = base / "backups"
         backup_dir.mkdir()
 
@@ -268,20 +296,22 @@ class TestZipSlipProtection:
         monkeypatch.setattr(ptos, "BASE_DIR", str(base))
         monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
 
-        with pytest.raises(Exception, match="path traversal"):
+        with pytest.raises(Exception, match="backup path"):
             ptos.restore_config(evil_zip)
 
     def test_valid_backup_restores_fine(self, tmp_path, monkeypatch):
         base = tmp_path / "ptos"
         (base / "config").mkdir(parents=True)
-        (base / "config" / "schema.toml").write_text("original")
+        (base / "config" / "schema.toml").write_text('[original]\nvalue = true\n')
         (base / "records").mkdir(parents=True)
         (base / "records" / "2026.log").write_text("orig line\n")
         backup_dir = base / "backups"
         backup_dir.mkdir()
+        (base / "notes").mkdir()
+        (base / "notes" / "keep.md").write_text("outside archive")
 
         good_zip = self._make_zip(tmp_path, [
-            ("config/schema.toml", "restored"),
+            ("config/schema.toml", '[restored]\nvalue = true\n'),
             ("records/2026.log", "new line\n"),
         ])
 
@@ -290,8 +320,327 @@ class TestZipSlipProtection:
         monkeypatch.setattr(ptos, "_invalidate_all", lambda: None)
 
         ptos.restore_data(good_zip)
-        assert (base / "config" / "schema.toml").read_text() == "restored"
+        assert (base / "config" / "schema.toml").read_text() == '[restored]\nvalue = true\n'
         assert (base / "records" / "2026.log").read_text() == "new line\n"
+        assert (base / "notes" / "keep.md").read_text() == "outside archive"
+
+    def test_restore_rejects_archive_without_manifest(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        (base / "records").mkdir()
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = tmp_path / "legacy.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("config/schema.toml", '[types]\n')
+            zf.writestr("records/2026.log", "record\n")
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        with pytest.raises(ptos.PTOSError, match="manifest"):
+            ptos.restore_data(str(zip_path))
+        assert (base / "records" / "2026.log").exists() is False
+
+    def test_restore_rejects_malformed_manifest_before_live_changes(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        (base / "config" / "schema.toml").write_text('[old]\nvalue = true\n')
+        (base / "records").mkdir()
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = tmp_path / "bad-manifest.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("config/", "")
+            zf.writestr("config/schema.toml", '[new]\nvalue = true\n')
+            zf.writestr("records/", "")
+            zf.writestr("ptos-manifest.json", "{")
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        with pytest.raises(ptos.PTOSError, match="manifest"):
+            ptos.restore_data(str(zip_path))
+        assert (base / "config" / "schema.toml").read_text() == '[old]\nvalue = true\n'
+
+    def test_config_restore_rejects_invalid_toml(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        config = base / "config"
+        config.mkdir(parents=True)
+        (config / "schema.toml").write_text('[old]\nvalue = true\n')
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [("config/schema.toml", "[invalid\n")])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        with pytest.raises(ptos.PTOSError, match="Invalid TOML"):
+            ptos.restore_config(zip_path)
+        assert (config / "schema.toml").read_text() == '[old]\nvalue = true\n'
+
+    def test_config_restore_replaces_config_only_and_keeps_other_data(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        config = base / "config"
+        config.mkdir(parents=True)
+        (config / "schema.toml").write_text('[old]\nvalue = true\n')
+        (config / "presets.toml").write_text('[old]\nvalue = 1\n')
+        records = base / "records"
+        records.mkdir()
+        (records / "2026.log").write_text("keep record\n")
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[new]\nvalue = true\n'),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        ptos.restore_config(zip_path)
+        assert (config / "schema.toml").read_text() == '[new]\nvalue = true\n'
+        assert not (config / "presets.toml").exists()
+        assert (records / "2026.log").read_text() == "keep record\n"
+        assert list(backup_dir.glob("ptos-backup-config-recovery-*.zip"))
+
+    def test_restore_rejects_unsupported_manifest_version(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        (base / "records").mkdir()
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[x]\nvalue = true\n'),
+            ("records/2026.log", "line\n"),
+        ])
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            entries = [(info.filename, zf.read(info.filename))
+                       for info in zf.infolist() if info.filename != ptos.BACKUP_MANIFEST]
+            manifest = json.loads(zf.read(ptos.BACKUP_MANIFEST))
+        manifest["format_version"] = ptos.BACKUP_FORMAT_VERSION + 1
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            for name, data in entries:
+                zf.writestr(name, data)
+            zf.writestr(ptos.BACKUP_MANIFEST, json.dumps(manifest))
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        with pytest.raises(ptos.PTOSError, match="version"):
+            ptos.restore_data(zip_path)
+
+    def test_uploaded_restore_preview_requires_and_reports_manifest(self, tmp_path):
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[x]\nvalue = true\n'),
+            ("records/2026.log", "line\n"),
+        ])
+        with open(zip_path, "rb") as fh:
+            response = ptos_web.app.test_client().post(
+                "/backup/restore/preview-upload",
+                data={"file": (fh, "workspace.zip")},
+                content_type="multipart/form-data",
+            )
+        data = response.get_json()
+        assert response.status_code == 200 and data["ok"]
+        assert data["preview"]["type"] == "full"
+        assert data["preview"]["format_version"] == ptos.BACKUP_FORMAT_VERSION
+        assert set(data["preview"]["included_folders"]) == {"config", "records"}
+
+    def test_uploaded_restore_preview_rejects_archive_without_manifest(self, tmp_path):
+        zip_path = tmp_path / "legacy.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("config/schema.toml", '[x]\nvalue = true\n')
+            zf.writestr("records/2026.log", "line\n")
+        with open(zip_path, "rb") as fh:
+            response = ptos_web.app.test_client().post(
+                "/backup/restore/preview-upload",
+                data={"file": (fh, "workspace.zip")},
+                content_type="multipart/form-data",
+            )
+        assert response.status_code == 400
+        assert "manifest" in response.get_json()["error"].lower()
+
+    def test_uploaded_config_preview_reports_config_scope(self, tmp_path):
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[x]\nvalue = true\n'),
+        ])
+        with open(zip_path, "rb") as fh:
+            response = ptos_web.app.test_client().post(
+                "/backup/restore/preview-upload",
+                data={"file": (fh, "config.zip"), "type": "config"},
+                content_type="multipart/form-data",
+            )
+        data = response.get_json()
+        assert response.status_code == 200 and data["ok"]
+        assert data["preview"]["type"] == "config"
+        assert data["preview"]["included_folders"] == ["config"]
+
+    def test_full_restore_rolls_back_replacement_failure(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        config = base / "config"
+        records = base / "records"
+        config.mkdir(parents=True)
+        records.mkdir()
+        (config / "schema.toml").write_text('[old]\nvalue = true\n')
+        (records / "2026.log").write_text("old record\n")
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[new]\nvalue = true\n'),
+            ("records/2026.log", "new record\n"),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        real_rename = ptos.rename_with_retry
+        failed = {"done": False}
+
+        def fail_once(source, destination):
+            source_parts = os.path.normpath(str(source)).split(os.sep)
+            destination_name = os.path.basename(os.path.normpath(str(destination)))
+            if (not failed["done"] and source_parts[-2:] == ["new", "records"]
+                    and destination_name == "records"):
+                failed["done"] = True
+                raise OSError("simulated replacement failure")
+            return real_rename(source, destination)
+
+        monkeypatch.setattr(ptos, "rename_with_retry", fail_once)
+        with pytest.raises(ptos.PTOSError, match="simulated replacement failure"):
+            ptos.restore_data(zip_path)
+        assert (config / "schema.toml").read_text() == '[old]\nvalue = true\n'
+        assert (records / "2026.log").read_text() == "old record\n"
+        assert list(backup_dir.glob("ptos-backup-full-recovery-*.zip"))
+
+    def test_recovery_is_idempotent_after_interrupted_replacement(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        config = base / "config"
+        config.mkdir(parents=True)
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        transaction_id = "a" * 32
+        transaction = base / f".ptos-restore-txn-{transaction_id}"
+        snapshot = transaction / "original" / "config"
+        snapshot.mkdir(parents=True)
+        (snapshot / "schema.toml").write_text('[old]\nvalue = true\n')
+        (config / "schema.toml").write_text('[new]\nvalue = true\n')
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        ptos._write_restore_marker(transaction_id, ["config"], {"config": True})
+        assert ptos.recover_pending_restore() is True
+        assert ptos.recover_pending_restore() is False
+        assert (config / "schema.toml").read_text() == '[old]\nvalue = true\n'
+
+    def test_full_archive_restores_into_an_independent_workspace(self, tmp_path, monkeypatch):
+        source = tmp_path / "source"
+        source_config = source / "config"
+        source_records = source / "records"
+        source_config.mkdir(parents=True)
+        source_records.mkdir()
+        (source_config / "schema.toml").write_text('[source]\nvalue = true\n')
+        (source_records / "2026.log").write_text("source record\n")
+        source_backups = tmp_path / "source-backups"
+        source_backups.mkdir()
+        monkeypatch.setattr(ptos, "BASE_DIR", str(source))
+        monkeypatch.setattr(ptos, "CONFIG_DIR", str(source_config))
+        monkeypatch.setattr(ptos, "RECORDS_DIR", str(source_records))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(source_backups))
+        monkeypatch.setattr(ptos, "get_backup_folders", lambda: ["config", "records"])
+        monkeypatch.setattr(ptos, "_cleanup_old_backups", lambda: None)
+        archive = ptos.backup_data()
+
+        target = tmp_path / "target"
+        target_config = target / "config"
+        target_records = target / "records"
+        target_config.mkdir(parents=True)
+        target_records.mkdir()
+        (target_config / "schema.toml").write_text('[target]\nvalue = true\n')
+        target_backups = tmp_path / "target-backups"
+        target_backups.mkdir()
+        monkeypatch.setattr(ptos, "BASE_DIR", str(target))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(target_backups))
+        monkeypatch.setattr(ptos, "_invalidate_all", lambda: None)
+        ptos.restore_data(archive)
+        assert (target_config / "schema.toml").read_text() == '[source]\nvalue = true\n'
+        assert (target_records / "2026.log").read_text() == "source record\n"
+
+
+    def test_existing_workspace_root_file_is_rejected_without_displacement(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        base.mkdir()
+        config_file = base / "config"
+        config_file.write_text("do not replace", encoding="utf-8")
+        records = base / "records"
+        records.mkdir()
+        (records / "2026.log").write_text("keep record", encoding="utf-8")
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[new]\nvalue = true\n'),
+            ("records/2026.log", "new record\n"),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+
+        with pytest.raises(ptos.PTOSError, match="not a directory"):
+            ptos.restore_data(zip_path)
+
+        assert config_file.is_file()
+        assert config_file.read_text(encoding="utf-8") == "do not replace"
+        assert (records / "2026.log").read_text(encoding="utf-8") == "keep record"
+        assert not list(base.glob(".ptos-restore-txn-*"))
+
+    def test_duplicate_case_insensitive_archive_paths_are_rejected(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        (base / "records").mkdir()
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[x]\nvalue = true\n'),
+            ("config/SCHEMA.toml", '[y]\nvalue = true\n'),
+            ("records/2026.log", "line\n"),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+
+        with pytest.raises(ptos.PTOSError, match="Duplicate or conflicting"):
+            ptos.restore_data(zip_path)
+
+    def test_archive_entry_limit_is_enforced(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", '[x]\nvalue = true\n'),
+            ("config/queries.toml", '[y]\nvalue = true\n'),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        monkeypatch.setattr(ptos, "BACKUP_MAX_ENTRIES", 2)
+
+        with pytest.raises(ptos.PTOSError, match="too many entries"):
+            ptos.restore_config(zip_path)
+
+    def test_archive_compression_ratio_limit_is_enforced(self, tmp_path, monkeypatch):
+        base = tmp_path / "ptos"
+        (base / "config").mkdir(parents=True)
+        backup_dir = base / "backups"
+        backup_dir.mkdir()
+        zip_path = self._make_zip(tmp_path, [
+            ("config/schema.toml", 'value = "' + ("x" * 10000) + '"\n'),
+        ])
+        monkeypatch.setattr(ptos, "BASE_DIR", str(base))
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+        monkeypatch.setattr(ptos, "BACKUP_MAX_RATIO", 2)
+
+        with pytest.raises(ptos.PTOSError, match="compression ratio"):
+            ptos.restore_config(zip_path)
+
+    def test_history_restore_preview_rejects_invalid_archive(self, tmp_path, monkeypatch):
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        filename = "ptos-backup-full-20261226_120000.zip"
+        (backup_dir / filename).write_bytes(b"not a zip archive")
+        monkeypatch.setattr(ptos, "BACKUP_DIR", str(backup_dir))
+
+        response = ptos_web.app.test_client().get(
+            "/backup/restore/preview/" + filename
+        )
+
+        assert response.status_code == 400
+        data = response.get_json()
+        assert data["ok"] is False
+        assert "invalid backup zip" in data["error"].lower()
 
 
 class TestStartupBackupThread:
@@ -345,3 +694,17 @@ class TestStartupBackupThread:
         monkeypatch.setattr(ptos_web.svc, "backup_if_needed", boom)
         ptos_web._startup_backup()
         assert "Startup backup skipped: disk full" in capsys.readouterr().out
+
+
+class TestBackupTemplatePreviewHandlers:
+    def test_backup_template_defines_preview_handlers(self):
+        p = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        html = open(os.path.join(p, "web_templates", "backup.html"), encoding="utf-8").read()
+        # Regression: restore/upload preview and history buttons call these handlers.
+        assert "function showPreviewModal(" in html
+        assert "function showRestorePreview(" in html
+        assert "function showBackupPreview(" in html
+        assert "function exportConfig(" in html
+        assert "/backup/restore/preview/" in html
+        assert "/backup/preview" in html
+        assert "renderRestorePreview(preview, backupName)" in html
