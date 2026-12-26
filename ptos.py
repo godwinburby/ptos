@@ -1232,6 +1232,7 @@ def init_version():
 _LOCK_RETRY_SECONDS = 0.025
 _LOCK_TIMEOUT = 10.0
 _LOCK_STALE_SECONDS = 60.0
+_LOCK_INCOMPLETE_SECONDS = 5.0
 _LOCK_MAX_AGE_SECONDS = 600.0
 _LOCK_MODE = {}
 _LOCK_FALLBACK_LOGGED = False
@@ -1400,18 +1401,27 @@ def _pid_alive(pid):
 
 
 def _pid_lock_is_stale(lock_path):
-    """Age-gated: only after _LOCK_STALE_SECONDS, and only when the owner is
-    verifiably dead on this host (or never wrote an owner line). A lock older
-    than _LOCK_MAX_AGE_SECONDS is stale regardless of owner liveness or host:
-    writers hold locks for milliseconds, so anything older is a killed
-    process whose pid was recycled (or a foreign-host sidecar that was never
-    meant to be seen here), and it would otherwise block every write until
-    deleted by hand."""
+    """Reclaim abandoned lockfiles without stealing a live writer's lock.
+
+    Empty files get a shorter grace period because they represent a process
+    interrupted between exclusive creation and writing its owner metadata.
+    Populated files retain the normal age and owner checks. A lock older than
+    _LOCK_MAX_AGE_SECONDS is stale regardless of owner liveness or host."""
+
     try:
         age = time.time() - os.path.getmtime(lock_path)
     except OSError:
         return False
     if age < _LOCK_STALE_SECONDS:
+        # A process creates the lockfile before writing its PID/host metadata.
+        # If it is killed in that tiny window, an empty file remains. Reclaim
+        # only after a separate grace period, long enough for a live creator
+        # to finish writing its owner record.
+        try:
+            if age >= _LOCK_INCOMPLETE_SECONDS and os.path.getsize(lock_path) == 0:
+                return True
+        except OSError:
+            return False
         return False
     if age >= _LOCK_MAX_AGE_SECONDS:
         return True

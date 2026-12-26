@@ -8,6 +8,9 @@
 
 ## Unreleased
 
+### Reliability
+- Recover abandoned empty lockfiles after a short creation grace period, avoiding prolonged startup/write failures when a process is interrupted before recording its owner metadata.
+
 ### Backup and restore
 - Require a validated JSON manifest on backup archives, reject unsafe or invalid ZIP entries, and restore through a staged transaction with automatic rollback recovery. Preview uploaded full and config archives before confirmation, retain a pre-restore recovery archive, and remove `scripts/` from the starter backup folder list.
 - **Backup preview handlers** — restore missing `showPreviewModal`/`showRestorePreview`/`showBackupPreview`/`exportConfig` handlers on the Backup page so history preview/restore and config export work again.
