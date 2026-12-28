@@ -9,7 +9,7 @@
 ## Unreleased
 
 ### UI
-- **To-do editor actions** — show Complete and Delete actions when editing an existing open To-do. Keep both hidden for new To-dos and hide Complete when editing an already completed To-do. Keep the action buttons in a two-column grid on narrow mobile screens so none overflow the popup. Constrain the mobile popup to the viewport and keep its fields independently scrollable; reset the editor's scroll position to the description field after focusing it.
+- **To-do editor actions** — show Complete and Delete actions when editing an existing open To-do. Keep both hidden for new To-dos and hide Complete when editing an already completed To-do. Keep the four actions in a two-column mobile footer, pin Description, Priority, Due and Due Time above the independently scrollable secondary fields, and use a full-height mobile bottom sheet.
 
 ### Preset compatibility
 - **Legacy preset files** — read root-level preset tables alongside the current [presets.NAME] format. Current-format entries take precedence when names collide, and usage counts continue to update in the file's existing layout.
