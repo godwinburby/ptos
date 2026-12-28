@@ -4347,7 +4347,8 @@ def _query_folder_nodes(nodes, catalog_items):
 def _render_query_folder_tree(folder_data, all_count, catalog_items):
     """Server-render the saved folder tree so folders exist before JS loads."""
     parts = [
-        '<div class="folder-tree-node" data-folder="" data-folder-action="select">'
+        '<div class="folder-tree-node" data-folder="" data-folder-action="select"'
+        ' data-folder-all onclick="onFolderSelect(\'\')">'
         '<span class="folder-tree-toggle">\u25be</span>'
         '<span class="folder-tree-name">All <span class="folder-tree-count">(%d)</span></span>'
         '<span class="folder-tree-kind-badges"></span></div>' % all_count,
