@@ -217,7 +217,9 @@ function openTodoModal(mode, lineNo, desc, pri, due, dueTime, threshold, thresho
   });
 
   el.classList.add('open');
-  document.getElementById('modal-desc').focus();
+  var modalBody = el.querySelector('.modal-body');
+  if (modalBody) modalBody.scrollTop = 0;
+  document.getElementById('modal-desc').focus({preventScroll: true});
 }
 
 function openAdd() { openTodoModal('add'); }
