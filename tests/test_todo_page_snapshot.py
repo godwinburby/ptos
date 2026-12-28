@@ -198,6 +198,9 @@ class TestTodoPageShell:
         assert "fetch('/todo/complete'" in html
         assert "function deleteTodoFromModal()" in html
         assert "function saveTodoModal()" in html
+        assert "var modalBody = el.querySelector('.modal-body')" in html
+        assert "if (modalBody) modalBody.scrollTop = 0" in html
+        assert "focus({preventScroll: true})" in html
         assert "@media (max-width: 767px)" in html
         assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in html
 
