@@ -123,6 +123,19 @@
   </div>
 </div>
 
+<style>
+@media (max-width: 767px) {
+  #todo-modal .modal-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #todo-modal .modal-actions > button {
+    width: 100%;
+    min-width: 0;
+  }
+}
+</style>
+
 <script>
 function _rowRaw(el) {
   var r = el && el.closest ? el.closest('[data-raw]') : null;
