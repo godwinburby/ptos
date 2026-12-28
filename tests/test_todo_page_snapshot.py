@@ -434,7 +434,8 @@ class TestTodoModalMobile:
         start = css.index("@media (max-width:767px) {  .modal-overlay")
         block = css[start:css.index("/* ── Field popup", start)]
         assert ".modal-overlay { align-items:flex-end;" in block
-        assert "width:100%; max-width:none; max-height:95vh;" in block
+        assert "width:100%; max-width:none; height:100vh; max-height:100vh; min-height:0;" in block
+        assert "height:100dvh; max-height:100dvh;" in block
         assert "border-radius: var(--radius-lg) var(--radius-lg) 0 0;" in block
         assert "padding:18px 16px calc(12px + var(--safe-b));" in block
         assert ".modal-row {  flex-wrap:wrap; gap:10px;" in block
