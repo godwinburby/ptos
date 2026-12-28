@@ -9659,6 +9659,8 @@ def bulk_edit_todos(line_nos, updates, expects=None):
                 want = expects.get(ln, expects.get(str(ln)))
                 _verify_todo_expect(todos, ln, want)
         results = ptos_todo.batch_edit_todos(ptos.TODO_PATH, line_nos, updates)
+        for todo in results:
+            _ensure_todo_id_for_time(ptos.TODO_PATH, todo)
         _emit_changed("todo")
         return {"ok": True, "count": len(results)}
     except PTOSError:
