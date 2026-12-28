@@ -9534,6 +9534,9 @@ def add_todo_line(text):
         projects = get_todo_projects()
         contexts = get_todo_contexts()
         text = ptos_todo.preprocess_todo_text(text, projects=projects, contexts=contexts)
+        parsed = ptos_todo.parse_todo_line(text)
+        if parsed and parsed.due_time and not parsed.id:
+            text, _ = ptos.append_todo_id(text)
         t = ptos_todo.add_todo(ptos.TODO_PATH, text)
         _emit_changed("todo")
         return {"ok": True, "todo": dataclasses.asdict(t)}
@@ -9618,12 +9621,23 @@ def delete_todo_by_line(line_no, expect=None):
         raise PTOSError(str(e))
 
 
+def _ensure_todo_id_for_time(todo_path, todo):
+    """Give a timed todo a stable ID when it does not already have one."""
+    if todo.due_time and not todo.id:
+        new_line, _ = ptos.append_todo_id(ptos_todo.format_line(todo))
+        ptos_todo.rewrite_line_by_number(todo_path, todo.line_no, new_line)
+        todos, _ = ptos_todo.load_todos(todo_path)
+        todo = next(t for t in todos if t.line_no == todo.line_no)
+    return todo
+
+
 def edit_todo_by_line(line_no, updates, expect=None):
     """Edit fields on a todo by line number."""
     try:
         todos, _ = ptos_todo.load_todos(ptos.TODO_PATH)
         _verify_todo_expect(todos, line_no, expect)
         t = ptos_todo.edit_todo(ptos.TODO_PATH, line_no, updates)
+        t = _ensure_todo_id_for_time(ptos.TODO_PATH, t)
         _emit_changed("todo")
         return {"ok": True, "todo": dataclasses.asdict(t)}
     except PTOSError:
