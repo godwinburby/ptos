@@ -367,3 +367,54 @@ class TestClientStaticPins:
     def test_no_widget_script_uses_element_ids(self):
         src = self._read("web_static", "js", "widget_host.js")
         assert "getElementById" not in src
+
+class TestTimedTodoIds:
+    def test_adding_timed_todo_generates_id(self):
+        result = svc.add_todo_line("Timed task due:2099-12-30T14:00")
+
+        assert result["todo"]["due_time"] == "14:00"
+        assert result["todo"]["id"]
+        todos, _ = ptos_todo.load_todos(ptos.TODO_PATH)
+        saved = next(t for t in todos if t.description == "Timed task")
+        assert saved.id == result["todo"]["id"]
+
+    def test_adding_untimed_todo_does_not_generate_id(self):
+        result = svc.add_todo_line("Anytime task")
+
+        assert result["todo"]["id"] is None
+
+    def test_adding_time_to_existing_todo_generates_id(self):
+        added = svc.add_todo_line("Existing task")
+        todos, _ = ptos_todo.load_todos(ptos.TODO_PATH)
+        task = next(t for t in todos if t.description == "Existing task")
+
+        edited = svc.edit_todo_by_line(
+            task.line_no, {"due": "2099-12-30T14:00"})
+
+        assert edited["todo"]["id"]
+        assert edited["todo"]["due_time"] == "14:00"
+
+    def test_rescheduling_timed_todo_preserves_id(self):
+        added = svc.add_todo_line("Reschedule me due:2099-12-30T14:00")
+        original_id = added["todo"]["id"]
+        todos, _ = ptos_todo.load_todos(ptos.TODO_PATH)
+        task = next(t for t in todos if t.description == "Reschedule me")
+
+        edited = svc.edit_todo_by_line(
+            task.line_no, {"due": "2099-12-31T15:30"})
+
+        assert edited["todo"]["id"] == original_id
+        assert edited["todo"]["due_time"] == "15:30"
+
+    def test_bulk_adding_time_generates_ids(self):
+        svc.add_todo_line("Bulk timed task")
+        todos, _ = ptos_todo.load_todos(ptos.TODO_PATH)
+        task = next(t for t in todos if t.description == "Bulk timed task")
+
+        svc.bulk_edit_todos(
+            [task.line_no], {"due": "2099-12-30T14:00"})
+
+        updated, _ = ptos_todo.load_todos(ptos.TODO_PATH)
+        saved = next(t for t in updated if t.description == "Bulk timed task")
+        assert saved.id
+        assert saved.due_time == "14:00"
