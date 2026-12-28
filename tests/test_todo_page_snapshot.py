@@ -198,16 +198,17 @@ class TestTodoPageShell:
         assert "fetch('/todo/complete'" in html
         assert "function deleteTodoFromModal()" in html
         assert "function saveTodoModal()" in html
-        assert "var modalBody = el.querySelector('.modal-body')" in html
-        assert "if (modalBody) {" in html
-        assert "modalBody.scrollTop = 0" in html
-        assert "requestAnimationFrame(function() { modalBody.scrollTop = 0; })" in html
-        assert "focus({preventScroll: true})" in html
+        assert '<div class="modal-primary">' in html
+        assert html.index('id="modal-desc"') < html.index('class="modal-body"')
+        assert html.index('class="modal-body"') < html.index('id="modal-project-chips"')
+        assert "description.focus" not in html
+        assert "if (modalBody) modalBody.scrollTop = 0" in html
         css_path = os.path.join(REPO, "web_static", "css", "components.css")
         with open(css_path, encoding="utf-8") as css_file:
             css = css_file.read()
-        assert "height:95vh; max-height:95vh; min-height:0;" in css
-        assert "-webkit-overflow-scrolling:touch; overscroll-behavior:contain;" in css
+        assert "height:100dvh; max-height:100dvh;" in css
+        assert ".modal-primary { flex:0 0 auto; }" in css
+        assert "-webkit-overflow-scrolling:touch; overscroll-behavior-y:contain;" in css
         assert "@media (max-width: 767px)" in html
         assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in html
 
