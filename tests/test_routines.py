@@ -730,7 +730,7 @@ class TestRoutinesDayView:
         html = resp.get_data(as_text=True)
         assert 'id="todo-modal-delete"' in html
 
-    def test_modal_delete_button_absent_on_todo_page(self, tmp_path, monkeypatch):
+    def test_modal_actions_present_on_todo_page(self, tmp_path, monkeypatch):
         todo_path = tmp_path / "todo" / "todo.txt"
         monkeypatch.setattr(ptos, "TODO_PATH", str(todo_path))
         monkeypatch.setattr(ptos_todo, "TODO_PATH", str(todo_path))
@@ -740,7 +740,8 @@ class TestRoutinesDayView:
         client = app.test_client()
         resp = client.get("/todo")
         html = resp.get_data(as_text=True)
-        assert 'id="todo-modal-delete"' not in html
+        assert 'id="todo-modal-complete"' in html
+        assert 'id="todo-modal-delete"' in html
 
     def test_card_rows_colored_by_project(self, tmp_path, monkeypatch):
         todo_path = tmp_path / "todo" / "todo.txt"

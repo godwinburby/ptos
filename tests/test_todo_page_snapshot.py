@@ -189,6 +189,29 @@ class TestTodoPageShell:
         assert grouped["today"] == ["Gym", "Pay rent"]
         assert grouped["done"] == ["Done thing"]
 
+    def test_todo_edit_modal_exposes_complete_delete_and_save_actions(self):
+        html, _data, _spec = self._shell_data()
+        assert 'id="todo-modal-complete"' in html
+        assert 'id="todo-modal-delete"' in html
+        assert 'id="todo-modal-save"' in html
+        assert "function completeTodoFromModal()" in html
+        assert "fetch('/todo/complete'" in html
+        assert "function deleteTodoFromModal()" in html
+        assert "function saveTodoModal()" in html
+        assert '<div class="modal-primary">' in html
+        assert html.index('id="modal-desc"') < html.index('class="modal-body"')
+        assert html.index('class="modal-body"') < html.index('id="modal-project-chips"')
+        assert "description.focus" not in html
+        assert "if (modalBody) modalBody.scrollTop = 0" in html
+        css_path = os.path.join(REPO, "web_static", "css", "components.css")
+        with open(css_path, encoding="utf-8") as css_file:
+            css = css_file.read()
+        assert "height:100dvh; max-height:100dvh;" in css
+        assert ".modal-primary { flex:0 0 auto; }" in css
+        assert "-webkit-overflow-scrolling:touch; overscroll-behavior-y:contain;" in css
+        assert "@media (max-width: 767px)" in html
+        assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in html
+
     def test_todo_shell_preserves_filter_and_groupby_url(self):
         html, data, spec = self._shell_data({
             "project": "home", "context": "shop", "groupby": "priority",
@@ -411,7 +434,8 @@ class TestTodoModalMobile:
         start = css.index("@media (max-width:767px) {  .modal-overlay")
         block = css[start:css.index("/* ── Field popup", start)]
         assert ".modal-overlay { align-items:flex-end;" in block
-        assert "width:100%; max-width:none; max-height:95vh;" in block
+        assert "width:100%; max-width:none; height:100vh; max-height:100vh; min-height:0;" in block
+        assert "height:100dvh; max-height:100dvh;" in block
         assert "border-radius: var(--radius-lg) var(--radius-lg) 0 0;" in block
         assert "padding:18px 16px calc(12px + var(--safe-b));" in block
         assert ".modal-row {  flex-wrap:wrap; gap:10px;" in block
