@@ -405,3 +405,16 @@ class TestTimedTodoIds:
 
         assert edited["todo"]["id"] == original_id
         assert edited["todo"]["due_time"] == "15:30"
+
+    def test_bulk_adding_time_generates_ids(self):
+        svc.add_todo_line("Bulk timed task")
+        todos, _ = ptos_todo.load_todos(ptos.TODO_PATH)
+        task = next(t for t in todos if t.description == "Bulk timed task")
+
+        svc.bulk_edit_todos(
+            [task.line_no], {"due": "2099-12-30T14:00"})
+
+        updated, _ = ptos_todo.load_todos(ptos.TODO_PATH)
+        saved = next(t for t in updated if t.description == "Bulk timed task")
+        assert saved.id
+        assert saved.due_time == "14:00"
