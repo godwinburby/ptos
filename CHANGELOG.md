@@ -8,6 +8,17 @@
 
 ## Unreleased
 
+### Queries folder reset
+
+- **Reset to All** — clicking either the plain "All" row in the folder tree or the header summary ("All (N)" / active folder name) now clears the active folder filter, any selected folder query and its results, restores all query/metric/dashboard/threshold chips and removes the `folder` URL parameter; the "Folders" heading remains the expand/collapse control.
+
+### Backup and restore
+- Require a validated JSON manifest on backup archives, reject unsafe or invalid ZIP entries, and restore through a staged transaction with automatic rollback recovery. Preview uploaded full and config archives before confirmation, retain a pre-restore recovery archive, and remove `scripts/` from the starter backup folder list.
+- **Backup preview handlers** — restore missing `showPreviewModal`/`showRestorePreview`/`showBackupPreview`/`exportConfig` handlers on the Backup page so history preview/restore and config export work again.
+- **Restore hardening edge cases** — reject non-directory workspace roots before staging, propagate invalid history-preview errors to the UI, and cover case-insensitive duplicate paths, archive entry limits and compression-ratio limits.
+- **Share Schema bundle manifest** — include and require `ptos-manifest.json` in schema-share ZIPs, rejecting unmanifested bundles; Import Config / Restore now reports that a Share Schema bundle needs Import Bundle instead of failing with "manifest file is missing".
+- **Import Bundle workflow** — add a separate Import Bundle button on the Backup page that previews a Share Schema bundle and merges its schema, queries, presets and config into the workspace without deleting existing keys or changing local `[auth]`/`[server]` settings, after creating a config recovery backup.
+
 ### UI
 - **To-do editor actions** — show Complete and Delete actions when editing an existing open To-do. Keep both hidden for new To-dos and hide Complete when editing an already completed To-do. Keep the four actions in a two-column mobile footer, pin Description, Priority, Due and Due Time above the independently scrollable secondary fields, and use a full-height mobile bottom sheet.
 

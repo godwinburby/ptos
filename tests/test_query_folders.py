@@ -318,6 +318,14 @@ class TestRoutes:
         header = re.search(r'<div class="folder-tree-header"[^>]*data-folder-toggle[^>]*>', html)
         assert header
         assert "onclick=" not in header.group(0) and "onkeydown=" not in header.group(0)
+        summary = re.search(r'<button type="button"[^>]*id="q-folder-tree-summary"[^>]*data-folder-all[^>]*>', html)
+        assert summary
+        assert 'title="Show all items"' in summary.group(0)
+        summary_css = css.split(".folder-tree-summary", 1)[1].split("}", 1)[0]
+        assert "cursor:pointer" in summary_css
+        all_row = re.search(r'<div class="folder-tree-node"[^>]*data-folder=""[^>]*>', html)
+        assert all_row
+        assert 'data-folder-all onclick="onFolderSelect(\'\')"' in all_row.group(0)
         assert ".folder-tree-panel.collapsed" not in css
         for kind in ("queries", "metrics", "dashboards", "thresholds"):
             section = re.search(r'<div class="[^"]*chip-section-' + kind + r'[^"]*"[^>]*>', html)

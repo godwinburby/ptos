@@ -89,7 +89,7 @@ window.QueriesController = (function () {
       count += _itemsFor(pair[0], pair[1]).length;
     });
     var summary = document.getElementById("q-folder-tree-summary");
-    if (summary) { summary.textContent = label + " (" + count + ")"; summary.title = label; }
+    if (summary) { summary.textContent = label + " (" + count + ")"; summary.title = "Show all items"; }
     var actionable = !!_folder && _folder !== "unfiled" &&
       !(_folderData.suggested || []).some(function (item) { return item.path === _folder; });
     ["folder-rename-action", "folder-move-action", "folder-clear-action"].forEach(function (id) {
@@ -195,6 +195,13 @@ window.QueriesController = (function () {
       folderToggle.addEventListener("click", toggleFolderTree);
       folderToggle.addEventListener("keydown", toggleFolderTreeKey);
     }
+    var folderAll = document.getElementById("q-folder-tree-summary");
+    if (folderAll) {
+      folderAll.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        onFolderSelect("");
+      });
+    }
     _syncFolderTreeAria();
     _watchFolderTreeBreakpoint();
     if (new URLSearchParams(window.location.search).get("manage") === "1") bulkSelectEnter();
@@ -226,6 +233,11 @@ window.QueriesController = (function () {
   }
 
   function _onDocumentClick(ev) {
+    var allNode = ev.target.closest("[data-folder-all]");
+    if (allNode) {
+      onFolderSelect("");
+      return;
+    }
     var makeFolder = ev.target.closest("[data-make-folder]");
     if (makeFolder) {
       _makeSuggestedFolder(makeFolder.getAttribute("data-make-folder"));
@@ -481,6 +493,7 @@ window.QueriesController = (function () {
     sections.forEach(function (section) { section.classList.toggle("d-none", showCombined); });
     if (combined) {
       combined.classList.toggle("visible", showCombined);
+      if (!showCombined) combined.innerHTML = "";
       if (showCombined) {
         var items = [];
         [["queries", _qNames], ["metrics", _mNames], ["dashboards", _dNames],
@@ -515,6 +528,10 @@ window.QueriesController = (function () {
 
   function onFolderSelect(folder) {
     _folder = folder || "";
+    _qKind = null;
+    _qName = null;
+    var area = document.getElementById("result-area");
+    if (area) area.innerHTML = "";
     var grouped = document.getElementById("q-group-by-kind");
     if (grouped) grouped.checked = !_folder;
     _renderFolderStrip();

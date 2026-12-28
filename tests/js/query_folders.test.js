@@ -33,6 +33,7 @@ function setup(mobile = true) {
   let mobileWidth = mobile;
   let mediaListener = null;
   win.setTimeout = function () { return 0; };
+  win.HTMLElement.prototype.scrollIntoView = function () {};
   win.RecordTable = function () {};
   win.TimePicker = function () { this.setTime = function () {}; this.reset = function () {}; };
   win.TimePicker.prototype.onSelectChange = function () {};
@@ -42,7 +43,7 @@ function setup(mobile = true) {
     get matches() { return mobileWidth; },
     addEventListener: function (name, callback) { if (name === "change") mediaListener = callback; }
   });
-  win.renderChipGroup = function () {};
+  win.eval(fs.readFileSync(path.join(ROOT, "web_static", "js", "chips.js"), "utf8"));
   win.fetch = async (url, options) => {
     if (!options) return {json: async () => ({folders: [], unfiled: 0, suggested: [], html: "", catalog: {items: []}})};
     win.lastRequest = {url, body: JSON.parse(options.body)};
@@ -83,12 +84,58 @@ test("suggested prefixes render as Make folder actions, not folder filters", asy
 
 test("folder header toggles accessibly and closes after selecting a folder on mobile", () => {
   const { dom, win } = setup();
-  win.document.getElementById("q-folder-tree-summary").click();
+  win.document.querySelector("[data-folder-toggle] .folder-tree-heading").click();
   assert.equal(win.document.getElementById("q-folder-tree").classList.contains("open"), true);
   assert.equal(win.document.querySelector("[data-folder-toggle]").getAttribute("aria-expanded"), "true");
   win.QueriesController.onFolderSelect("finance/expenses");
   assert.equal(win.document.getElementById("q-folder-tree").classList.contains("open"), false);
   assert.match(win.document.getElementById("q-folder-tree-summary").textContent, /finance\/expenses \(1\)/);
+  dom.window.close();
+});
+
+test("clicking the folder summary resets the active folder filter to All", () => {
+  const { dom, win } = setup();
+  const summary = win.document.getElementById("q-folder-tree-summary");
+  const combined = win.document.getElementById("q-combined-folder-chips");
+  const chips = win.document.getElementById("q-chip-group");
+  assert.equal(summary.textContent, "All (3)");
+  win.document.getElementById("q-folder-tree-panel").innerHTML =
+    '<div class="folder-tree-node" data-folder="" data-folder-all onclick="onFolderSelect(\'\')"><span class="folder-tree-name">All</span></div>' +
+    '<div class="folder-tree-node" data-folder="finance/expenses"><span class="folder-tree-name">finance/expenses</span></div>';
+  win.document.querySelector("[data-folder='finance/expenses'] .folder-tree-name").click();
+  assert.equal(combined.classList.contains("visible"), true);
+  assert.match(combined.textContent, /finance_q/);
+  assert.equal(chips.textContent, "finance_q");
+  assert.equal(win.document.querySelector(".chip-section").classList.contains("d-none"), true);
+  assert.match(summary.textContent, /finance\/expenses \(1\)/);
+  assert.equal(win.location.search, "?folder=finance%2Fexpenses");
+  summary.click();
+  assert.equal(combined.classList.contains("visible"), false);
+  assert.equal(win.document.querySelector(".chip-section").classList.contains("d-none"), false);
+  assert.match(chips.textContent, /alpha_one/);
+  assert.match(chips.textContent, /finance_q/);
+  assert.equal(summary.textContent, "All (3)");
+  assert.equal(summary.title, "Show all items");
+  assert.equal(win.location.search, "");
+  dom.window.close();
+});
+
+test("clicking the All row clears the selected folder query and result area", () => {
+  const { dom, win } = setup();
+  win.fetch = () => new Promise(() => {});
+  win.document.getElementById("q-folder-tree-panel").innerHTML =
+    '<div class="folder-tree-node" data-folder="" data-folder-all onclick="onFolderSelect(\'\')"><span class="folder-tree-name">All</span></div>' +
+    '<div class="folder-tree-node" data-folder="finance/expenses"><span class="folder-tree-name">finance/expenses</span></div>';
+  win.document.querySelector("[data-folder='finance/expenses'] .folder-tree-name").click();
+  win.document.querySelector("#q-combined-folder-chips [data-name='finance_q']").click();
+  assert.equal(win.QueriesController._qName(), "finance_q");
+  win.document.getElementById("result-area").textContent = "old folder query result";
+  win.document.querySelector("[data-folder=''] .folder-tree-name").click();
+  assert.equal(win.QueriesController._qName(), null);
+  assert.equal(win.document.getElementById("result-area").textContent, "");
+  assert.equal(win.document.getElementById("q-combined-folder-chips").innerHTML, "");
+  assert.match(win.document.getElementById("q-chip-group").textContent, /alpha_one/);
+  assert.equal(win.location.search, "");
   dom.window.close();
 });
 
