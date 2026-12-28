@@ -5,30 +5,32 @@
     <input type="hidden" id="modal-line-no" value="">
     <input type="hidden" id="modal-target" value="">
     <input type="hidden" id="modal-expect" value="">
+    <div class="modal-primary">
+      <div class="modal-field modal-field-bulk-hide">
+        <label>Description</label>
+        <input type="text" id="modal-desc" placeholder="What needs to be done?">
+      </div>
+      <div class="modal-row">
+        <div class="modal-field">
+          <label>Priority</label>
+          <select id="modal-pri">
+            <option value="">None</option>
+            {% for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" %}
+            <option value="{{ letter }}">{% set lbl = priority_labels.get(letter, {'A':'Critical','B':'Important','C':'Moderate','D':'Low'}.get(letter, '')) %}{{ letter }}{% if lbl %} — {{ lbl }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="modal-field">
+          <label>Due</label>
+          <input type="date" id="modal-due">
+        </div>
+        <div class="modal-field">
+          <label>Due Time</label>
+          <input type="time" id="modal-due-time">
+        </div>
+      </div>
+    </div>
     <div class="modal-body">
-    <div class="modal-field modal-field-bulk-hide">
-      <label>Description</label>
-      <input type="text" id="modal-desc" placeholder="What needs to be done?">
-    </div>
-    <div class="modal-row">
-      <div class="modal-field">
-        <label>Priority</label>
-        <select id="modal-pri">
-          <option value="">None</option>
-          {% for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" %}
-          <option value="{{ letter }}">{% set lbl = priority_labels.get(letter, {'A':'Critical','B':'Important','C':'Moderate','D':'Low'}.get(letter, '')) %}{{ letter }}{% if lbl %} — {{ lbl }}{% endif %}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="modal-field">
-        <label>Due</label>
-        <input type="date" id="modal-due">
-      </div>
-      <div class="modal-field">
-        <label>Due Time</label>
-        <input type="time" id="modal-due-time">
-      </div>
-    </div>
     <details class="modal-advanced" open>
       <summary>Threshold &amp; recurrence</summary>
     <div class="modal-row">
@@ -218,12 +220,7 @@ function openTodoModal(mode, lineNo, desc, pri, due, dueTime, threshold, thresho
 
   el.classList.add('open');
   var modalBody = el.querySelector('.modal-body');
-  var description = document.getElementById('modal-desc');
-  description.focus({preventScroll: true});
-  if (modalBody) {
-    modalBody.scrollTop = 0;
-    requestAnimationFrame(function() { modalBody.scrollTop = 0; });
-  }
+  if (modalBody) modalBody.scrollTop = 0;
 }
 
 function openAdd() { openTodoModal('add'); }
