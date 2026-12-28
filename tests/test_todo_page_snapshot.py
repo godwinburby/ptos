@@ -198,6 +198,8 @@ class TestTodoPageShell:
         assert "fetch('/todo/complete'" in html
         assert "function deleteTodoFromModal()" in html
         assert "function saveTodoModal()" in html
+        assert "@media (max-width: 767px)" in html
+        assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in html
 
     def test_todo_shell_preserves_filter_and_groupby_url(self):
         html, data, spec = self._shell_data({
