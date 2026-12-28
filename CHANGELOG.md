@@ -68,6 +68,13 @@
 
 All notable changes to PTOS are recorded here.
 
+## 2026-12-28
+
+### Automatic IDs for timed To-dos
+
+- Generate a unique `id:` when a To-do is created with an exact due time or when an exact due time is added to an existing To-do. Existing IDs remain unchanged when a timed To-do is edited or rescheduled.
+- Untimed To-dos remain unchanged; existing timed To-dos receive an ID the next time they are saved with a due time.
+
 ## 2026-12-21
 
 ### Full-width mobile Habits calendar
