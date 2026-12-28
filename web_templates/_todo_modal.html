@@ -218,8 +218,12 @@ function openTodoModal(mode, lineNo, desc, pri, due, dueTime, threshold, thresho
 
   el.classList.add('open');
   var modalBody = el.querySelector('.modal-body');
-  if (modalBody) modalBody.scrollTop = 0;
-  document.getElementById('modal-desc').focus({preventScroll: true});
+  var description = document.getElementById('modal-desc');
+  description.focus({preventScroll: true});
+  if (modalBody) {
+    modalBody.scrollTop = 0;
+    requestAnimationFrame(function() { modalBody.scrollTop = 0; });
+  }
 }
 
 function openAdd() { openTodoModal('add'); }
