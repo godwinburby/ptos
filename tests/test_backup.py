@@ -920,3 +920,4 @@ type = "string"
         assert "function renderBundlePreview(" in html
         assert "/backup/schema-bundle/preview-upload" in html
         assert "/backup/schema-bundle/import" in html
+        assert "renderRestorePreview(preview, backupName)" in html

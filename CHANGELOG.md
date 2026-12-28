@@ -20,6 +20,20 @@
 - **Import Bundle workflow** — add a separate Import Bundle button on the Backup page that previews a Share Schema bundle and merges its schema, queries, presets and config into the workspace without deleting existing keys or changing local `[auth]`/`[server]` settings, after creating a config recovery backup.
 
 ### UI
+- **To-do editor actions** — show Complete and Delete actions when editing an existing open To-do. Keep both hidden for new To-dos and hide Complete when editing an already completed To-do. Keep the four actions in a two-column mobile footer, pin Description, Priority, Due and Due Time above the independently scrollable secondary fields, and use a full-height mobile bottom sheet.
+
+### Preset compatibility
+- **Legacy preset files** — read root-level preset tables alongside the current [presets.NAME] format. Current-format entries take precedence when names collide, and usage counts continue to update in the file's existing layout.
+
+### Reliability
+- Recover abandoned empty lockfiles after a short creation grace period, avoiding prolonged startup/write failures when a process is interrupted before recording its owner metadata.
+
+### Backup and restore
+- Require a validated JSON manifest on backup archives, reject unsafe or invalid ZIP entries, and restore through a staged transaction with automatic rollback recovery. Preview uploaded full and config archives before confirmation, retain a pre-restore recovery archive, and remove `scripts/` from the starter backup folder list.
+- **Backup preview handlers** — restore missing `showPreviewModal`/`showRestorePreview`/`showBackupPreview`/`exportConfig` handlers on the Backup page so history preview/restore and config export work again.
+- **Restore hardening edge cases** — reject non-directory workspace roots before staging, propagate invalid history-preview errors to the UI, and cover case-insensitive duplicate paths, archive entry limits and compression-ratio limits.
+
+### UI
 - **Configurable mobile bottom navigation** — build the mobile shortcut bar from the shared navigation catalogue and allow three, four, or five destinations to be selected, reordered, or disabled in Settings. Default shortcuts are Home, Queries, To-do, Journal and Browse. All pages remain available through the hamburger menu.
 
 ### UI
@@ -67,6 +81,13 @@
 # CHANGELOG
 
 All notable changes to PTOS are recorded here.
+
+## 2026-12-28
+
+### Automatic IDs for timed To-dos
+
+- Generate a unique `id:` when a To-do is created with an exact due time or when an exact due time is added to an existing To-do. Existing IDs remain unchanged when a timed To-do is edited or rescheduled.
+- Untimed To-dos remain unchanged; existing timed To-dos receive an ID the next time they are saved with a due time.
 
 ## 2026-12-21
 

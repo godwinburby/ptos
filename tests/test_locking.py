@@ -280,6 +280,27 @@ class TestLockfileFallback:
             assert os.path.exists(path + ".lock")
         assert not os.path.exists(path + ".lock")
 
+    def test_empty_lockfile_waits_for_incomplete_creation_grace(
+            self, tmp_path, lockfile_mode, monkeypatch):
+        monkeypatch.setattr(ptos, "_LOCK_INCOMPLETE_SECONDS", 5.0)
+        path = str(tmp_path / "data.txt")
+        lock_path = path + ".lock"
+        open(lock_path, "w", encoding="utf-8").close()
+        with pytest.raises(ptos.FileBusyError):
+            with ptos.file_lock(path, timeout=0.15):
+                pass
+
+    def test_abandoned_empty_lockfile_is_reclaimed_after_grace(
+            self, tmp_path, lockfile_mode, monkeypatch):
+        monkeypatch.setattr(ptos, "_LOCK_INCOMPLETE_SECONDS", 5.0)
+        path = str(tmp_path / "data.txt")
+        lock_path = path + ".lock"
+        open(lock_path, "w", encoding="utf-8").close()
+        old = time.time() - 6.0
+        os.utime(lock_path, (old, old))
+        with ptos.file_lock(path, timeout=1.0):
+            assert os.path.getsize(lock_path) > 0
+
     def test_stale_dead_owner_removed_by_age(self, tmp_path, lockfile_mode):
         path = str(tmp_path / "data.txt")
         _write_owner(path + ".lock", _dead_pid(), age=120.0)
