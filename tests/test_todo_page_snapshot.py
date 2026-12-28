@@ -189,6 +189,16 @@ class TestTodoPageShell:
         assert grouped["today"] == ["Gym", "Pay rent"]
         assert grouped["done"] == ["Done thing"]
 
+    def test_todo_edit_modal_exposes_complete_delete_and_save_actions(self):
+        html, _data, _spec = self._shell_data()
+        assert 'id="todo-modal-complete"' in html
+        assert 'id="todo-modal-delete"' in html
+        assert 'id="todo-modal-save"' in html
+        assert "function completeTodoFromModal()" in html
+        assert "fetch('/todo/complete'" in html
+        assert "function deleteTodoFromModal()" in html
+        assert "function saveTodoModal()" in html
+
     def test_todo_shell_preserves_filter_and_groupby_url(self):
         html, data, spec = self._shell_data({
             "project": "home", "context": "shop", "groupby": "priority",

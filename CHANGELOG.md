@@ -8,6 +8,9 @@
 
 ## Unreleased
 
+### UI
+- **To-do editor actions** — show Complete and Delete actions when editing an existing open To-do. Keep both hidden for new To-dos and hide Complete when editing an already completed To-do.
+
 ### Preset compatibility
 - **Legacy preset files** — read root-level preset tables alongside the current [presets.NAME] format. Current-format entries take precedence when names collide, and usage counts continue to update in the file's existing layout.
 

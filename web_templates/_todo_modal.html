@@ -111,6 +111,9 @@
     </details>
     </div>
     <div class="modal-actions">
+      {% if show_complete %}
+      <button class="btn-cancel" id="todo-modal-complete" onclick="completeTodoFromModal()" style="color:var(--success);border-color:var(--success);display:none;">Complete</button>
+      {% endif %}
       {% if show_delete %}
       <button class="btn-cancel" id="todo-modal-delete" onclick="deleteTodoFromModal()" style="color:var(--error);border-color:var(--error);display:none;">Delete</button>
       {% endif %}
@@ -143,6 +146,8 @@ function openTodoModal(mode, lineNo, desc, pri, due, dueTime, threshold, thresho
   const el = document.getElementById('todo-modal');
   document.getElementById('todo-modal-title').textContent = mode === 'edit' ? 'Edit Task' : 'New Task';
   document.getElementById('todo-modal-save').textContent = mode === 'edit' ? 'Save' : 'Add';
+  const completeBtn = document.getElementById('todo-modal-complete');
+  if (completeBtn) completeBtn.style.display = (mode === 'edit' && lineNo) ? '' : 'none';
   const delBtn = document.getElementById('todo-modal-delete');
   if (delBtn) delBtn.style.display = (mode === 'edit' && lineNo) ? '' : 'none';
   document.getElementById('modal-line-no').value = mode === 'edit' ? lineNo : '';
@@ -212,6 +217,8 @@ function openEditDone(lineNo, desc, pri, due, dueTime, threshold, thresholdTime,
   openTodoModal('edit', lineNo, desc, pri, due, dueTime, threshold, thresholdTime, projects, contexts, rec, id, links, _rawFromEl(el), attrs);
   document.getElementById('modal-target').value = 'done';
   document.getElementById('todo-modal-title').textContent = 'Edit Done Task';
+  var completeBtn = document.getElementById('todo-modal-complete');
+  if (completeBtn) completeBtn.style.display = 'none';
 }
 
 function generateTodoId() {
@@ -292,6 +299,22 @@ function _selLineExpects() {
     Object.keys(_selLines).forEach(function(ln) { out[ln] = _selLines[ln]; });
   }
   return out;
+}
+
+function completeTodoFromModal() {
+  var lineNo = document.getElementById('modal-line-no').value;
+  if (!lineNo) return;
+  fetch('/todo/complete', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({line_no: parseInt(lineNo), expect: document.getElementById('modal-expect').value})
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.ok) { window.location.reload(); }
+    else { alert(d.error || 'Failed to complete task'); }
+  })
+  .catch(function() { alert('Network error'); });
 }
 
 function deleteTodoFromModal() {

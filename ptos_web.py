@@ -1183,7 +1183,8 @@ def todo_page():
         year_range=_YEAR_RANGE, page_data=page_data or {},
         projects=projects, contexts=contexts, attrs=attrs,
         priority_labels=priority_labels,
-        show_delete=False,
+        show_delete=True,
+        show_complete=True,
         page_spec={"body": embed_body, "kind": "todo"},
         page_toolbar="todo", page_state={
             "error": page_error,
